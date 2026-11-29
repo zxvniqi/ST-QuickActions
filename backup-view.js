@@ -459,8 +459,8 @@ export async function openBackups(character = null) {
             if (who && isOwn(file, who.prefix)) {
                 return { names: await restoreBackup(file, target, restoreOptions), own: true };
             }
-            const prefix = file.replace(/d{8}-d{6}.jsonl$/, '');
-            const other = context.characters.find(item => item?.avatar && `chat_${backupKey(item.avatar.replace(/.png$/, ''))}_` === prefix);
+            const prefix = file.replace(/\d{8}-\d{6}\.jsonl$/, '');
+            const other = context.characters.find(item => item?.avatar && `chat_${backupKey(item.avatar.replace(/\.png$/, ''))}_` === prefix);
             if (!other) {
                 const group = (context.groups ?? []).some(item => `chat_${backupKey(String(item.id))}_` === prefix);
                 toastr.warning(group ? '그룹 백업은 그 그룹을 열고 불러와 주세요.' : '누구의 백업인지 알 수 없어 불러오지 않았습니다.', TITLE);

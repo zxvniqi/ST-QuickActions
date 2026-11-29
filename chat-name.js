@@ -20,17 +20,51 @@ function stDate(time) {
     return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}@${pad(date.getHours())}h${pad(date.getMinutes())}m${pad(date.getSeconds())}s`;
 }
 
-/** The persona tied to the chat (or the one in use) and the chat's date. */
+/**
+ * The persona a chat goes by: the one locked to it; else the one its latest message of the user's
+ * was written as; else the one connected to its character; else ST's default; else the one in use.
+ */
+function personaOf(context, character, lines) {
+    const power = context.powerUserSettings ?? {};
+    const names = power.personas ?? {};
+    const locked = lines[0]?.chat_metadata?.persona;
+    if (locked && names[locked]) {
+        return { name: names[locked], why: 'chat' };
+    }
+    for (let index = lines.length - 1; index > 0; index--) {
+        const message = lines[index];
+        if (message?.is_user && !message.is_system && String(message.name ?? '').trim()) {
+            return { name: message.name, why: 'used' };
+        }
+    }
+    const connected = Object.entries(power.persona_descriptions ?? {})
+        .find(([avatar, description]) => names[avatar] && description?.connections?.some(link => link?.type === 'character' && link.id === character.avatar));
+    if (connected) {
+        return { name: names[connected[0]], why: 'character' };
+    }
+    return names[power.default_persona] ? { name: names[power.default_persona], why: 'default' } : { name: context.name1, why: 'now' };
+}
+
+// What the persona's name goes by, said beside it: [icon, words]
+const WHY = Object.freeze({
+    chat: ['fa-lock', '고정'],
+    used: ['fa-comment', '이 채팅에서 씀'],
+    character: ['fa-link', '캐릭터 연결'],
+    default: ['fa-star', '기본'],
+    now: ['fa-user', '지금'],
+});
+
+/** The chat's persona and the chat's date. */
 async function chatFacts(context, character, fileName) {
     const response = await fetch('/api/chats/get', { method: 'POST', headers: context.getRequestHeaders(), body: JSON.stringify({ ch_name: character.name, file_name: fileName, avatar_url: character.avatar }) });
     const lines = response.ok ? await response.json() : [];
     const header = Array.isArray(lines) ? lines[0] : null;
-    const locked = header?.chat_metadata?.persona;
-    const persona = cleanName((locked && context.powerUserSettings?.personas?.[locked]) || context.name1);
+    const found = personaOf(context, character, Array.isArray(lines) ? lines : []);
+    const persona = cleanName(found.name);
     const fromName = fileName.match(DATE_PART)?.[1];
     const created = header?.create_date ?? (Array.isArray(lines) ? lines[1]?.send_date : null);
     const time = parseStTime(created, true);
-    return { persona, date: fromName ?? stDate(Number.isFinite(time) ? time : Date.now()) };
+    return { persona, why: found.why, date: fromName ?? stDate(Number.isFinite(time) ? time : Date.now()) };
 }
 
 /** The name, or the name with (2), (3)... when another chat has it already. */
@@ -50,7 +84,7 @@ async function renameFromList(fileName) {
         toastr.info('캐릭터 채팅에서만 쓸 수 있습니다.', TITLE);
         return;
     }
-    const [{ persona, date }, listed] = await Promise.all([
+    const [{ persona, why, date }, listed] = await Promise.all([
         chatFacts(context, character, fileName),
         fetch('/api/characters/chats', { method: 'POST', headers: context.getRequestHeaders(), body: JSON.stringify({ avatar_url: character.avatar, simple: true }) }).then(response => (response.ok ? response.json() : {})),
     ]);
@@ -75,6 +109,10 @@ async function renameFromList(fileName) {
         row.querySelector('input').value = String(index);
         row.querySelector('input').checked = index === 0;
         row.querySelector('b').textContent = label;
+        if (label === '페르소나 이름' && WHY[why]) {
+            const [icon, words] = WHY[why];
+            row.querySelector('b').insertAdjacentHTML('beforeend', ` <em class="stqa_rename_why"><i class="fa-solid ${icon}"></i>${words}</em>`);
+        }
         row.querySelector('small').textContent = name;
         box.append(row);
     });
@@ -93,6 +131,11 @@ async function renameFromList(fileName) {
     await context.renameChat(fileName, picked[1]);
     // The list shows the new name the way ST's own ✎ does it: opened again
     setTimeout(() => {
+        // (With nothing open, ST would open its assistant instead of a list)
+        const now = SillyTavern.getContext();
+        if (now.characterId === undefined && !now.groupId) {
+            return;
+        }
         $('#option_select_chat').trigger('click');
         $('#options').hide();
     }, 250);

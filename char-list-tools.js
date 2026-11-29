@@ -150,8 +150,10 @@ function decorate(row, justify) {
         // under it, smaller (CSS)
         const tags = row.querySelector('.tags');
         tags ? tags.before(tools) : row.append(tools);
-        tools.style.justifyContent = justify;
     }
+    // (Each time: list and grid view line the tags up differently, and switching between them
+    // keeps the cards)
+    tools.style.justifyContent !== justify && (tools.style.justifyContent = justify);
     const star = tools.firstElementChild;
     const look = `stqa_char_tool ${isFav(character) ? 'fa-solid stqa_on' : 'fa-regular'} fa-star`;
     star.className !== look && (star.className = look);
@@ -227,6 +229,18 @@ export function initCharListTools() {
         new MutationObserver(records => !onlyOwnChanges(records) && decorateAll()).observe(list, { childList: true, subtree: true });
         // Shown, resized or restyled by another theme: the room on a card may differ
         new ResizeObserver(placeTools).observe(list);
+        // List view <-> grid view (a class on the page, the cards stay): the buttons sit differently in each
+        let grid = document.body.classList.contains('charListGrid');
+        new MutationObserver(() => {
+            const now = document.body.classList.contains('charListGrid');
+            if (now !== grid) {
+                grid = now;
+                requestAnimationFrame(() => {
+                    decorateAll();
+                    placeTools();
+                });
+            }
+        }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
     }
     applyCharListTools();
 }

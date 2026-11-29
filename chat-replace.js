@@ -5,7 +5,7 @@
 // would change are shown before anything is changed (each can be left out by unticking it), and a
 // change can be taken back until the page is reloaded (its notice, or the list in the window).
 import { MODULE, isOn } from './settings.js';
-import { isGenerating } from './util.js';
+import { isGenerating, atStartScreen } from './util.js';
 
 const OPTION_ID = 'stqa_option_replace';
 const TITLE = '편의성 모음';
@@ -188,7 +188,7 @@ async function undo(record) {
     if (!done.includes(record)) {
         return;
     }
-    if (context.getCurrentChatId() !== record.chatId) {
+    if (context.getCurrentChatId() !== record.chatId || atStartScreen()) {
         toastr.warning('그 채팅을 연 상태에서 되돌릴 수 있습니다.', TITLE);
         return;
     }
@@ -204,6 +204,11 @@ async function undo(record) {
         const times = [message?.send_date, ...(Array.isArray(message?.swipe_info) ? message.swipe_info.map(info => info?.send_date) : [])];
         if (message && times.includes(sentAt) && getText(message, path) === after && setText(message, path, before)) {
             restored++;
+            // The swipe on show (another one may be on show than when the words were replaced):
+            // the message's own text follows it, or ST would write the old text back over the swipe
+            if (path === `swipes.${message.swipe_id}` && typeof message.swipes?.[message.swipe_id] === 'string') {
+                message.mes = message.swipes[message.swipe_id];
+            }
         } else {
             kept++;
         }
@@ -223,6 +228,11 @@ const runUndo = record => undo(record).catch(error => console.error(`[${MODULE}]
 async function openReplace() {
     const context = SillyTavern.getContext();
     const { Popup, POPUP_TYPE } = context;
+    // (ST's start messages are no chat: changed, the start screen would go)
+    if (atStartScreen()) {
+        toastr.info('열린 채팅이 없습니다.', TITLE);
+        return;
+    }
     if (!context.chat.length) {
         toastr.info('열린 채팅이 없습니다.', TITLE);
         return;

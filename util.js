@@ -1,5 +1,19 @@
 // Small helpers several features share.
 
+// What ST puts in the chat on its start screen: the assistant's greeting and a row of buttons
+const START_MESSAGES = Object.freeze(['assistant_message', 'welcome_prompt']);
+
+/**
+ * ST's start screen: no character, group or chat open, and nothing in the chat but ST's own start
+ * messages. Things done to "the chat" there would be done to those messages, and ST loading the
+ * chat again there takes the start screen away (what is left looks like a chat with the assistant).
+ */
+export function atStartScreen() {
+    const context = SillyTavern.getContext();
+    return context.characterId === undefined && !context.groupId && context.getCurrentChatId() === undefined
+        && (context.chat ?? []).every(message => START_MESSAGES.includes(message?.extra?.type));
+}
+
 /**
  * A reply being written. ST shows its stop button only then (by its display; a theme that places
  * the button fixed leaves it no offsetParent, so that is not looked at).

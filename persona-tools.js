@@ -281,7 +281,9 @@ function decorate() {
                 if (description.textContent !== text) {
                     description.textContent = text;
                 }
-                description.classList.add('stqa_persona_memo');
+                // (Only when it is not there: adding it again is a change the list's observer hears,
+                // and it would draw everything anew on every frame)
+                description.classList.contains('stqa_persona_memo') || description.classList.add('stqa_persona_memo');
             } else if (description.classList.contains('stqa_persona_memo')) {
                 // The memo went: ST's own text again (as it writes it)
                 const own = power.persona_descriptions?.[id]?.description;

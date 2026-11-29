@@ -279,7 +279,11 @@ function resolvePending() {
     }
     const field = getSourceField(message);
     const source = getSourceText(message, field);
-    const range = locateInSource(source, info.selected, info.occurrence);
+    // Counted on the page, where hidden parts (a display-only regex's) don't show: found in the
+    // source with those blanked out (offsets stay), else in the source as it is
+    const chat = SillyTavern.getContext().chat;
+    const range = locateInSource(maskHidden(source, messageInfo(chat, info.messageId)), info.selected, info.occurrence)
+        ?? locateInSource(source, info.selected, info.occurrence);
     if (!range) {
         toastr.warning('원문에서 위치를 찾지 못함. 연필 버튼으로 수정', TITLE);
         return null;

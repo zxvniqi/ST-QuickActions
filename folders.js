@@ -4,6 +4,7 @@
 // their folders show in the list it opens (preset-folders.js).
 import { MODULE, getSettings, isOn } from './settings.js';
 import { onlyOwnChanges } from './mutations.js';
+import { atStartScreen } from './util.js';
 
 const FOLDER_CLASS = 'stqa_folder';
 const MEMBER_ATTR = 'data-stqa-folder';
@@ -92,13 +93,20 @@ function applyMarkingFolders(area, container) {
     const folders = shownFolders(area);
     const items = config.items(container);
     const folderOf = new Map(folders.flatMap(folder => folder.keys.map(key => [key, folder])));
-    container.querySelectorAll(`:scope > .${FOLDER_CLASS}_header`).forEach(row => row.remove());
+    // The rows there already are kept where they still fit (taken out and made anew each time, they flickered)
+    const rowsThere = new Map();
+    for (const row of container.querySelectorAll(`:scope > .${FOLDER_CLASS}_header`)) {
+        rowsThere.has(row.dataset.folderId) ? row.remove() : rowsThere.set(row.dataset.folderId, row);
+    }
     const firstOf = new Map();
     for (const item of items) {
         const { key } = config.describe(item);
         const folder = folderOf.get(key);
-        folder ? item.setAttribute(MEMBER_ATTR, folder.id) : item.removeAttribute(MEMBER_ATTR);
-        item.classList.toggle(FOLDED_CLASS, Boolean(folder) && !unfolded.has(folder.id));
+        if (folder ? item.getAttribute(MEMBER_ATTR) !== folder.id : item.hasAttribute(MEMBER_ATTR)) {
+            folder ? item.setAttribute(MEMBER_ATTR, folder.id) : item.removeAttribute(MEMBER_ATTR);
+        }
+        const folded = Boolean(folder) && !unfolded.has(folder.id);
+        item.classList.contains(FOLDED_CLASS) !== folded && item.classList.toggle(FOLDED_CLASS, folded);
         if (folder && !firstOf.has(folder.id)) {
             firstOf.set(folder.id, item);
         }
@@ -108,13 +116,126 @@ function applyMarkingFolders(area, container) {
         if (!first) {
             continue;
         }
-        const row = folderRow(area, folder, first.tagName === 'LI' ? 'li' : 'div');
-        row.classList.toggle(FOLDED_CLASS, !unfolded.has(folder.id));
-        const members = items.filter(item => folder.keys.includes(config.describe(item).key));
-        row.querySelector('.stqa_folder_note').textContent = `${members.length}개`;
-        first.before(row);
+        const row = rowsThere.get(folder.id) ?? folderRow(area, folder, first.tagName === 'LI' ? 'li' : 'div');
+        rowsThere.delete(folder.id);
+        const folded = !unfolded.has(folder.id);
+        row.classList.contains(FOLDED_CLASS) !== folded && row.classList.toggle(FOLDED_CLASS, folded);
+        const name = row.querySelector('.stqa_folder_name');
+        name.textContent !== folder.name && (name.textContent = folder.name);
+        const note = `${items.filter(item => folder.keys.includes(config.describe(item).key)).length}개`;
+        const count = row.querySelector('.stqa_folder_note');
+        count.textContent !== note && (count.textContent = note);
+        first.previousElementSibling !== row && first.before(row);
     }
+    // (Folders with no script shown any more)
+    rowsThere.forEach(row => row.remove());
     enableBlockDrag(area, container);
+    enableMemberDrag(area, container);
+}
+
+/**
+ * ST's own dragging of a script (its ☰), followed: dropped on a folder's row, or among a folder's
+ * scripts, it goes into that folder; a folder's script dropped outside it leaves the folder. What
+ * a drop would do shows on the script while it is dragged. Heard before ST saves the new order.
+ */
+function enableMemberDrag(area, container) {
+    if (container.dataset.stqaMemberDrag || typeof $ !== 'function') {
+        return;
+    }
+    container.dataset.stqaMemberDrag = '1';
+    const config = FOLDER_AREAS[area];
+    const isHeader = node => Boolean(node?.classList?.contains(`${FOLDER_CLASS}_header`));
+    const folderIdOf = node => node?.getAttribute?.(MEMBER_ATTR) || null;
+    const near = (node, step, skip) => {
+        let found = node?.[step];
+        while (found && skip.includes(found)) {
+            found = found[step];
+        }
+        return found;
+    };
+    /** The folder a script is in at a spot: right under a folder's row, between two of its scripts, or at the end of its own. */
+    const folderAt = (spot, item, skip) => {
+        const before = near(spot, 'previousElementSibling', skip);
+        if (isHeader(before)) {
+            return before.dataset.folderId;
+        }
+        const folder = folderIdOf(before);
+        return folder && (folder === folderIdOf(near(spot, 'nextElementSibling', skip)) || folder === folderIdOf(item)) ? folder : null;
+    };
+    /** The folder row the dragged script is held over. */
+    const headerUnder = (helper) => {
+        const box = helper.getBoundingClientRect();
+        const middle = box.top + box.height / 2;
+        return [...container.querySelectorAll(`:scope > .${FOLDER_CLASS}_header`)].find((header) => {
+            const row = header.getBoundingClientRect();
+            // (Around its middle only: a script set down right above or under the row is not dropped on it)
+            const edge = row.height * 0.25;
+            return row.height > 0 && middle >= row.top + edge && middle <= row.bottom - edge;
+        }) ?? null;
+    };
+    const active = () => isOn(AREA_SETTING[area]) && getFolders(area).length > 0;
+    let over = null;
+    const setOver = (header) => {
+        if (header !== over) {
+            over?.classList.remove('stqa_folder_drop');
+            over = header;
+            over?.classList.add('stqa_folder_drop');
+        }
+    };
+    $(container).on('sortstart', () => (sorting = true));
+    $(container).on('sort', (_event, ui) => {
+        const item = ui?.item?.[0];
+        const helper = ui?.helper?.[0];
+        if (!item || !helper || isHeader(item) || !active()) {
+            return;
+        }
+        setOver(headerUnder(helper));
+        const target = over ? over.dataset.folderId : folderAt(ui.placeholder[0], item, [item, ui.placeholder[0]]);
+        const tip = target === folderIdOf(item) ? '' : target ? '폴더에 넣기' : '폴더에서 빼기';
+        if ((helper.dataset.stqaTip ?? '') !== tip) {
+            tip ? (helper.dataset.stqaTip = tip) : delete helper.dataset.stqaTip;
+        }
+    });
+    $(container).on('sortstop', (_event, ui) => {
+        const item = ui?.item?.[0];
+        sorting = false;
+        // (A row taken off the page meanwhile is no place to drop on)
+        const dropped = over?.isConnected ? over : null;
+        setOver(null);
+        if (!item) {
+            return;
+        }
+        delete item.dataset.stqaTip;
+        if (isHeader(item) || !active()) {
+            return;
+        }
+        let target;
+        if (dropped) {
+            // On a folder's row: to the folder's end (right under the row when it has none shown)
+            target = dropped.dataset.folderId;
+            const members = [...container.querySelectorAll(`:scope > [${MEMBER_ATTR}="${CSS.escape(target)}"]`)].filter(member => member !== item);
+            (members.at(-1) ?? dropped).after(item);
+        } else {
+            target = folderAt(item, item, [item]);
+        }
+        if (target !== folderIdOf(item)) {
+            const { key } = config.describe(item);
+            const list = getFolders(area);
+            for (const folder of list) {
+                folder.keys = folder.keys.filter(other => other !== key);
+            }
+            const into = target && list.find(folder => folder.id === target);
+            into?.keys.push(key);
+            into ? item.setAttribute(MEMBER_ATTR, into.id) : item.removeAttribute(MEMBER_ATTR);
+            SillyTavern.getContext().saveSettingsDebounced();
+            // Said, so a drop that did it by accident is noticed
+            const label = config.describe(item).label;
+            toastr.info(into ? `'${label}' → ${into.name} 폴더` : `'${label}' 폴더에서 뺌`, '편의성 모음', { timeOut: 2500, escapeHtml: true });
+        }
+        // Every folder's scripts next to each other, now: ST saves the order right after this (once,
+        // with the list as it should be; put together later, it would be saved and drawn a second time)
+        gatherMembers(area, container);
+    });
 }
 
 /**
@@ -129,7 +250,11 @@ async function saveListOrder(container) {
         // Not a sortable list (yet)
     }
     if (typeof stop === 'function') {
+        // ST loads the chat again after saving. With no chat open that takes the start screen away:
+        // closed again, which draws it anew
+        const wasStart = atStartScreen();
         await stop.call(container);
+        wasStart && $('#option_close_chat').trigger('click');
     }
 }
 
@@ -139,13 +264,29 @@ function gatherMembers(area, container) {
     let moved = false;
     for (const folder of getFolders(area)) {
         const items = config.items(container);
-        const members = items.filter(item => folder.keys.includes(config.describe(item).key));
+        const isMember = item => folder.keys.includes(config.describe(item).key);
+        const members = items.filter(isMember);
         const start = items.indexOf(members[0]);
         if (members.every((item, index) => items[start + index] === item)) {
             continue;
         }
-        let last = members[0];
-        for (const item of members.slice(1)) {
+        // The longest run of them stays where it is; the ones apart from it (dragged out of the
+        // folder, or cut off by a script dropped into it) come back to its ends, in their order
+        let best = [];
+        let run = [];
+        for (const item of items) {
+            if (isMember(item)) {
+                run.push(item);
+                best = run.length > best.length ? run : best;
+            } else {
+                run = [];
+            }
+        }
+        const from = items.indexOf(best[0]);
+        const apart = members.filter(item => !best.includes(item));
+        apart.filter(item => items.indexOf(item) < from).forEach(item => best[0].before(item));
+        let last = best.at(-1);
+        for (const item of apart.filter(item => items.indexOf(item) > from)) {
             last.after(item);
             last = item;
         }
@@ -171,6 +312,9 @@ export async function gatherFolderItems(area) {
 
 // A folder being dragged: the list is left alone until it is dropped
 let draggingBlock = false;
+// A script being dragged (ST's own dragging): the folder rows stay as they are until it is dropped
+// (drawn anew under the drag, the row it is held over would be another one)
+let sorting = false;
 
 /** The nearest box that scrolls, for scrolling while a folder is dragged near its edge. */
 function scrollerOf(element) {
@@ -190,7 +334,9 @@ function enableBlockDrag(area, container) {
     container.dataset.stqaBlockDrag = '1';
     container.addEventListener('pointerdown', (event) => {
         const handle = event.target.closest('.stqa_folder_drag');
-        if (!handle || event.button !== 0) {
+        // (Not while the last drag is being saved: the list is drawn anew at its end, and rows
+        // picked up before that would be put back in beside the new ones)
+        if (!handle || event.button !== 0 || draggingBlock) {
             return;
         }
         event.preventDefault();
@@ -203,6 +349,10 @@ function enableBlockDrag(area, container) {
         header.classList.add('stqa_dragging');
 
         const onMove = (move) => {
+            // (The list was drawn anew under the drag: these rows are no longer its rows)
+            if (block.some(element => !element.isConnected)) {
+                return;
+            }
             const box = scroller.getBoundingClientRect();
             if (move.clientY < box.top + 40) {
                 scroller.scrollTop -= 10;
@@ -221,7 +371,7 @@ function enableBlockDrag(area, container) {
             document.removeEventListener('pointerup', onEnd);
             document.removeEventListener('pointercancel', onEnd);
             header.classList.remove('stqa_dragging');
-            const changed = [...container.children].some((row, index) => row !== startOrder[index]);
+            const changed = block.every(element => element.isConnected) && [...container.children].some((row, index) => row !== startOrder[index]);
             try {
                 if (changed) {
                     await saveListOrder(container);
@@ -243,7 +393,6 @@ const applying = new Set();
 
 export function applyFolders(area) {
     const config = FOLDER_AREAS[area];
-    applying.add(area);
     try {
         for (const selector of config.containers) {
             const container = document.querySelector(selector);
@@ -256,10 +405,53 @@ export function applyFolders(area) {
         }
     } catch (error) {
         console.error(`[${MODULE}] Folders failed (${area})`, error);
-    } finally {
-        // Our own changes come back as mutations: let them pass first
-        setTimeout(() => applying.delete(area));
     }
+}
+
+// The order is never saved after the fact, only in the drop itself (enableMemberDrag). Another
+// extension may keep its own scripts where it wants them: putting a folder's scripts back together
+// and saving each time the list is drawn had the two saving over each other without end.
+function keepTogether(area) {
+    applyFolders(area);
+}
+
+/**
+ * A regex script moved with ST's own ☰ while no chat is open: ST saves the order and loads the chat
+ * again, which takes the start screen away (what is left looks like a chat with the assistant).
+ * Once ST has done that, the start screen is brought back (closing "the chat" draws it anew).
+ */
+function keepStartScreen(container) {
+    if (container.dataset.stqaKeepStart || typeof $ !== 'function') {
+        return;
+    }
+    container.dataset.stqaKeepStart = '1';
+    let wasStart = false;
+    $(container).on('sortstart', () => (wasStart = atStartScreen()));
+    $(container).on('sortstop', () => {
+        if (!wasStart || getSettings().enabled === false) {
+            return;
+        }
+        wasStart = false;
+        const { eventSource, eventTypes } = SillyTavern.getContext();
+        let done = false;
+        const back = () => {
+            if (done) {
+                return;
+            }
+            done = true;
+            clearTimeout(timer);
+            eventSource.removeListener(eventTypes.CHAT_CHANGED, back);
+            // (After ST's own handling of that chat change)
+            setTimeout(() => {
+                const now = SillyTavern.getContext();
+                if (now.characterId === undefined && !now.groupId && !document.querySelector('#chat .welcomePanel')) {
+                    $('#option_close_chat').trigger('click');
+                }
+            }, 0);
+        };
+        const timer = setTimeout(back, 8000);
+        eventSource.on(eventTypes.CHAT_CHANGED, back);
+    });
 }
 
 /** Lists are drawn again often (prompts on every change): folders are put back each time. */
@@ -267,15 +459,24 @@ function watch(area) {
     const config = FOLDER_AREAS[area];
     let timer = null;
     const observer = new MutationObserver((records) => {
-        if (applying.has(area) || draggingBlock || getFolders(area).length === 0 || onlyOwnChanges(records)) {
+        // (A drag that never said it ended, its list drawn anew under it: over all the same)
+        if (sorting && !document.querySelector('.ui-sortable-helper')) {
+            sorting = false;
+        }
+        if (applying.has(area) || draggingBlock || sorting || getFolders(area).length === 0 || onlyOwnChanges(records)) {
             return;
         }
+        // At once: the page is not painted without the folders in between (rows of a folded folder
+        // flashing open, the folder rows gone for a moment). And once more when the drawing has settled
+        applyFolders(area);
         clearTimeout(timer);
-        timer = setTimeout(() => applyFolders(area), 50);
+        timer = setTimeout(() => keepTogether(area), 50);
     });
     const attach = () => {
         for (const selector of config.containers) {
             const root = document.querySelector(selector);
+            // (Folders or not: ST's own moving of a script on the start screen)
+            root && area === 'regex' && keepStartScreen(root);
             if (root && !root.hasAttribute(`data-stqa-watch-${area}`)) {
                 root.setAttribute(`data-stqa-watch-${area}`, '');
                 observer.observe(root, { childList: true, subtree: Boolean(config.watchSubtree) });

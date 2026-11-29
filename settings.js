@@ -26,6 +26,12 @@ const defaultSettings = Object.freeze({
     emptyReplyDelete: true,
     emptyReplyMode: null,
     emptyReplyRetries: 0,
+    // Errors after which the reply is generated again too: the answer came empty; the API was
+    // overloaded, timed out, or took too many requests (each only when switched on)
+    emptyRetryEmpty: true,
+    emptyRetryOverload: false,
+    emptyRetryTimeout: false,
+    emptyRetryRate: false,
     // A ··· menu on each prompt of the prompt list: copy, to the top / bottom, delete
     promptCopy: true,
     // Items of another prompt: brought in (by ✚), or one put in an item's place (교체 in ···)

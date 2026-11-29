@@ -129,6 +129,24 @@ function avatarRow(entries, close) {
     return row;
 }
 
+/** The worlds of what is open: the character's own (a group's members'), its extra books, the chat's. */
+function worldsHere() {
+    const context = SillyTavern.getContext();
+    const extra = new Map((wi?.world_info?.charLore ?? []).map(entry => [entry.name, entry.extraBooks ?? []]));
+    const characters = context.groupId
+        ? (context.groups?.find(group => String(group.id) === String(context.groupId))?.members ?? []).map(avatar => context.characters.find(character => character.avatar === avatar))
+        : [context.characters?.[context.characterId]];
+    const found = new Set();
+    for (const character of characters) {
+        if (character?.avatar) {
+            found.add(character.data?.extensions?.world);
+            (extra.get(character.avatar.replace(/\.[^.]+$/, '')) ?? []).forEach(world => found.add(world));
+        }
+    }
+    found.add(context.chatMetadata?.world_info);
+    return new Set([...found].filter(Boolean));
+}
+
 const currentWorld = () => {
     const select = document.querySelector(SELECT);
     const option = select?.selectedOptions[0];
@@ -173,6 +191,17 @@ async function openPicker() {
     noteChatWorld();
     const links = linksByWorld();
     const current = currentWorld();
+    const here = worldsHere();
+    const open = SillyTavern.getContext();
+    const hereName = (open.groupId ? open.groups?.find(group => String(group.id) === String(open.groupId))?.name : open.characters?.[open.characterId]?.name) ?? '';
+    // Parts shown first, each under a title: the open character's (and chat's), the persona's
+    // book, the ones on for every chat. A world in more than one shows in the first.
+    const parts = [
+        ['fa-link', hereName, here],
+        ['fa-user', open.name1 ?? '', new Set([open.powerUserSettings?.persona_description_lorebook].filter(Boolean))],
+        ['fa-globe', '전역', new Set(Array.isArray(wi?.selected_world_info) ? wi.selected_world_info : [])],
+    ];
+    const inParts = new Set(parts.flatMap(([, , names]) => [...names]));
     const root = document.createElement('div');
     root.className = 'stqa_world_pick';
     root.innerHTML = `
@@ -201,9 +230,9 @@ async function openPicker() {
         sortSelect.value = getSettings().worldSort === 'recent' ? 'recent' : 'default';
         sort.title = `정렬: ${WORLD_SORTS.find(item => item.value === sortSelect.value).label}`;
         const shown = ordered(worldNames()).filter(name => (tab === 'all' || stars.has(name)) && (!term || name.toLowerCase().includes(term)));
-        list.replaceChildren(...shown.map((name) => {
+        const toRow = (name) => {
             const row = document.createElement('div');
-            row.className = `stqa_world_row${name === current ? ' stqa_active' : ''}`;
+            row.className = `stqa_world_row${name === current ? ' stqa_active' : ''}${inParts.has(name) ? ' stqa_world_here' : ''}`;
             row.innerHTML = '<div class="stqa_world_text"><span class="stqa_world_name"></span></div><i class="stqa_world_star fa-star"></i>';
             const star = row.querySelector('.stqa_world_star');
             star.classList.add(stars.has(name) ? 'fa-solid' : 'fa-regular');
@@ -225,7 +254,27 @@ async function openPicker() {
                 close();
             });
             return row;
-        }));
+        };
+        // Rows look the same everywhere: the titles are what sets the parts apart
+        const titleRow = (icon, label) => {
+            const title = document.createElement('div');
+            title.className = `stqa_world_title${icon ? ' stqa_world_here_title' : ''}`;
+            title.innerHTML = `${icon ? `<i class="fa-solid ${icon}"></i>` : ''}<span></span>`;
+            title.querySelector('span').textContent = label;
+            return title;
+        };
+        const placed = new Set();
+        const rows = [];
+        for (const [icon, label, names] of parts) {
+            const own = shown.filter(name => names.has(name) && !placed.has(name));
+            if (own.length) {
+                own.forEach(name => placed.add(name));
+                rows.push(titleRow(icon, label), ...own.map(toRow));
+            }
+        }
+        const rest = shown.filter(name => !placed.has(name));
+        rows.length && rest.length && rows.push(titleRow('', '그 밖'));
+        list.replaceChildren(...rows, ...rest.map(toRow));
         if (!shown.length) {
             list.innerHTML = `<div class="stqa_hint">${tab === 'fav' && !term ? '★ 를 눌러 즐겨찾기에 넣으세요.' : '없습니다.'}</div>`;
         }
@@ -245,7 +294,7 @@ async function openPicker() {
     popup = new Popup(root, POPUP_TYPE.TEXT, '', { okButton: '닫기' });
     const shown = popup.show();
     // The world in use comes into view
-    setTimeout(() => list.querySelector('.stqa_active')?.scrollIntoView({ block: 'center' }));
+    setTimeout(() => (list.querySelector('.stqa_world_here') ? list.querySelector('.stqa_world_here.stqa_active') : list.querySelector('.stqa_active'))?.scrollIntoView({ block: 'center' }));
     await shown;
 }
 

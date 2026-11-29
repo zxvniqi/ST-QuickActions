@@ -333,11 +333,19 @@ let sizer = null;
 
 /** The box's size, measured with the box shown for a moment; later if the panel is closed. */
 function sizeStand(stand, box) {
+    // Measured without the stand-in beside it (the two would share the room, and the box come out small)
+    stand.style.display = 'none';
     box.classList.remove(HIDDEN);
     const width = box.offsetWidth;
     const height = box.offsetHeight;
     const full = width >= (box.parentElement?.clientWidth ?? 0) - 2;
+    const style = getComputedStyle(box);
+    const parentStyle = box.parentElement ? getComputedStyle(box.parentElement) : null;
+    // A box that stretches down its panel (the prompt edit form's text): the stand-in stretches the same
+    const grows = Number(style.flexGrow) > 0 && Boolean(parentStyle) && parentStyle.display.includes('flex') && parentStyle.flexDirection.startsWith('column');
+    const minHeight = style.minHeight;
     box.classList.add(HIDDEN);
+    stand.style.display = '';
     if (!height) {
         sizer ??= new IntersectionObserver(entries => entries.forEach((entry) => {
             const own = entry.target.previousElementSibling;
@@ -352,7 +360,13 @@ function sizeStand(stand, box) {
     // Full width when the box is (so it follows the panel's width); a text box keeps its
     // height, and longer text scrolls inside
     stand.style.width = full ? '100%' : `${width}px`;
-    stand.style.height = `${height}px`;
+    if (grows) {
+        stand.style.flex = '1 1 0';
+        stand.style.height = '';
+        stand.style.minHeight = minHeight;
+    } else {
+        stand.style.height = `${height}px`;
+    }
     stand.dataset.sized = '1';
 }
 

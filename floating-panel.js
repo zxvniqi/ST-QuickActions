@@ -3,7 +3,7 @@
 // cover nothing) or floating (a small button stuck to a screen edge; long-press to move it).
 // The floating position is kept as a share of the window, so it stays put after a rotation.
 import { MODULE, getSettings, isOn, paintPalette } from './settings.js';
-import { isGenerating } from './util.js';
+import { isGenerating, atStartScreen } from './util.js';
 import { getStoredName, setOverride, setOverrideEnabled, setStatusRealName, setNameSwap } from './name-override.js';
 import { askAndHideRange } from './range-delete.js';
 import { findMenuItem, listItems } from './layout-manager.js';
@@ -563,7 +563,14 @@ const ACTIONS = {
     hideRange: askAndHideRange,
 };
 
+// Shortcuts that delete or hide messages: ST's start messages are not a chat to do that to
+const CHAT_ONLY = Object.freeze(['deleteLast', 'deleteRange', 'hideRange']);
+
 function runAction(key) {
+    if (CHAT_ONLY.includes(key) && atStartScreen()) {
+        toastr.info('열린 채팅이 없습니다.', TITLE);
+        return;
+    }
     Promise.resolve()
         .then(() => (key.startsWith('menu:') ? runMenuItem(key) : ACTIONS[key]?.()))
         .catch(error => console.error(`[${MODULE}] Shortcut failed`, error));

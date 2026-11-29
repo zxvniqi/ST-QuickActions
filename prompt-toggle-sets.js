@@ -256,8 +256,17 @@ async function followLink() {
     if (otherPrompt) {
         const option = [...select?.options ?? []].find(item => item.textContent.trim() === link.preset);
         if (!option) {
-            toastr.warning(`연결된 프롬프트 '${link.preset}'을(를) 찾지 못했습니다.`, TITLE);
+            // Told once: a prompt deleted stays gone, and each opening of the chat would say it again
+            if (!link.missingTold) {
+                link.missingTold = true;
+                SillyTavern.getContext().saveSettingsDebounced();
+                toastr.warning(`연결된 프롬프트 '${link.preset}'을(를) 찾지 못했습니다.`, TITLE);
+            }
             return;
+        }
+        if (link.missingTold) {
+            delete link.missingTold;
+            SillyTavern.getContext().saveSettingsDebounced();
         }
         // Picked the way a tap on the list picks it (through jQuery, as ST and the prompt list do)
         const { eventSource, eventTypes } = SillyTavern.getContext();

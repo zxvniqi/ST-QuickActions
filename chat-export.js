@@ -281,7 +281,9 @@ export function initChatExport() {
             picker.value = '';
             importChatFiles(files).then((saved) => {
                 // ST's chat list shows them once opened again (as ST's own ✎ does)
-                if (saved.length && document.getElementById('shadow_select_chat_popup')?.offsetParent) {
+                const now = SillyTavern.getContext();
+                // (With nothing open, ST would open its assistant instead of a list)
+                if (saved.length && (now.characterId !== undefined || now.groupId) && document.getElementById('shadow_select_chat_popup')?.offsetParent) {
                     $('#option_select_chat').trigger('click');
                     $('#options').hide();
                 }

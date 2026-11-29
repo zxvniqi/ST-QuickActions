@@ -30,7 +30,7 @@ import { initMessageTrash, applyMessageTrash, purge as purgeTrash } from './mess
 import { initSwipeList, applySwipeList } from './swipe-list.js';
 import { initBackupView, applyBackupView } from './backup-view.js';
 import { initKoFill, applyKoFill } from './ko-fill.js';
-import { MAX_RETRIES, EMPTY_REPLY_MODES, emptyReplyMode, initEmptyReply } from './empty-reply.js';
+import { MAX_RETRIES, EMPTY_REPLY_MODES, EMPTY_RETRY_KINDS, retryKindOn, emptyReplyMode, initEmptyReply } from './empty-reply.js';
 import { initPromptCopy, applyPromptCopy } from './prompt-copy.js';
 import { initPromptRenderFix } from './prompt-render-fix.js';
 import { DEFAULT_TRANSLATE_PROMPT, initEntryTranslate, applyEntryTranslate } from './entry-translate.js';
@@ -57,13 +57,13 @@ const FEATURES = Object.freeze({
     swipeList: ['스와이프 목록', '스와이프 번호(2/3)를 누르면 그 메시지의 스와이프가 카드로 뜹니다.\n· 카드에는 번호, 글자 수, 앞부분이 보이고, 보고 있는 것은 "지금"으로 표시됩니다.\n· 카드를 누르면 그 스와이프로 바뀌고, 오른쪽 위 버튼으로 전체를 봅니다.\n· 번역해서 보는 메시지면 카드에 번역문이 보이고, 크게 보기에서 원문과 번역문을 바꿔 봅니다.\n· "여러 개 고르기"로 한 번에 지울 수 있습니다(하나는 남습니다).\n· 휴지통이 켜져 있으면 지운 스와이프도 휴지통으로 갑니다.'],
     footerTop: ['메시지 처음으로 가기', '메시지 아래에 ↑ 버튼이 생깁니다. 누르면 그 메시지의 첫 줄로 갑니다. 위치는 아래에서 고릅니다.'],
     selectionTools: ['드래그해서 수정·삭제', '글자를 드래그해 고르면 "수정"·"삭제" 버튼이 뜹니다.\n· 수정은 고른 부분만 고치는 창을 엽니다. 번역된 메시지면 번역문을 고치고, 원문도 고치려면 창의 "원문 전환"을 누릅니다. 자동으로 찾은 원문 부분이 맞는지 보고 고치세요.\n· 삭제는 고른 부분만 지웁니다. 번역된 메시지면 확인 창에서 번역문·원문 중 지울 쪽을 고릅니다. 뜨는 알림을 누르면 되돌립니다.\n· 버튼 위치는 아래에서 고릅니다.'],
-    emptyReplyDelete: ['빈 답변 자동 삭제·재생성', '오류 등으로 답변이 아무것도 없이 오면 알림을 띄우고 아래에서 고른 대로 합니다. QR이 만든 답변에도 적용됩니다.\n· 지우기만: 그 메시지(스와이프면 그 스와이프만)를 지웁니다.\n· 다시 생성만: 빈 메시지는 두고 새로 생성합니다(일반 답변은 새 스와이프로).\n· 지우고 다시 생성: 지운 뒤 새로 생성합니다.\n· 다시 생성은 정한 횟수(최대 10번)만큼 하고, 그래도 비어 있으면 멈추고 알려 줍니다.\n· 글자, 추론, 사진·파일이 하나도 없을 때만 빈 답변으로 봅니다. 직접 멈춘 생성은 건드리지 않습니다.'],
+    emptyReplyDelete: ['빈 답변 자동 삭제·재생성', '오류 등으로 답변이 아무것도 없이 오면 알림을 띄우고 아래에서 고른 대로 합니다. QR이 만든 답변에도 적용됩니다.\n· 지우기만: 그 메시지(스와이프면 그 스와이프만)를 지웁니다.\n· 다시 생성만: 빈 메시지는 두고 새로 생성합니다(일반 답변은 새 스와이프로).\n· 지우고 다시 생성: 지운 뒤 새로 생성합니다.\n· 다시 생성은 정한 횟수(최대 10번)만큼 하고, 그래도 비어 있으면 멈추고 알려 줍니다.\n· 글자, 추론, 사진·파일이 하나도 없을 때만 빈 답변으로 봅니다. 직접 멈춘 생성은 건드리지 않습니다.\n· 오류가 나서 메시지가 아예 안 생겼을 때도, 아래 칩으로 켠 오류면 다시 생성합니다: 빈 답변 오류(Candidate text empty 등), 과부하, 시간 초과, 요청 많음. 요청 많음은 5초 쉬었다가 합니다.'],
     keepStatusPanels: ['정규식 렌더링 픽스', '정규식이 만든 HTML 화면(상태창 등)이 번역이나 다시 불러오기 뒤에 코드로 보이면 다시 그립니다.\n· 주점 도우미(Tavern Helper)가 그리는 화면에 적용됩니다.\n· 번역문은 그대로 둡니다.\n· 그래도 안 되면 메시지 다시 그리기 버튼(⟳)으로 그 메시지를 다시 그립니다.'],
     redrawButton: ['메시지 다시 그리기 버튼', '메시지 메뉴(연필과 같은 곳)에 ⟳ 버튼이 생깁니다. 누르면 그 메시지를 다시 그립니다(정규식 화면, 상태창 등).\n· 메시지 글은 바꾸지 않습니다.\n· 답변 생성 중에는 쓸 수 없습니다.'],
     chatPicker: ['캐릭터 누르면 채팅 목록부터', '캐릭터 목록이나 즐겨찾기 줄에서 캐릭터를 누르면, 마지막 채팅 대신 채팅 목록부터 보여 줍니다.\n· 목록에서 채팅을 고르거나 이름 바꾸기·내보내기·삭제를 할 수 있습니다.\n· 위쪽 아이콘으로 채팅 전체를 zip으로 내보내거나 불러옵니다.\n· 채팅 하나 불러오기(ST의 채팅 가져오기)와 백업 보기도 위쪽 아이콘에 있습니다.\n· 해골 아이콘으로 캐릭터를 삭제합니다. 지금 열린 채팅은 닫힙니다.'],
     chatExportAll: ['채팅 전체 내보내기·불러오기', '채팅 목록 창(Chat History)의 "채팅 가져오기" 옆에 아이콘 두 개가 생깁니다.\n· zip 아이콘: 그 캐릭터의 채팅 전부를 zip 하나로 받습니다.\n· 폴더 아이콘: zip이나 .jsonl 여러 개를 원래 이름 그대로 불러옵니다.\n· 이름이 겹치면 뒤에 (2)를 붙이고, 원래 채팅은 건드리지 않습니다.'],
     chatSort: ['채팅 목록 정렬', 'ST 채팅 목록 창(Chat History)의 검색칸 옆과 편의성 모음 채팅 목록에 정렬 버튼이 생깁니다. 누르면 최근 대화순(ST 기본), 최신순, 오래된 순 중에서 고릅니다.\n· 최신순·오래된 순은 채팅을 만든 날짜로 정렬합니다. 날짜는 채팅 이름에서 읽고, 이름에 날짜가 없는 채팅만 처음 한 번 파일에서 읽어 이 기기에 기억해 둡니다(그 처음 한 번은 채팅이 많으면 조금 걸립니다).\n· 두 목록이 같은 정렬을 씁니다.'],
-    chatQuickRename: ['채팅 이름을 페르소나·캐릭터 이름으로', '채팅 목록 창의 연필 옆에 사람 모양 버튼이 생깁니다.\n· 누르면 그 채팅 이름을 페르소나 이름, 페르소나 + 날짜, 캐릭터 이름, 캐릭터 + 날짜 중 골라 바로 바꿉니다.\n· 페르소나는 그 채팅에 고정한 것(없으면 지금 것)이고, 날짜는 채팅을 만든 날입니다.'],
+    chatQuickRename: ['채팅 이름을 페르소나·캐릭터 이름으로', '채팅 목록 창의 연필 옆에 사람 모양 버튼이 생깁니다.\n· 누르면 그 채팅 이름을 페르소나 이름, 페르소나 + 날짜, 캐릭터 이름, 캐릭터 + 날짜 중 골라 바로 바꿉니다.\n· 페르소나는 그 채팅에 고정한 것입니다. 없으면 그 채팅에서 마지막으로 쓴 것, 캐릭터에 연결한 것, 지금 것 순으로 쓰고, 어느 것인지 이름 옆에 표시합니다.\n· 날짜는 채팅을 만든 날입니다.'],
     rangeDelete: ['메시지 범위 삭제', '옵션 메뉴(입력창 왼쪽 ☰)에 "메시지 범위 삭제"가 생깁니다.\n· 첫 메시지와 끝 메시지를 누르면 그 사이만 체크됩니다(ST 기본은 끝까지).\n· 입력창 자리의 삭제 버튼으로 지우고, 취소로 나옵니다.'],
     rangeHide: ['메시지 범위 숨기기', '옵션 메뉴에 "메시지 범위 숨기기"가 생깁니다.\n· 범위 삭제처럼 첫·끝 메시지를 눌러 고른 뒤 숨깁니다.\n· 숨긴 메시지는 채팅에 남지만 AI에게 보내지 않고, 눈 버튼으로 다시 보이게 합니다.\n· 바로가기 버튼에서는 번호를 적어서 숨깁니다.'],
     messageTrash: ['메시지 휴지통', '지운 메시지를 휴지통에 보관합니다. 옵션 메뉴 "휴지통"에서 되살리거나 완전히 지웁니다.\n· 지운 메시지와 스와이프 하나만 지운 것도 담깁니다. 같은 메시지 것은 한 묶음입니다.\n· 메시지는 원래 자리로 돌아갑니다. 스와이프는 그 메시지의 스와이프 맨 뒤에 붙고, 그 메시지가 없으면 원래 자리에 새로 생깁니다.\n· 보관 기간이 지난 것은 ST를 켤 때 정리합니다.\n· 최대 개수를 정하면 채팅마다 넘는 것을 오래된 것부터 지웁니다.\n· 채팅을 지우면 그 휴지통도 지워집니다.\n· 서버에 따로 저장하므로 그만큼 공간을 씁니다. ST 백업과는 별개입니다.'],
@@ -81,7 +81,7 @@ const FEATURES = Object.freeze({
     floatingPanel: ['바로가기 버튼', '자주 쓰는 버튼(최근 메시지 삭제, 맨 위·아래, 한 메시지 위·아래, 번호로 이동, 범위 숨기기, 이름 바꾸기)을 한곳에 모아 둡니다.\n· 최근 메시지 삭제는 마지막 답변에 스와이프가 여러 개면 그 스와이프만 지울지 고릅니다.\n· 한 메시지 위·아래는 화면 맨 위 메시지를 기준으로 하나씩 움직이고, 꾹 누르고 있으면 그 방향으로 천천히 스크롤됩니다.\n· 보이는 방식은 입력창 위에 펼치기(··· 로 열고 닫기), 늘 보이기, 떠 있는 버튼(··· 를 꾹 눌러 끌어 옮김) 중에서 고릅니다.\n· 칩을 눌러 보일 버튼을 고르고, 꾹 눌러 끌면 순서가 바뀝니다.\n· "메뉴 항목 추가"로 마법봉·옵션 메뉴·입력창 버튼과 확장 설정도 넣을 수 있습니다. 확장 설정은 누르면 그 설정만 창으로 뜹니다.'],
     rangeStepButtons: ['삭제·숨기기 중 이동 버튼', '메시지를 지우거나 숨길 범위를 고르는 동안 입력창 위 양옆에 이동 버튼이 뜹니다.\n· 한 메시지씩 위·아래로, 또는 맨 위·맨 아래로 갑니다.\n· 바로가기 버튼을 꺼도 쓸 수 있습니다.'],
     presetFolders: ['프롬프트 폴더·관리', '프롬프트 선택 칸을 누르면 폴더로 정리된 목록이 열립니다. 맨 위 찾기 칸에 이름을 적으면 폴더 안의 것까지 찾습니다.\n· 펼친 폴더는 목록을 닫으면 다시 접힙니다. 새로 추가한 프롬프트는 맨 위에 보입니다.\n· 목록 맨 위 "프롬프트 관리"에서 순서를 바꾸고(≡ 를 끌거나, ≡ 를 누른 뒤 넣을 자리를 누름), 폴더를 만들거나 옮기고, 여러 개를 한꺼번에 지웁니다.'],
-    promptImport: ['다른 프롬프트에서 가져오기', '목록 아래 ✚ 옆 버튼으로 다른 프롬프트의 항목을 골라 지금 프롬프트에 복사합니다.\n· "넣을 위치"를 누르고 지금 목록의 항목을 고르면 그 바로 아래에 들어갑니다(기본은 맨 아래, 맨 위도 고를 수 있습니다).\n· 복사본은 가져온 쪽의 켜짐·꺼짐을 그대로 가집니다.\n· 가져온 항목에는 잠깐 "가져옴" 표시가 붙습니다.'],
+    promptImport: ['다른 프롬프트에서 가져오기', '목록 아래 ✚ 옆 버튼으로 다른 프롬프트의 항목을 골라 지금 프롬프트에 복사합니다.\n· "넣을 위치"를 누르고 지금 목록의 항목을 고르면 그 바로 아래에 들어갑니다(기본은 맨 아래, 맨 위도 고를 수 있습니다).\n· "넣기"를 눌러도 창이 닫히지 않습니다. 다른 항목을 고르고 위치를 바꿔 이어서 넣고, 다 넣으면 닫습니다.\n· 넣은 줄의 ↩ 를 누르면 방금 넣은 그 항목만 다시 뺍니다.\n· 가져올 프롬프트는 프롬프트 목록과 같은 순서·폴더로 고르고 이름으로 찾습니다.\n· 복사본은 가져온 쪽의 켜짐·꺼짐을 그대로 가집니다.\n· 가져온 항목에는 잠깐 "가져옴" 표시가 붙습니다.'],
     promptReplace: ['다른 프롬프트 항목으로 교체', '항목의 ··· 메뉴에 "다른 프롬프트 항목으로 교체"가 생깁니다.\n· 다른 프롬프트의 항목을 하나 고르면 그 이름·내용·역할·넣는 위치 설정을 가져옵니다.\n· 지금 항목의 목록 순서와 켜짐·꺼짐은 그대로입니다.\n· 교체 직후 뜨는 알림을 누르면 되돌립니다.'],
     promptTapMove: ['☰ 눌러서 옮기기', '항목 왼쪽 ☰ 를 누른 뒤 넣을 자리의 항목을 누르면 그 자리로 옮깁니다. 끌지 않아도 됩니다.\n· ☰ 를 다시 누르거나 목록 밖을 누르면 취소됩니다.'],
     toggleSetChips: ['빠른 전환 (항목 켜기·끄기 저장)', '프롬프트 항목 목록 위에 빠른 전환 버튼 줄이 생깁니다.\n· "+ 빠른 전환 추가"로 지금 프롬프트에서 어떤 항목을 켜 두었는지 이름 붙여 저장합니다(내용·순서는 저장하지 않습니다).\n· 저장한 버튼을 누르면 그 켜짐·꺼짐 조합을 다시 적용합니다.\n· 버튼의 연결 아이콘을 누르면 지금 채팅과 연결됩니다. 다음에 그 채팅을 열면 그 프롬프트와 조합이 함께 적용되고 알림이 뜹니다(채팅마다 하나).\n· ✎ 로 덮어쓰기·이름 바꾸기·지우기를 하고, 프롬프트마다 따로 저장됩니다.'],
@@ -90,12 +90,12 @@ const FEATURES = Object.freeze({
     wandGrid: ['확장 메뉴를 아이콘으로', '확장 메뉴(마법봉)를 아이콘만, 한 줄에 2개씩 보여 줍니다.\n· 꾹 누르면 이름이 잠깐 뜨고(그때는 실행되지 않습니다), 컴퓨터는 마우스를 올리면 보입니다.'],
     optionsGrid: ['옵션 메뉴를 아이콘으로', '옵션 메뉴(☰)를 아이콘만, 한 줄에 2개씩 보여 줍니다.\n· 꾹 누르면 이름이 잠깐 뜨고(그때는 실행되지 않습니다), 컴퓨터는 마우스를 올리면 보입니다.'],
     extensionLinks: ['확장 설정 바로가기', '확장 설정(태번 헬퍼, 정규식 등)을 옵션 메뉴·마법봉·메시지 메뉴에 넣습니다. 누르면 그 확장 설정만 창으로 뜹니다.\n· 아래 "항목 고르기"에서 확장마다 넣을 곳을 고릅니다.\n· 이름 앞 아이콘을 누르면 아이콘을 바꿉니다. "기본"은 확장 자체 아이콘(없으면 이름 첫 글자)입니다.\n· 탭이 있는 확장은 처음 열릴 탭을 정할 수 있습니다. 창으로 열 때도, 확장 패널에서 직접 펼칠 때도 그 탭이 뜹니다.\n· 메뉴 정리에서 숨긴 확장도 넣을 수 있습니다.\n· 바로가기 버튼에는 바로가기 탭의 "메뉴 항목 추가"에서 넣습니다. 아이콘은 여기서 고른 것을 씁니다.'],
-    regexFolders: ['정규식 폴더', '정규식 목록을 폴더로 묶어 접고 펼칩니다. 폴더는 정규식 창의 "폴더" 버튼에서 만듭니다.\n· 폴더에 넣은 정규식은 목록에서 한데 모이고, 실행 순서도 그 목록 순서를 따릅니다. 떨어져 있던 정규식을 한 폴더에 넣으면 순서가 바뀔 수 있습니다.'],
+    regexFolders: ['정규식 폴더', '정규식 목록을 폴더로 묶어 접고 펼칩니다. 폴더는 정규식 창의 "폴더" 버튼에서 만듭니다.\n· 폴더에 넣은 정규식은 목록에서 한데 모이고, 실행 순서도 그 목록 순서를 따릅니다. 떨어져 있던 정규식을 한 폴더에 넣으면 순서가 바뀔 수 있습니다.\n· 정규식을 끌어 폴더 줄에 놓으면 그 폴더에 들어가고, 폴더 안 정규식을 폴더 밖 자리에 놓으면 폴더에서 빠집니다. 끄는 동안 어떻게 될지 표시가 뜹니다.'],
     koFill: ['ST 한국어 번역 채우기·고치기', 'ST를 한국어로 쓸 때 영어로 남은 버튼·메뉴·설정·알림을 한국어로 채우고, 뜻이 틀린 번역도 고쳐서 보여 줍니다(예: "스포일러 무료 모드" → "스포일러 방지 모드").\n· 샘플러 용어나 서비스·모델 이름처럼 영어가 나은 것은 그대로 둡니다.\n· 끄면 새로고침한 뒤 원래대로 돌아갑니다.'],
     hideSettingHints: ['ST 설정 설명 글씨 숨기기', 'ST 설정 항목 아래의 흐린 설명 글씨를 모두 숨깁니다.'],
     errorLog: ['오류 알림 자세히 보기', '빨간 오류 알림에 돋보기 버튼이 생깁니다. 누르면 그 알림에 관한 오류가 창으로 뜨고 복사할 수 있습니다.\n· 이전 오류는 아래에 접혀 있습니다. 접힌 채로 복사하면 지금 오류만, 펼치면 모두 복사합니다.\n· 서버가 돌려준 오류(API 오류 문구 등), 화면 스크립트 오류, 오류 알림을 최근 30개까지 모읍니다.\n· 서버 플러그인(선택, 확장 폴더의 server-plugin)을 깔면 "서버 화면"에서 최근 서버 기록도 함께 봅니다.\n· 새로고침하면 사라집니다.'],
     vertexProfileFix: ['연결 프로필 버텍스(서비스 계정) 오류 픽스', '확장이 연결 프로필로 요청할 때(번역, 요약 등) 버텍스 AI 서비스 계정에서 나는 오류를 고칩니다.\n· 빠진 로그인 방식을 지금 버텍스 설정(서비스 계정, 프로젝트·지역)으로 채워 보냅니다.\n· 연결 프로필을 쓰는 다른 확장에도 적용됩니다.'],
-    worldPicker: ['월드인포 목록 창', '월드인포 편집 창의 선택 칸을 누르면 긴 목록 대신 창이 뜹니다.\n· 이름으로 찾고, ★ 를 누른 것은 즐겨찾기 탭에 모입니다.\n· 이름 아래에 그 월드인포가 연결된 캐릭터가 작은 프로필 사진으로 보이고, 누르면 그 캐릭터로 갑니다.\n· 채팅에 연결한 월드인포는 말풍선 표시가 붙고, 누르면 그 채팅으로 갑니다(이 기능을 켠 뒤 열어 본 채팅만 표시합니다).\n· 찾기 칸 옆 정렬 버튼으로 기본 순, 최근 본 순 중에서 고릅니다.'],
+    worldPicker: ['월드인포 목록 창', '월드인포 편집 창의 선택 칸을 누르면 긴 목록 대신 창이 뜹니다.\n· 이름으로 찾고, ★ 를 누른 것은 즐겨찾기 탭에 모입니다.\n· 지금 열린 캐릭터와 채팅에 연결된 것, 지금 페르소나의 로어북, 모든 채팅에 켜 둔 것(전역)이 차례로 제목 아래 맨 위에 모이고, 나머지는 "그 밖" 아래에 나옵니다.\n· 이름 아래에 그 월드인포가 연결된 캐릭터가 작은 프로필 사진으로 보이고, 누르면 그 캐릭터로 갑니다.\n· 채팅에 연결한 월드인포는 말풍선 표시가 붙고, 누르면 그 채팅으로 갑니다(이 기능을 켠 뒤 열어 본 채팅만 표시합니다).\n· 찾기 칸 옆 정렬 버튼으로 기본 순, 최근 본 순 중에서 고릅니다.'],
     entryTranslate: ['프롬프트·월드인포·설명 번역해서 보기', '프롬프트, 월드인포, 캐릭터 설명을 한국어로 번역해서 봅니다. 번역문은 읽기용이라 답변을 만들 때는 원문을 씁니다.\n· 목록 전체: 프롬프트 목록(✚ 옆 文A)과 월드인포(페이지 넘김 옆 文A, 월드인포를 고른 뒤 보임)에서 번역하고 지웁니다.\n· 하나씩: 편집 창·항목·캐릭터 설명의 文A로 번역하고, ⇄ 로 원문과 번역을 바꿔 보고, 지우개로 지웁니다. 프롬프트 편집 창과 월드인포 항목은 文A·지우개를 누르면 이름만, 내용만, 전체 중에서 고릅니다.\n· 번역 중엔 버튼이 돌고, 다시 누르면 멈춥니다. 여러 곳을 동시에 번역할 수 있습니다.\n· 번역문을 보는 중에 크게 보기(⤢)를 누르면 번역문이 크게 보입니다.\n· 번역문을 보는 동안은 고칠 수 없으니, ⇄ 로 원문으로 돌린 뒤 고치세요.\n· 번역문은 이 브라우저에 저장합니다. 번역할 때는 그 글을 고른 번역 서비스(구글 또는 AI)로 보냅니다.\n· 다른 방식으로 다시 하려면 지우개로 먼저 지우세요.\n· 방식은 아래에서 고릅니다: 구글(기본) 또는 AI(API와 번역 프롬프트를 따로 지정).'],
 });
 
@@ -117,6 +117,7 @@ const CATEGORIES = Object.freeze([
     { title: '채팅', icon: 'fa-comments', groups: [
         ['☰ 옵션 메뉴', [
             { id: 'optionMenu', name: '옵션 메뉴 항목', icon: 'fa-bars', summary: '옵션 메뉴(☰)에 채팅 도구를 넣습니다.', parts: [['rangeDelete', '범위 삭제', 'fa-eraser'], ['rangeHide', '범위 숨기기', 'fa-eye-slash'], ['chatReplace', '단어 바꾸기', 'fa-right-left'], ['chatSearch', '찾기', 'fa-magnifying-glass']] },
+            'rangeStepButtons',
             'messageTrash',
         ]],
         ['채팅 목록 창', [
@@ -133,7 +134,7 @@ const CATEGORIES = Object.freeze([
         ['입력창', ['hideInputPlaceholder']],
     ] },
     { title: '바로가기', icon: 'fa-bolt', groups: [
-        ['', ['floatingPanel', 'rangeStepButtons']],
+        ['', ['floatingPanel']],
     ] },
     { title: '프롬프트', icon: 'fa-file-lines', groups: [
         ['', ['presetFolders', { id: 'promptList', name: '프롬프트 항목 목록 버튼', icon: 'fa-list-check', summary: '프롬프트 항목 목록에 버튼이 생깁니다.', parts: [['toggleSetChips', '빠른 전환', 'fa-toggle-on'], ['promptCopy', '··· 메뉴', 'fa-ellipsis'], ['promptImport', '가져오기', 'fa-file-import'], ['promptReplace', '교체', 'fa-right-left'], ['promptTapMove', '☰ 옮기기', 'fa-hand-pointer']] }]],
@@ -569,7 +570,18 @@ function extrasFor(key) {
         const input = label.querySelector('input');
         const count = () => Math.min(MAX_RETRIES, Math.max(1, Math.floor(Number(settings.emptyReplyRetries)) || 1));
         Object.assign(input, { min: 1, max: MAX_RETRIES, step: 1, value: String(count()) });
-        const showCount = mode => (label.hidden = mode === 'delete');
+        // Errors after which it is generated again too (no message was made): each a switch
+        const kinds = document.createElement('div');
+        kinds.className = 'stqa_retry_kinds';
+        kinds.innerHTML = '<small>이런 오류에도 다시 생성</small><div class="stqa_chips"></div>';
+        for (const [setting, icon, text] of EMPTY_RETRY_KINDS) {
+            const chip = document.createElement('label');
+            chip.className = 'stqa_chip';
+            chip.innerHTML = `<input type="checkbox" data-retry-kind="${setting}"><i class="fa-solid ${icon}"></i><span>${text}</span>`;
+            chip.querySelector('input').checked = retryKindOn(setting);
+            kinds.querySelector('.stqa_chips').append(chip);
+        }
+        const showCount = mode => (label.hidden = kinds.hidden = mode === 'delete');
         select(EMPTY_REPLY_MODES, emptyReplyMode(), (value) => {
             settings.emptyReplyMode = value;
             // Generating again needs a number of times (at least once)
@@ -586,7 +598,7 @@ function extrasFor(key) {
             saveSettings();
         });
         showCount(emptyReplyMode());
-        extra.append(label);    } else if (key === 'entryTranslate') {
+        extra.append(label, kinds);    } else if (key === 'entryTranslate') {
         // Where it works: each place a switch of its own
         const chips = document.createElement('div');
         chips.className = 'stqa_chips';
@@ -981,6 +993,9 @@ function buildPanel() {
         const target = event.target;
         if (target.dataset?.floatingButton) {
             settings.floatingButtons = { ...settings.floatingButtons, [target.dataset.floatingButton]: target.checked };
+        } else if (target.dataset?.retryKind) {
+            // (Not features of their own: not counted among them)
+            settings[target.dataset.retryKind] = target.checked;
         } else if (target.dataset?.setting) {
             settings[target.dataset.setting] = target.checked;
             const row = target.closest('.stqa_set_row');

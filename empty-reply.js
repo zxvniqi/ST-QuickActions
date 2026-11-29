@@ -115,7 +115,8 @@ async function check(current, streamFailed) {
     const deleted = deletesEmpty();
     // A whole message made again: ST's regenerate takes the last reply away itself (taken away
     // first, the message before it would go in its place)
-    const remade = deleted && retry && swipes <= 1;
+    // (Not in a group: there its regenerate takes nothing away and starts a new round)
+    const remade = deleted && retry && swipes <= 1 && !context.groupId;
     if (deleted && !remade) {
         await withoutTrash(() => (swipes > 1
             ? context.deleteMessage(id, message.swipe_id ?? swipes - 1, false)
@@ -151,6 +152,151 @@ async function check(current, streamFailed) {
     }
 }
 
+// The API said its answer was empty (Google: "Candidate text empty"): ST shows the error and
+// makes no message, so there is nothing in the chat to find. Seen in the answer itself.
+const GENERATE_URL = '/api/backends/chat-completions/generate';
+const EMPTY_ERROR = /candidate text empty|\bempty (response|reply|answer|output|completion|candidate)|\b(response|reply|answer|output|completion|candidate)s? (text )?(is |was |were |came back )?empty\b/i;
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+/**
+ * Errors after which the reply is generated again, each switched on by its own setting: the
+ * answer came empty (on unless switched off), and errors that often pass by themselves (off
+ * unless switched on). Told by what the error says, or by the answer's status. `rest`: a wait
+ * before trying again.
+ */
+const ERROR_KINDS = Object.freeze([
+    { key: 'emptyRetryEmpty', label: '빈 답변', on: value => value !== false, status: [], text: EMPTY_ERROR },
+    { key: 'emptyRetryRate', label: '요청 많음 오류', on: value => value === true, status: [429], text: /\b429\b|rate.?limit|too many requests|resource.?exhausted|quota/i, rest: 5000 },
+    { key: 'emptyRetryOverload', label: '과부하 오류', on: value => value === true, status: [503, 529], text: /\b(503|529)\b|overloaded|service unavailable|temporarily unavailable/i },
+    { key: 'emptyRetryTimeout', label: '시간 초과', on: value => value === true, status: [408, 504, 524], text: /\b(408|504|524)\b|timed? ?out|deadline exceeded/i },
+]);
+
+/** The chips of the settings window: [setting, icon, name]. */
+export const EMPTY_RETRY_KINDS = Object.freeze([
+    ['emptyRetryEmpty', 'fa-comment-slash', '빈 답변 오류'],
+    ['emptyRetryOverload', 'fa-server', '과부하 (503·529)'],
+    ['emptyRetryTimeout', 'fa-hourglass-end', '시간 초과'],
+    ['emptyRetryRate', 'fa-gauge-high', '요청 많음 (429)'],
+]);
+
+/** Whether a chip is on (the empty answer's: unless switched off; the others: only when switched on). */
+export const retryKindOn = key => ERROR_KINDS.find(kind => kind.key === key)?.on(getSettings()[key]) === true;
+
+function kindOf(status, message) {
+    return ERROR_KINDS.find(kind => kind.on(getSettings()[kind.key]) && (kind.status.includes(status) || kind.text.test(message)));
+}
+
+function watchEmptyErrors() {
+    const original = window.fetch;
+    if (typeof original !== 'function' || original.stqaEmptyWatch) {
+        return;
+    }
+    const watched = async function (input, init) {
+        const response = await original.apply(this, arguments);
+        try {
+            const current = watch;
+            const url = typeof input === 'string' ? input : String(input?.url ?? '');
+            // Only the request of the generation watched (its kind is the first thing in what is sent)
+            if (current && isOn('emptyReplyDelete') && url.includes(GENERATE_URL)
+                && typeof init?.body === 'string' && init.body.startsWith(`{"type":"${current.type}"`)
+                && (!response.ok || (response.headers.get('content-type') ?? '').includes('json'))) {
+                response.clone().text()
+                    .then((text) => {
+                        // An answer that went well has no error in it; one that failed says why (or only its status does)
+                        let message = text.slice(0, 500);
+                        try {
+                            const data = JSON.parse(text);
+                            if (response.ok && !data?.error) {
+                                return;
+                            }
+                            message = String(data?.error?.message ?? data?.message ?? (typeof data?.error === 'string' ? data.error : '') ?? '');
+                        } catch {
+                            if (response.ok) {
+                                return;
+                            }
+                        }
+                        const kind = kindOf(response.ok ? 0 : response.status, message);
+                        if (kind) {
+                            // (The check at the generation's end leaves this one alone)
+                            current.emptyError = true;
+                            return onEmptyError(current, kind);
+                        }
+                    })
+                    .catch(error => console.error(`[${MODULE}] Empty error check failed`, error));
+            }
+        } catch {
+            // The answer goes on to ST as it is
+        }
+        return response;
+    };
+    watched.stqaEmptyWatch = true;
+    window.fetch = watched;
+}
+
+async function onEmptyError(current, kind) {
+    // ST shows its error and lets go of the generation first
+    for (const until = Date.now() + 10000; isGenerating() && Date.now() < until;) {
+        await sleep(100);
+    }
+    await sleep(SETTLE_MS);
+    const context = SillyTavern.getContext();
+    // (ST ends the generation on an error as well, so the watch may be over already)
+    if ((watch && watch !== current) || isGenerating() || current.stopped || context.getCurrentChatId() !== current.chatId) {
+        return;
+    }
+    watch = null;
+    const last = context.chat.at(-1);
+    // A message was left after all (a swipe's empty place): handled as any empty reply
+    if (last && !last.is_user && !last.is_system && (last !== current.last || current.type === 'swipe') && hasNothing(last, true)) {
+        await check(current, true);
+        return;
+    }
+    // Generated again only where it makes a new reply and nothing else: after the user's message
+    // (ST's regenerate would take a reply of the character's away), or as a new swipe
+    const swipe = current.type === 'swipe' && last === current.last && !last?.is_user;
+    if (context.groupId || (!swipe && !last?.is_user)) {
+        return;
+    }
+    emptyRun = { count: Date.now() - emptyRun.at < EMPTY_RUN_MS ? emptyRun.count + 1 : 1, at: Date.now() };
+    const limit = retryLimit();
+    const next = current.attempt + 1;
+    if (next > limit || emptyRun.count > limit) {
+        limit && (current.attempt || emptyRun.count > 1) && toastr.warning(`다시 생성 ${limit}번도 모두 ${kind.key === 'emptyRetryEmpty' ? '비어 있었습니다' : '실패했습니다'}.`, TITLE);
+        return;
+    }
+    toastr.info(`${kind.label}${kind.key === 'emptyRetryEmpty' ? '이라' : '라'} 다시 생성합니다. (${next}/${limit})`, TITLE);
+    if (kind.rest) {
+        // (Too many requests: asked again at once, it would only be turned away again)
+        await sleep(kind.rest);
+        const now = SillyTavern.getContext();
+        if (isGenerating() || now.getCurrentChatId() !== current.chatId || now.chat.at(-1) !== last) {
+            return;
+        }
+    }
+    if (swipe) {
+        // ST takes the failed swipe back a moment after the error (it shakes the message first):
+        // a new one asked for before that would be written over the reply shown before
+        for (const until = Date.now() + 5000; context.swipe?.state?.() !== idleSwipe && Date.now() < until;) {
+            await sleep(100);
+        }
+        await sleep(150);
+        const now = SillyTavern.getContext();
+        if (isGenerating() || now.getCurrentChatId() !== current.chatId || now.chat.at(-1) !== last) {
+            return;
+        }
+    }
+    retrying = { attempt: next, at: Date.now() };
+    if (swipe) {
+        const to = context.swipe?.to;
+        typeof to === 'function'
+            ? await to(null, 'right', { source: 'slash_command', message: last })
+            : document.querySelector('#chat .last_mes .swipe_right')?.click();
+    } else {
+        // (After the user's message, ST's regenerate makes a new reply and leaves the input bar alone)
+        context.generate('regenerate').catch(error => console.error(`[${MODULE}] Generating again failed`, error));
+    }
+}
+
 function onEnded() {
     const current = watch;
     if (!current) {
@@ -162,6 +308,9 @@ function onEnded() {
     const run = () => {
         // Another generation followed (tool calls, another extension): that one is checked instead
         if (watch !== current || isGenerating()) {
+            return;
+        }
+        if (current.emptyError) {
             return;
         }
         watch = null;
@@ -207,8 +356,13 @@ function onRendered() {
     }
 }
 
+// ST's swipe state while no swipe is under way (read as the page starts)
+let idleSwipe;
+
 export function initEmptyReply() {
     const { eventSource, eventTypes } = SillyTavern.getContext();
+    idleSwipe = SillyTavern.getContext().swipe?.state?.();
+    watchEmptyErrors();
     eventSource.on(eventTypes.GENERATION_STARTED, (...args) => {
         // First to hear of a reply, last to hear it was drawn (extensions loaded after this one too)
         eventSource.makeFirst(eventTypes.MESSAGE_RECEIVED, onReceived);

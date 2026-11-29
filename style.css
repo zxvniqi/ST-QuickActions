@@ -223,24 +223,95 @@ body:not(.stqa_delete_on) .stqa_mes_delete {
     flex: none;
 }
 
-.stqa_pimport_field {
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-    font-size: 0.85em;
+.stqa_pimport_pick .stqa_panel_search {
+    margin: 0;
 }
 
-.stqa_pimport_field > span {
+/* The prompt to take from: a row that unfolds the prompt list (its order, folders, search) in place */
+.stqa_pimport_from {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 36px;
+    padding: 6px 10px;
+    border: 1px solid color-mix(in srgb, var(--SmartThemeBorderColor) 70%, transparent);
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+.stqa_pimport_from span {
+    flex: none;
+    font-size: 0.85em;
     opacity: 0.75;
 }
 
-.stqa_pimport_field select {
-    margin: 0;
-    font-size: 1.1em;
+.stqa_pimport_from b {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
-.stqa_pimport_pick .stqa_panel_search {
+.stqa_pimport_from > i {
+    flex: none;
+    font-size: 0.8em;
+    opacity: 0.6;
+    transition: transform 0.15s;
+}
+
+/* Its own window */
+.stqa_pimport_presets {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    text-align: left;
+}
+
+.stqa_pimport_presets h3 {
     margin: 0;
+    text-align: center;
+}
+
+.stqa_pimport_presets .stqa_panel_search {
+    margin: 0;
+}
+
+.stqa_pimport_preset_rows {
+    max-height: 58vh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border: 1px solid color-mix(in srgb, var(--SmartThemeBorderColor) 70%, transparent);
+    border-radius: 8px;
+}
+
+/* Put in already (the window stays open): dimmed, with where it went */
+.stqa_pimport_row.stqa_pimport_done > input,
+.stqa_pimport_row.stqa_pimport_done .stqa_pimport_text > b,
+.stqa_pimport_row.stqa_pimport_done .stqa_pimport_text > small {
+    opacity: 0.5;
+}
+
+.stqa_pimport_where {
+    font-size: 0.8em;
+    font-style: normal;
+    color: var(--SmartThemeQuoteColor);
+}
+
+/* ↩ on an item put in: taken back out */
+.stqa_pimport_undo {
+    flex: none;
+    align-self: center;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    border: 1px solid color-mix(in srgb, var(--SmartThemeBorderColor) 80%, transparent);
+    border-radius: 8px;
+    font-size: 0.85em;
+    opacity: 0.75;
+    cursor: pointer;
 }
 
 .stqa_pimport_list {
@@ -1754,8 +1825,15 @@ body.stqa_wand_grid #extensionsMenu .list-group-item img {
     line-height: 20px !important;
 }
 
-body.stqa_wand_grid #extensionsMenu .list-group-item > :not([class*="fa-"]):not(svg):not(img):not(.stqa_link_letter):not(:has([class*="fa-"], svg, img)) {
+/* Everything but the icon goes, however deep it sits (some extensions wrap their icon and name
+   in a box of their own: the name inside it is no child of the item) */
+body.stqa_wand_grid #extensionsMenu .list-group-item :not([class*="fa-"]):not(svg):not(svg *):not(img):not(.stqa_link_letter):not(:has([class*="fa-"], svg, img)) {
     display: none !important;
+}
+
+/* A box around the icon takes no room of its own: the icon sits in the item's middle */
+body.stqa_wand_grid #extensionsMenu .list-group-item > :has([class*="fa-"], svg, img):not([class*="fa-"]):not(svg):not(img) {
+    display: contents !important;
 }
 
 /* Holding an icon shows its name (display-tweaks.js), not the phone's own menu or a selection */
@@ -2304,6 +2382,22 @@ body.stqa_preset_list_on #settings_preset_openai {
     opacity: 0.6;
 }
 
+/* ↑ alone: its line as strong as the box of ‹ 1/3 › (the arrow is dimmed, not the line), and as tall */
+.stqa_mes_footer > .stqa_footer_button {
+    box-sizing: border-box;
+    opacity: 1;
+}
+
+.stqa_mes_footer > .stqa_footer_button::before {
+    opacity: 0.6;
+    transition: opacity 0.15s;
+}
+
+.stqa_mes_footer > .stqa_footer_button:hover::before,
+.stqa_mes_footer > .stqa_footer_button:active::before {
+    opacity: 1;
+}
+
 /* Left / middle / right under the message: three columns, or one row when both share a side */
 .stqa_mes_footer {
     grid-template-columns: 1fr auto 1fr;
@@ -2759,6 +2853,26 @@ body.stqa_char_tools_on #rm_print_characters_block .character_select .tags {
     word-break: break-all;
 }
 
+/* What the persona's name goes by (locked to the chat, used in it...): a small mark beside it */
+.stqa_rename_why {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin-left: 4px;
+    padding: 0 7px;
+    border-radius: 999px;
+    font-size: 0.75em;
+    font-style: normal;
+    font-weight: normal;
+    line-height: 1.6;
+    vertical-align: 1px;
+    background: color-mix(in srgb, var(--SmartThemeQuoteColor) 20%, transparent);
+}
+
+.stqa_rename_why i {
+    font-size: 0.85em;
+}
+
 .stqa_chat_rename {
     cursor: pointer;
 }
@@ -2847,6 +2961,55 @@ body.stqa_char_tools_float #rm_print_characters_block .stqa_char_tools {
 body.stqa_char_tools_on.stqa_char_tools_float #rm_print_characters_block .character_name_block {
     box-sizing: border-box;
     padding-right: 72px;
+}
+
+/* Grid view: beside the name they would leave it a letter or two. On the picture's bottom right
+   corner instead (right above the name's box), the name on a whole line */
+body.charListGrid.stqa_char_tools_on #rm_print_characters_block .character_select .stqa_char_tools {
+    position: absolute;
+    top: auto;
+    bottom: calc(100% + 12px);
+    left: auto;
+    right: 7px;
+    width: auto;
+    gap: 5px;
+    z-index: 1;
+}
+
+body.charListGrid.stqa_char_tools_on #rm_print_characters_block .character_select .character_name_block {
+    padding-right: 0;
+}
+
+body.charListGrid.stqa_char_tools_on #rm_print_characters_block .stqa_char_tool {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: rgba(0, 0, 0, 0.5) !important;
+    color: #fff !important;
+    font-size: 0.8em;
+    opacity: 0.9;
+}
+
+body.charListGrid.stqa_char_tools_on #rm_print_characters_block .stqa_char_tool.stqa_on {
+    color: var(--golden, #f5c242) !important;
+    opacity: 1;
+}
+
+/* (The glyphs are not drawn in the middle of their own boxes: each is set in the circle's middle) */
+body.charListGrid.stqa_char_tools_on #rm_print_characters_block .stqa_char_tool {
+    position: relative;
+    line-height: 1;
+}
+
+body.charListGrid.stqa_char_tools_on #rm_print_characters_block .stqa_char_tool::before {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+}
+
+body.charListGrid.stqa_char_tools_on #rm_print_characters_block .stqa_char_tool.fa-tag::before {
+    transform: translate(calc(-50% + 0.5px), calc(-50% + 0.5px));
 }
 
 /* Prompt list column titles: the buttons centred between "Name" and "Tokens", out of the layout */
@@ -3207,6 +3370,44 @@ body.stqa_swipe_list_on #chat .stqa_footer_count {
     display: inline-flex;
     align-items: center;
     gap: 6px;
+}
+
+/* Errors generated again too: a caption over their chips */
+.stqa_retry_kinds {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    width: 100%;
+}
+
+.stqa_retry_kinds[hidden] {
+    display: none;
+}
+
+.stqa_retry_kinds small {
+    opacity: 0.7;
+}
+
+/* A regex script dragged: the folder row it is held over, and what a drop would do */
+.stqa_folder_header.stqa_folder_drop {
+    outline: 2px dashed var(--SmartThemeQuoteColor);
+    outline-offset: 2px;
+}
+
+[data-stqa-tip]::after {
+    content: attr(data-stqa-tip);
+    position: absolute;
+    top: -12px;
+    right: 8px;
+    padding: 1px 8px;
+    border-radius: 6px;
+    background: var(--SmartThemeBodyColor);
+    color: var(--SmartThemeBlurTintColor);
+    font-size: 0.75em;
+    font-weight: normal;
+    line-height: 1.5;
+    white-space: nowrap;
+    pointer-events: none;
 }
 
 .stqa_retry_count[hidden] {
@@ -3700,6 +3901,51 @@ body.stqa_world_pick_on #world_editor_select + .select2 {
     background: color-mix(in srgb, var(--SmartThemeQuoteColor) 10%, transparent);
 }
 
+/* Worlds of the open character and chat come first, under a title with its name; the rest under
+   "그 밖". Rows look the same in both (the world picked keeps its own look): the titles, each
+   with a thin line running on beside it, are what sets the two parts apart */
+.stqa_world_title {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0 2px;
+    font-size: 0.8em;
+    opacity: 0.75;
+}
+
+.stqa_world_title:not(:first-child) {
+    margin-top: 6px;
+}
+
+.stqa_world_title span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.stqa_world_here_title {
+    opacity: 1;
+}
+
+.stqa_world_here_title span {
+    font-weight: 700;
+}
+
+.stqa_world_here_title i {
+    font-size: 0.9em;
+    opacity: 0.7;
+}
+
+.stqa_world_title::after {
+    content: "";
+    flex: 1;
+    min-width: 12px;
+    height: 1px;
+    background: var(--SmartThemeBorderColor);
+}
+
 .stqa_world_star {
     flex: none;
     padding: 4px;
@@ -3799,11 +4045,24 @@ i.stqa_persona_link {
     opacity: 0.6;
 }
 
+/* One row, pushed sideways (not more and more rows as folders are added) */
 .stqa_persona_folders {
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     gap: 6px;
     margin: 0 0 8px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+}
+
+.stqa_persona_folders::-webkit-scrollbar {
+    display: none;
+}
+
+.stqa_persona_folders > * {
+    flex: none;
+    white-space: nowrap;
 }
 
 .stqa_persona_folders .stqa_variant_chip small {
@@ -5170,4 +5429,10 @@ body:not(.stqa_chat_sort_on) .stqa_chat_sort.stqa_world_sort {
     100% {
         opacity: 0;
     }
+}
+
+/* Chat list window: with the buttons added to its top row, a narrow screen left ST's search box a
+   sliver. It keeps a width worth typing in, and goes to the next line when there is no room */
+#shadow_select_chat_popup .flex-container:has(> .stqa_chat_io, > .stqa_chat_sort) > #select_chat_search {
+    min-width: 110px;
 }
