@@ -116,6 +116,11 @@ async function swipe(message, direction) {
         return;
     }
     const context = SillyTavern.getContext();
+    // Nor a message in the middle of a swipe (a second tap before the first is done)
+    const state = context.swipe?.state?.();
+    if (state && state !== 'none') {
+        return;
+    }
     const target = context.chat[Number(message.getAttribute('mesid'))];
     const to = context.swipe?.to;
     if (typeof to === 'function') {

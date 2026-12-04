@@ -46,7 +46,8 @@ function closeList() {
 
 const isOnSelect = (event, select) => {
     const box = select.getBoundingClientRect();
-    return event.clientX >= box.left && event.clientX <= box.right && event.clientY >= box.top && event.clientY <= box.bottom;
+    // (Not shown: a click made by the keyboard, at 0, 0, is not on it)
+    return box.width > 0 && event.clientX >= box.left && event.clientX <= box.right && event.clientY >= box.top && event.clientY <= box.bottom;
 };
 
 /** A tap elsewhere closes the list (a tap on the dropdown itself toggles it, on click). */
@@ -321,7 +322,7 @@ function addButton(id, parent, build, first) {
 }
 
 /** Puts the buttons in place; the panels may be built after this extension loads. */
-export function addFolderButtons() {
+function addFolderButtons() {
     hookSelect();
     const regexTools = document.getElementById('open_regex_editor')?.parentElement;
     addButton(REGEX_BUTTON_ID, regexTools, () => {

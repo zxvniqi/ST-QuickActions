@@ -15,6 +15,7 @@ import { initStatusGuard } from './status-guard.js';
 import { initDisplayTweaks, applyDisplayTweaks } from './display-tweaks.js';
 import { FOLDER_AREAS, initFolders, applyFolders } from './folders.js';
 import { initPresetFolders, applyFolderButtons } from './preset-folders.js';
+import { initPresetReplace, applyPresetReplace } from './preset-replace.js';
 import { initToggleSets, applyToggleSets } from './prompt-toggle-sets.js';
 import { initRangeDelete, applyRangeDelete } from './range-delete.js';
 import { initSaveGuard } from './save-guard.js';
@@ -56,7 +57,7 @@ const FEATURES = Object.freeze({
     footerSwipe: ['답변 넘기기 버튼', '마지막 답변 아래에 ‹ 1/3 › 이 생깁니다.\n· ‹ 는 이전 답변, › 는 다음 답변입니다.\n· 마지막 답변에서 › 를 누르면 새로 생성합니다.\n· 켜 두면 ST 스와이프 화살표는 숨깁니다.\n· 위치는 아래에서 고릅니다.'],
     swipeList: ['스와이프 목록', '스와이프 번호(2/3)를 누르면 그 메시지의 스와이프가 카드로 뜹니다.\n· 카드에는 번호, 글자 수, 앞부분이 보이고, 보고 있는 것은 "지금"으로 표시됩니다.\n· 카드를 누르면 그 스와이프로 바뀌고, 오른쪽 위 버튼으로 전체를 봅니다.\n· 번역해서 보는 메시지면 카드에 번역문이 보이고, 크게 보기에서 원문과 번역문을 바꿔 봅니다.\n· "여러 개 고르기"로 한 번에 지울 수 있습니다(하나는 남습니다).\n· 휴지통이 켜져 있으면 지운 스와이프도 휴지통으로 갑니다.'],
     footerTop: ['메시지 처음으로 가기', '메시지 아래에 ↑ 버튼이 생깁니다. 누르면 그 메시지의 첫 줄로 갑니다. 위치는 아래에서 고릅니다.'],
-    selectionTools: ['드래그해서 수정·삭제', '글자를 드래그해 고르면 "수정"·"삭제" 버튼이 뜹니다.\n· 수정은 고른 부분만 고치는 창을 엽니다. 번역된 메시지면 번역문을 고치고, 원문도 고치려면 창의 "원문 전환"을 누릅니다. 자동으로 찾은 원문 부분이 맞는지 보고 고치세요.\n· 삭제는 고른 부분만 지웁니다. 번역된 메시지면 확인 창에서 번역문·원문 중 지울 쪽을 고릅니다. 뜨는 알림을 누르면 되돌립니다.\n· 버튼 위치는 아래에서 고릅니다.'],
+    selectionTools: ['드래그해서 수정·삭제', '글자를 드래그해 고르면 "수정"·"삭제" 버튼이 뜹니다.\n· 수정은 고른 부분만 고치는 창을 엽니다. 번역된 메시지면 번역문을 고치고, 원문도 고치려면 창의 "원문 전환"을 누릅니다. 자동으로 찾은 원문 부분이 맞는지 보고 고칩니다.\n· 삭제는 고른 부분만 지웁니다. 번역된 메시지면 확인 창에서 번역문·원문 중 지울 쪽을 고릅니다. 뜨는 알림을 누르면 되돌립니다.\n· 버튼 위치는 아래에서 고릅니다.'],
     emptyReplyDelete: ['빈 답변 자동 삭제·재생성', '오류 등으로 답변이 아무것도 없이 오면 알림을 띄우고 아래에서 고른 대로 합니다. QR이 만든 답변에도 적용됩니다.\n· 지우기만: 그 메시지(스와이프면 그 스와이프만)를 지웁니다.\n· 다시 생성만: 빈 메시지는 두고 새로 생성합니다(일반 답변은 새 스와이프로).\n· 지우고 다시 생성: 지운 뒤 새로 생성합니다.\n· 다시 생성은 정한 횟수(최대 10번)만큼 하고, 그래도 비어 있으면 멈추고 알려 줍니다.\n· 글자, 추론, 사진·파일이 하나도 없을 때만 빈 답변으로 봅니다. 직접 멈춘 생성은 건드리지 않습니다.\n· 오류가 나서 메시지가 아예 안 생겼을 때도, 아래 칩으로 켠 오류면 다시 생성합니다: 빈 답변 오류(Candidate text empty 등), 과부하, 시간 초과, 요청 많음. 요청 많음은 5초 쉬었다가 합니다.'],
     keepStatusPanels: ['정규식 렌더링 픽스', '정규식이 만든 HTML 화면(상태창 등)이 번역이나 다시 불러오기 뒤에 코드로 보이면 다시 그립니다.\n· 주점 도우미(Tavern Helper)가 그리는 화면에 적용됩니다.\n· 번역문은 그대로 둡니다.\n· 그래도 안 되면 메시지 다시 그리기 버튼(⟳)으로 그 메시지를 다시 그립니다.'],
     redrawButton: ['메시지 다시 그리기 버튼', '메시지 메뉴(연필과 같은 곳)에 ⟳ 버튼이 생깁니다. 누르면 그 메시지를 다시 그립니다(정규식 화면, 상태창 등).\n· 메시지 글은 바꾸지 않습니다.\n· 답변 생성 중에는 쓸 수 없습니다.'],
@@ -73,14 +74,15 @@ const FEATURES = Object.freeze({
     welcomeRecent: ['시작 화면에 최근 채팅 펼치기', '채팅을 열기 전 시작 화면에서 어시스턴트 메시지, 로고·버전, 링크·임시 채팅 버튼을 숨기고 최근 채팅을 모두 펼칩니다.'],
     charListTools: ['목록에서 바로 즐겨찾기·태그', '캐릭터 목록의 캐릭터마다 ☆와 태그 버튼이 생깁니다. 캐릭터를 열지 않고 즐겨찾기와 태그를 바꿀 수 있습니다.'],
     personaTools: ['페르소나 메모·연결 캐릭터·폴더', '페르소나 목록에서 원하는 페르소나를 찾기 쉽게 합니다.\n· 메모: 페르소나 이름 아래 칸에 적으면 목록에 설명 대신 보이고, 검색으로도 찾습니다.\n· 연결 캐릭터: 페르소나에 연결된 캐릭터와, 그 페르소나로 고정한 채팅의 캐릭터가 이름 옆에 작은 프로필 사진으로 보입니다.\n· 폴더: 목록 위 버튼으로 폴더를 만들고 페르소나를 넣습니다. 폴더를 누르면 그 폴더의 페르소나만 보입니다.\n· 채팅 중이면 그 캐릭터에 연결된 페르소나(채팅 고정 포함)만 보는 칩이 생깁니다.\n· 채팅 고정은 일주일에 한 번 모든 채팅을 읽어 알아 둡니다. 연 채팅은 바로 반영합니다.'],
-    hdAvatars: ['프로필 사진 고화질', '채팅과 캐릭터 목록의 프로필 사진을 썸네일 대신 원본으로 보여 줍니다.\n· 목록 사진은 화면에 보일 때, 원본을 다 받은 뒤에 바꿉니다.\n· 큰 사진이 많아 느리면 이것부터 꺼 보세요.'],
+    hdAvatars: ['프로필 사진 고화질', '채팅과 캐릭터 목록의 프로필 사진을 썸네일 대신 원본으로 보여 줍니다.\n· 목록 사진은 화면에 보일 때, 원본을 다 받은 뒤에 바꿉니다.\n· 큰 사진이 많아 느리면 이것부터 꺼 봅니다.'],
     qrBar: ['QR바 정리', '입력창 위 QR 버튼을 세트별로 한 줄씩 두고, 줄마다 옆으로 밀어서 넘깁니다.\n· 여는 방법은 아래에서 고릅니다: ▲▼ 버튼(마법봉 옆), 얇은 바(입력창 바로 위), 세트 이름.'],
     qrHistory: ['QR 입력창 도구', 'QR 입력창의 버튼 줄 왼쪽에 지우기·복사, 오른쪽에 최근 입력 버튼이 생깁니다.\n· 최근 입력은 마지막 3개이고, 어느 QR에서 입력했든 함께 나옵니다.'],
     qrSwipe: ['QR 답변도 스와이프로 다시 만들기', 'QR이 만든 메시지(/gen → /sendas 등)의 마지막 스와이프에서 오른쪽으로 넘기면 같은 입력값으로 그 QR을 다시 실행합니다.\n· 결과는 새 스와이프로 들어갑니다.\n· 켠 뒤에 QR로 만든 메시지부터 적용됩니다.'],
     hideInputPlaceholder: ['입력창 안내 문구 숨기기', '입력창에 흐리게 보이는 "Type a message…" 문구를 숨깁니다.'],
     floatingPanel: ['바로가기 버튼', '자주 쓰는 버튼(최근 메시지 삭제, 맨 위·아래, 한 메시지 위·아래, 번호로 이동, 범위 숨기기, 이름 바꾸기)을 한곳에 모아 둡니다.\n· 최근 메시지 삭제는 마지막 답변에 스와이프가 여러 개면 그 스와이프만 지울지 고릅니다.\n· 한 메시지 위·아래는 화면 맨 위 메시지를 기준으로 하나씩 움직이고, 꾹 누르고 있으면 그 방향으로 천천히 스크롤됩니다.\n· 보이는 방식은 입력창 위에 펼치기(··· 로 열고 닫기), 늘 보이기, 떠 있는 버튼(··· 를 꾹 눌러 끌어 옮김) 중에서 고릅니다.\n· 칩을 눌러 보일 버튼을 고르고, 꾹 눌러 끌면 순서가 바뀝니다.\n· "메뉴 항목 추가"로 마법봉·옵션 메뉴·입력창 버튼과 확장 설정도 넣을 수 있습니다. 확장 설정은 누르면 그 설정만 창으로 뜹니다.'],
     rangeStepButtons: ['삭제·숨기기 중 이동 버튼', '메시지를 지우거나 숨길 범위를 고르는 동안 입력창 위 양옆에 이동 버튼이 뜹니다.\n· 한 메시지씩 위·아래로, 또는 맨 위·맨 아래로 갑니다.\n· 바로가기 버튼을 꺼도 쓸 수 있습니다.'],
-    presetFolders: ['프롬프트 폴더·관리', '프롬프트 선택 칸을 누르면 폴더로 정리된 목록이 열립니다. 맨 위 찾기 칸에 이름을 적으면 폴더 안의 것까지 찾습니다.\n· 펼친 폴더는 목록을 닫으면 다시 접힙니다. 새로 추가한 프롬프트는 맨 위에 보입니다.\n· 목록 맨 위 "프롬프트 관리"에서 순서를 바꾸고(≡ 를 끌거나, ≡ 를 누른 뒤 넣을 자리를 누름), 폴더를 만들거나 옮기고, 여러 개를 한꺼번에 지웁니다.'],
+    presetReplace: ['프롬프트 교체 (새 버전으로 덮어쓰기)', '프롬프트를 새 버전 파일로 덮어씁니다. 이름은 파일 이름으로 바뀌고, 폴더, 빠른 전환, 채팅 연결은 그대로 따라옵니다. 같은 이름의 프롬프트가 이미 있으면 이름은 그대로 둡니다.\n· 프롬프트 관리 창의 그 줄에 있는 교체 버튼을 누르고 파일을 고릅니다. 그 프롬프트로 바꾸지 않아도 됩니다. 프롬프트 선택 칸 옆 교체 버튼은 지금 프롬프트를 바꿉니다.\n· 비교 창 오른쪽이 교체 후 항목 목록이고, 왼쪽은 이전(교체 전) 프롬프트에서 가져올 수 있는 항목입니다.\n· 왼쪽 항목을 누른 뒤 오른쪽에서 넣을 자리의 항목을 누르면 그 자리에 들어갑니다. 맨 위·맨 아래는 그때 위에 뜨는 ⇈ ⇊ 로 넣습니다. 오른쪽 ☰ 도 같은 방식으로 옮깁니다.\n· 왼쪽 "이전 내용"은 내용이 바뀐 항목을 교체 전 내용으로 되돌립니다. 누르면 먼저 물어봅니다.\n· 오른쪽 이름을 누르면 내용과 바뀐 부분이 펼쳐지고, 거기서 목록에서 뺄 수 있습니다.\n· 설정 탭에서 값이 다른 설정마다 이전 값과 업데이트 값 중 쓸 쪽을 고릅니다.\n· 프록시·주소 같은 연결 설정은 파일 것을 쓰지 않고 지금 것을 둡니다.\n· 교체 직후 뜨는 알림을 누르면 되돌립니다.'],
+    presetFolders: ['프롬프트 폴더·관리', '프롬프트 선택 칸을 누르면 폴더로 정리된 목록이 열립니다. 맨 위 찾기 칸에 이름을 적으면 폴더 안의 것까지 찾습니다.\n· 펼친 폴더는 목록을 닫으면 다시 접힙니다. 새로 추가한 프롬프트는 맨 위에 보입니다.\n· 목록 맨 위 "프롬프트 관리"에서 순서를 바꾸고(≡ 를 끌거나, ≡ 를 누른 뒤 넣을 자리를 누름), 폴더를 만들거나 옮기고, 여러 개를 한꺼번에 지웁니다. "전체"에서 폴더를 누르면 그 자리에서 펼쳐집니다.'],
     promptImport: ['다른 프롬프트에서 가져오기', '목록 아래 ✚ 옆 버튼으로 다른 프롬프트의 항목을 골라 지금 프롬프트에 복사합니다.\n· "넣을 위치"를 누르고 지금 목록의 항목을 고르면 그 바로 아래에 들어갑니다(기본은 맨 아래, 맨 위도 고를 수 있습니다).\n· "넣기"를 눌러도 창이 닫히지 않습니다. 다른 항목을 고르고 위치를 바꿔 이어서 넣고, 다 넣으면 닫습니다.\n· 넣은 줄의 ↩ 를 누르면 방금 넣은 그 항목만 다시 뺍니다.\n· 가져올 프롬프트는 프롬프트 목록과 같은 순서·폴더로 고르고 이름으로 찾습니다.\n· 복사본은 가져온 쪽의 켜짐·꺼짐을 그대로 가집니다.\n· 가져온 항목에는 잠깐 "가져옴" 표시가 붙습니다.'],
     promptReplace: ['다른 프롬프트 항목으로 교체', '항목의 ··· 메뉴에 "다른 프롬프트 항목으로 교체"가 생깁니다.\n· 다른 프롬프트의 항목을 하나 고르면 그 이름·내용·역할·넣는 위치 설정을 가져옵니다.\n· 지금 항목의 목록 순서와 켜짐·꺼짐은 그대로입니다.\n· 교체 직후 뜨는 알림을 누르면 되돌립니다.'],
     promptTapMove: ['☰ 눌러서 옮기기', '항목 왼쪽 ☰ 를 누른 뒤 넣을 자리의 항목을 누르면 그 자리로 옮깁니다. 끌지 않아도 됩니다.\n· ☰ 를 다시 누르거나 목록 밖을 누르면 취소됩니다.'],
@@ -96,7 +98,7 @@ const FEATURES = Object.freeze({
     errorLog: ['오류 알림 자세히 보기', '빨간 오류 알림에 돋보기 버튼이 생깁니다. 누르면 그 알림에 관한 오류가 창으로 뜨고 복사할 수 있습니다.\n· 이전 오류는 아래에 접혀 있습니다. 접힌 채로 복사하면 지금 오류만, 펼치면 모두 복사합니다.\n· 서버가 돌려준 오류(API 오류 문구 등), 화면 스크립트 오류, 오류 알림을 최근 30개까지 모읍니다.\n· 서버 플러그인(선택, 확장 폴더의 server-plugin)을 깔면 "서버 화면"에서 최근 서버 기록도 함께 봅니다.\n· 새로고침하면 사라집니다.'],
     vertexProfileFix: ['연결 프로필 버텍스(서비스 계정) 오류 픽스', '확장이 연결 프로필로 요청할 때(번역, 요약 등) 버텍스 AI 서비스 계정에서 나는 오류를 고칩니다.\n· 빠진 로그인 방식을 지금 버텍스 설정(서비스 계정, 프로젝트·지역)으로 채워 보냅니다.\n· 연결 프로필을 쓰는 다른 확장에도 적용됩니다.'],
     worldPicker: ['월드인포 목록 창', '월드인포 편집 창의 선택 칸을 누르면 긴 목록 대신 창이 뜹니다.\n· 이름으로 찾고, ★ 를 누른 것은 즐겨찾기 탭에 모입니다.\n· 지금 열린 캐릭터와 채팅에 연결된 것, 지금 페르소나의 로어북, 모든 채팅에 켜 둔 것(전역)이 차례로 제목 아래 맨 위에 모이고, 나머지는 "그 밖" 아래에 나옵니다.\n· 이름 아래에 그 월드인포가 연결된 캐릭터가 작은 프로필 사진으로 보이고, 누르면 그 캐릭터로 갑니다.\n· 채팅에 연결한 월드인포는 말풍선 표시가 붙고, 누르면 그 채팅으로 갑니다(이 기능을 켠 뒤 열어 본 채팅만 표시합니다).\n· 찾기 칸 옆 정렬 버튼으로 기본 순, 최근 본 순 중에서 고릅니다.'],
-    entryTranslate: ['프롬프트·월드인포·설명 번역해서 보기', '프롬프트, 월드인포, 캐릭터 설명을 한국어로 번역해서 봅니다. 번역문은 읽기용이라 답변을 만들 때는 원문을 씁니다.\n· 목록 전체: 프롬프트 목록(✚ 옆 文A)과 월드인포(페이지 넘김 옆 文A, 월드인포를 고른 뒤 보임)에서 번역하고 지웁니다.\n· 하나씩: 편집 창·항목·캐릭터 설명의 文A로 번역하고, ⇄ 로 원문과 번역을 바꿔 보고, 지우개로 지웁니다. 프롬프트 편집 창과 월드인포 항목은 文A·지우개를 누르면 이름만, 내용만, 전체 중에서 고릅니다.\n· 번역 중엔 버튼이 돌고, 다시 누르면 멈춥니다. 여러 곳을 동시에 번역할 수 있습니다.\n· 번역문을 보는 중에 크게 보기(⤢)를 누르면 번역문이 크게 보입니다.\n· 번역문을 보는 동안은 고칠 수 없으니, ⇄ 로 원문으로 돌린 뒤 고치세요.\n· 번역문은 이 브라우저에 저장합니다. 번역할 때는 그 글을 고른 번역 서비스(구글 또는 AI)로 보냅니다.\n· 다른 방식으로 다시 하려면 지우개로 먼저 지우세요.\n· 방식은 아래에서 고릅니다: 구글(기본) 또는 AI(API와 번역 프롬프트를 따로 지정).'],
+    entryTranslate: ['프롬프트·월드인포·설명 번역해서 보기', '프롬프트, 월드인포, 캐릭터·페르소나 설명을 한국어로 번역해서 봅니다. 번역문은 읽기용이라 답변을 만들 때는 원문을 씁니다.\n· 목록 전체: 프롬프트 목록(✚ 옆 文A)과 월드인포(페이지 넘김 옆 文A, 월드인포를 고른 뒤 보임)에서 번역하고 지웁니다.\n· 하나씩: 편집 창·항목·캐릭터·페르소나 설명의 文A로 번역하고, ⇄ 로 원문과 번역을 바꿔 보고, 지우개로 지웁니다. 프롬프트 편집 창과 월드인포 항목은 文A·지우개를 누르면 이름만, 내용만, 전체 중에서 고릅니다.\n· 번역 중엔 버튼이 돌고, 다시 누르면 멈춥니다. 여러 곳을 동시에 번역할 수 있습니다.\n· 번역문을 보는 중에 크게 보기(⤢)를 누르면 번역문이 크게 보입니다.\n· 번역문을 보는 동안은 고칠 수 없으니, ⇄ 로 원문으로 돌린 뒤 고칩니다.\n· 번역문은 서버에 저장해, 같은 서버에 접속하는 다른 브라우저에서도 그대로 봅니다. 번역할 때는 그 글을 고른 번역 서비스(구글 또는 AI)로 보냅니다.\n· 다른 방식으로 다시 하려면 지우개로 먼저 지웁니다.\n· 목록 文A 메뉴의 "안 쓰는 번역 정리"는 원문이 바뀌었거나 없어져 남은 번역을 찾아 지웁니다.\n· 보는 방식: 번역문만 보거나, 줄마다 원문을 흐리게 같이 봅니다. 아래 또는 목록 文A 메뉴에서 바꿉니다.\n· 방식은 아래에서 고릅니다: 구글(기본) 또는 AI(API와 번역 프롬프트를 따로 지정).'],
 });
 
 /**
@@ -137,7 +139,7 @@ const CATEGORIES = Object.freeze([
         ['', ['floatingPanel']],
     ] },
     { title: '프롬프트', icon: 'fa-file-lines', groups: [
-        ['', ['presetFolders', { id: 'promptList', name: '프롬프트 항목 목록 버튼', icon: 'fa-list-check', summary: '프롬프트 항목 목록에 버튼이 생깁니다.', parts: [['toggleSetChips', '빠른 전환', 'fa-toggle-on'], ['promptCopy', '··· 메뉴', 'fa-ellipsis'], ['promptImport', '가져오기', 'fa-file-import'], ['promptReplace', '교체', 'fa-right-left'], ['promptTapMove', '☰ 옮기기', 'fa-hand-pointer']] }]],
+        ['', ['presetFolders', 'presetReplace', { id: 'promptList', name: '프롬프트 항목 목록 버튼', icon: 'fa-list-check', summary: '프롬프트 항목 목록에 버튼이 생깁니다.', parts: [['toggleSetChips', '빠른 전환', 'fa-toggle-on'], ['promptCopy', '··· 메뉴', 'fa-ellipsis'], ['promptImport', '가져오기', 'fa-file-import'], ['promptReplace', '교체', 'fa-right-left'], ['promptTapMove', '☰ 옮기기', 'fa-hand-pointer']] }]],
     ] },
     { title: '메뉴 정리', icon: 'fa-table-columns', groups: [
         ['정리', ['layoutManager', { id: 'menuGrids', name: '메뉴를 아이콘으로', icon: 'fa-table-cells', summary: '메뉴를 아이콘만, 한 줄에 2개씩 보여 줍니다.', parts: [['wandGrid', '확장 메뉴(마법봉)', 'fa-wand-magic-sparkles'], ['optionsGrid', '옵션 메뉴(☰)', 'fa-bars']] }]],
@@ -168,7 +170,7 @@ const ICONS = Object.freeze({
     selectionTools: 'fa-i-cursor', swipeList: 'fa-layer-group', emptyReplyDelete: 'fa-rotate', keepStatusPanels: 'fa-wand-magic-sparkles',
     messageTrash: 'fa-trash-arrow-up', chatPicker: 'fa-list', welcomeRecent: 'fa-house', charListTools: 'fa-star', hdAvatars: 'fa-image',
     personaTools: 'fa-id-card', qrBar: 'fa-keyboard', qrHistory: 'fa-clock', qrSwipe: 'fa-repeat', hideInputPlaceholder: 'fa-eye-slash',
-    floatingPanel: 'fa-bolt', rangeStepButtons: 'fa-arrows-up-down', presetFolders: 'fa-folder', layoutManager: 'fa-sliders', extensionLinks: 'fa-link', regexFolders: 'fa-folder-tree',
+    floatingPanel: 'fa-bolt', rangeStepButtons: 'fa-arrows-up-down', presetFolders: 'fa-folder', presetReplace: 'fa-file-arrow-up', layoutManager: 'fa-sliders', extensionLinks: 'fa-link', regexFolders: 'fa-folder-tree',
     koFill: 'fa-language', entryTranslate: 'fa-language', hideSettingHints: 'fa-text-slash', worldPicker: 'fa-book-atlas',
 });
 
@@ -185,7 +187,7 @@ function saveSettings() {
 /** Re-applies every feature (after one or the whole extension was switched). */
 const APPLIERS = [
     applyDeleteButtonSetting, applyMessageToolSettings, refreshQrMessage, applyFloatingSettings, applyQrPreset,
-    applyDisplayTweaks, applyLayoutSettings, () => Object.keys(FOLDER_AREAS).forEach(applyFolders), applyFolderButtons,
+    applyDisplayTweaks, applyLayoutSettings, () => Object.keys(FOLDER_AREAS).forEach(applyFolders), applyFolderButtons, applyPresetReplace,
     applyToggleSets, applyPromptCopy, applyRangeDelete, applyNameSettings, applyCharListTools, applyChatExport,
     applyChatName, applyChatReplace, applyChatSearch, applyChatSort, applyMessageTrash, applySwipeList,
     applyBackupView, applyEntryTranslate, applyExtensionLinks, applyWorldPicker, applyPersonaTools, applyKoFill,
@@ -233,6 +235,7 @@ const WHERE = Object.freeze({
     qrSwipe: 'QR 메시지 스와이프',
     hideInputPlaceholder: '입력창',
     presetFolders: '프롬프트 선택 칸',
+    presetReplace: '프롬프트 관리 창 · 프롬프트 선택 칸 옆',
     toggleSetChips: '프롬프트 목록 위',
     promptCopy: '프롬프트 항목 ···',
     promptImport: '프롬프트 목록 ✚ 옆',
@@ -602,14 +605,23 @@ function extrasFor(key) {
         // Where it works: each place a switch of its own
         const chips = document.createElement('div');
         chips.className = 'stqa_chips';
-        for (const [setting, icon, label] of [['entryTranslatePrompts', 'fa-list-check', '프롬프트'], ['entryTranslateWorld', 'fa-book-atlas', '월드인포'], ['entryTranslateCharacter', 'fa-user', '캐릭터 설명']]) {
+        for (const [setting, icon, label] of [['entryTranslatePrompts', 'fa-list-check', '프롬프트'], ['entryTranslateWorld', 'fa-book-atlas', '월드인포'], ['entryTranslateCharacter', 'fa-user', '캐릭터 설명'], ['entryTranslatePersona', 'fa-id-card', '페르소나 설명']]) {
             const chip = document.createElement('label');
             chip.className = 'stqa_chip';
             chip.innerHTML = `<input type="checkbox" data-setting="${setting}"><i class="fa-solid ${icon}"></i><span>${label}</span>`;
             chip.querySelector('input').checked = settings[setting] !== false;
             chips.append(chip);
         }
-        extra.append(chips, translatorControls(settings));
+        extra.append(chips);
+        select([
+            { value: 'alone', label: '보는 방식: 번역문만' },
+            { value: 'both', label: '보는 방식: 번역문 + 원문' },
+        ], settings.translationBoth === true ? 'both' : 'alone', (value) => {
+            settings.translationBoth = value === 'both';
+            saveSettings();
+            applyEntryTranslate();
+        });
+        extra.append(translatorControls(settings));
     } else if (key === 'qrBar') {
         select(QR_MODES, settings.qrMode, (value) => {
             settings.qrMode = value;
@@ -844,7 +856,8 @@ function buildPanel() {
     // Features, not rows (a row may hold several)
     const onCount = (title) => {
         const keys = new Set(rows.filter(row => row.dataset.category === title)
-            .flatMap(row => [...row.querySelectorAll('input[data-setting]')].map(input => input.dataset.setting)));
+            // (A row's own features: the switches of a feature's parts are not features)
+            .flatMap(row => row.stqaKeys));
         return `${[...keys].filter(key => settings[key] !== false).length}/${keys.size}`;
     };
     const updateCounts = () => {
@@ -1075,6 +1088,7 @@ function start(name, init) {
     start('initDisplayTweaks', initDisplayTweaks);
     start('initFolders', initFolders);
     start('initPresetFolders', initPresetFolders);
+    start('initPresetReplace', initPresetReplace);
     start('initToggleSets', initToggleSets);
     start('initRangeDelete', initRangeDelete);
     start('initCharListTools', initCharListTools);

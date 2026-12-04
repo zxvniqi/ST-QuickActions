@@ -22,7 +22,7 @@ const EDGE = 4;
 const TITLE = '편의성 모음';
 
 /** The buttons, in panel order; each can be switched off in the settings. */
-export const FLOATING_BUTTONS = Object.freeze([
+const FLOATING_BUTTONS = Object.freeze([
     { key: 'deleteLast', icon: 'fa-trash-can', label: '최근 메시지 삭제' },
     { key: 'top', icon: 'fa-angles-up', label: '맨 위로' },
     { key: 'up', icon: 'fa-angle-up', label: '한 메시지 위로' },
@@ -52,7 +52,7 @@ export function orderedFloatingButtons() {
 }
 
 /** Where menu items can be taken from for the shortcuts. */
-export const MENU_SOURCES = Object.freeze([
+const MENU_SOURCES = Object.freeze([
     { title: '확장 메뉴 (마법봉)', selectors: ['#extensionsMenu'] },
     { title: '옵션 메뉴 (☰)', selectors: ['#options .options-content'] },
     { title: '입력창 버튼', selectors: ['#leftSendForm', '#rightSendForm'] },
@@ -110,7 +110,7 @@ export async function pickMenuItems() {
     paintPalette(root);
     root.innerHTML = '<h3>바로가기에 메뉴 항목 추가</h3><div class="stqa_hint">고른 항목이 바로가기 줄에 아이콘으로 생깁니다. 누르면 원래 메뉴에서 누른 것과 같습니다.</div>';
     // Extensions' settings (hidden ones in 메뉴 정리 too: reached through the shortcut)
-    const extensionSettings = settingsOnPage().map(entry => ({ key: entry.key, label: entry.label, icon: entry.icon, shown: iconFor(entry.key, entry.icon), selector: EXTENSION_SETTINGS, entry }));
+    const extensionSettings = settingsOnPage().map(entry => ({ key: entry.key, label: entry.label, icon: entry.icon, selector: EXTENSION_SETTINGS, entry }));
     // The tab each opens on (as in 확장 설정 바로가기), saved with the list
     const tabSelects = [];
     // Their icons can be picked here too (the same ones 확장 설정 바로가기 picks), saved with the list
@@ -388,7 +388,11 @@ async function stepMessage(direction) {
     }
     // The messages around the spot drawn for real, then the spot found again on real sizes
     showForReal(first.messages.slice(Math.max(0, first.index - 2), first.index + 3));
-    const { messages, index, cut } = messageInView(chat);
+    const now = messageInView(chat);
+    if (!now) {
+        return;
+    }
+    const { messages, index, cut } = now;
     if (direction < 0) {
         if (cut) {
             alignMessage(chat, messages[index]);
@@ -564,7 +568,7 @@ const ACTIONS = {
 };
 
 // Shortcuts that delete or hide messages: ST's start messages are not a chat to do that to
-const CHAT_ONLY = Object.freeze(['deleteLast', 'deleteRange', 'hideRange']);
+const CHAT_ONLY = Object.freeze(['deleteLast', 'hideRange']);
 
 function runAction(key) {
     if (CHAT_ONLY.includes(key) && atStartScreen()) {
@@ -582,8 +586,9 @@ const inInputBar = () => panel?.classList.contains('stqa_in_flow');
 
 function place(x, y) {
     const box = panel.getBoundingClientRect();
-    const left = Math.min(Math.max(EDGE, x), window.innerWidth - box.width - EDGE);
-    const top = Math.min(Math.max(EDGE, y), window.innerHeight - box.height - EDGE);
+    // (Wider or taller than the window: from its near edge, not off it)
+    const left = Math.max(EDGE, Math.min(x, window.innerWidth - box.width - EDGE));
+    const top = Math.max(EDGE, Math.min(y, window.innerHeight - box.height - EDGE));
     panel.style.left = `${left}px`;
     panel.style.top = `${top}px`;
     return { left, top };

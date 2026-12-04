@@ -32,7 +32,8 @@ function watch(stream) {
     const write = stream.write;
     stream.write = function (chunk, encoding, callback) {
         keep(chunk, encoding);
-        return write.call(this, chunk, encoding, callback);
+        // (As called: write(chunk, callback) has no encoding)
+        return write.apply(this, arguments);
     };
     restore.push(() => {
         stream.write = write;
@@ -44,7 +45,7 @@ export async function init(router) {
     watch(process.stderr);
     router.get('/lines', (request, response) => {
         // The server's whole console: with user accounts, admins only
-        if (request.user?.profile && request.user.profile.admin === false) {
+        if (request.user?.profile && !request.user.profile.admin) {
             return response.sendStatus(403);
         }
         const since = Number(request.query.since) || 0;

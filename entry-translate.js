@@ -1,6 +1,7 @@
 // Prompts, world info and the character description read in Korean, for reading only: what is
-// saved and sent stays the original. Translations are kept in the browser (IndexedDB) by
-// original text and shown in place of the originals while "번역 보기" is on.
+// saved and sent stays the original. Translations are kept on the server (translation-store.js),
+// so every browser reads them, and in the browser (IndexedDB) by original text; they are shown
+// in place of the originals while "번역 보기" is on.
 //  - prompt list (between Name and Tokens) / world info toolbar: translate the names or the
 //    contents there, switch original ⇄ translation everywhere, delete that list's translations
 //  - prompt edit form, each world info entry, the character description: translate that one,
@@ -12,6 +13,7 @@
 // translations load only once they are shown. ST's ⤢ on a translated box shows the translation.
 import { MODULE, getSettings, isOn } from './settings.js';
 import { onlyOwnChanges } from './mutations.js';
+import { readRemote, remoteReadAt, remoteHas, remoteGet, remoteState, pushRemote, offerRemote, dropRemote, markOf, remoteWhole, remoteMarks, dropMarks } from './translation-store.js';
 
 const TITLE = '편의성 모음';
 const LANG = 'ko';
@@ -55,8 +57,78 @@ function loadCache() {
     return loading;
 }
 
+/**
+ * The translations by original text: this browser's own, and the server's (made in another
+ * browser) by the text's mark. One read from the server is kept here too, for the next time.
+ */
+class Translations extends Map {
+    has(text) {
+        return super.has(text) || (typeof text === 'string' && remoteHas(text));
+    }
+
+    get(text) {
+        if (super.has(text) || typeof text !== 'string') {
+            return super.get(text);
+        }
+        const translation = remoteGet(text);
+        translation !== undefined && keepHere(this, text, translation);
+        return translation;
+    }
+}
+
+async function keepHere(kept, original, translation) {
+    kept.set(original, translation);
+    try {
+        (await openDb()).transaction(STORE, 'readwrite').objectStore(STORE).put(translation, original);
+    } catch {
+        // Kept for this visit only
+    }
+}
+
+/**
+ * This browser's translations and the server's brought together: what the server doesn't have
+ * is given to it (what was kept here from before; also after its files were lost or restored
+ * from a backup), and what it has as deleted (in another browser) goes here too. Nothing is
+ * ever taken for deleted just because the server doesn't have it.
+ */
+async function meetServer(kept) {
+    await readRemote();
+    const give = [];
+    const gone = [];
+    for (const [original, translation] of Map.prototype.entries.call(kept)) {
+        const state = remoteState(original);
+        state === 'missing' && give.push([original, translation]);
+        state === 'deleted' && gone.push(original);
+    }
+    offerRemote(give);
+    if (gone.length) {
+        gone.forEach(original => Map.prototype.delete.call(kept, original));
+        try {
+            const store = (await openDb()).transaction(STORE, 'readwrite').objectStore(STORE);
+            gone.forEach(original => store.delete(original));
+        } catch {
+            // Gone for this visit only
+        }
+    }
+}
+
+// The first meeting with the server since the page was loaded (null: not asked for yet)
+let met = null;
+// How long something that needs the server's translations waits for them
+const MEET_WAIT_MS = 8000;
+
+/**
+ * The translations with the server's among them (waited for a while at most): for what
+ * decides whether a text still has to be translated, or what there is to delete.
+ */
+async function loadWithServer() {
+    const kept = await loadCache();
+    await Promise.race([met, new Promise(resolve => setTimeout(resolve, MEET_WAIT_MS))]);
+    return kept;
+}
+
 async function readCache() {
-    const cache = new Map();
+    const cache = new Translations();
     try {
         const store = (await openDb()).transaction(STORE).objectStore(STORE);
         await new Promise((resolve) => {
@@ -74,16 +146,26 @@ async function readCache() {
     } catch (error) {
         console.warn(`[${MODULE}] Translations not kept (no IndexedDB)`, error);
     }
+    // The server's are asked for behind: what this browser has shows at once, the rest as they come
+    met = meetServer(cache).then(() => render(), error => console.warn(`[${MODULE}] Translations not brought together with the server's`, error));
     return cache;
 }
 
 async function remember(original, translation) {
-    cache.set(original, translation);
-    try {
-        (await openDb()).transaction(STORE, 'readwrite').objectStore(STORE).put(translation, original);
-    } catch {
-        // Kept for this visit only
+    pushRemote(original, translation);
+    await keepHere(cache, original, translation);
+}
+
+// How old the server's translations may be before they are read again as the page comes back
+const REREAD_MS = 60 * 1000;
+
+/** Back on this page after a while (another browser may have translated meanwhile): read again. */
+async function rereadServer() {
+    if (!cache || !isOn('entryTranslate') || Date.now() - remoteReadAt() < REREAD_MS) {
+        return;
     }
+    await meetServer(cache);
+    render();
 }
 
 /* ---------- translating ---------- */
@@ -117,8 +199,8 @@ export async function knownTranslations(texts) {
 /** Whether prompts and world info are being shown translated. */
 export const translationsShown = () => isOn('entryTranslate') && isOn('entryTranslatePrompts') && getSettings().translationView === true;
 
-/** One of the places (prompts, world info, character description) switched on. */
-const placeOn = place => isOn('entryTranslate') && isOn({ prompts: 'entryTranslatePrompts', world: 'entryTranslateWorld', character: 'entryTranslateCharacter' }[place]);
+/** One of the places (prompts, world info, character / persona description) switched on. */
+const placeOn = place => isOn('entryTranslate') && isOn({ prompts: 'entryTranslatePrompts', world: 'entryTranslateWorld', character: 'entryTranslateCharacter', persona: 'entryTranslatePersona' }[place]);
 
 export const DEFAULT_TRANSLATE_PROMPT = 'Translate the text below into natural, fluent Korean. Keep line breaks, Markdown, HTML tags, macros such as {{char}} and {{user}}, and proper nouns exactly as they are. Reply with the translation only, without any notes or explanations.\n\n{{text}}';
 
@@ -208,7 +290,8 @@ const atOnce = () => (getSettings().translateEngine !== 'ai' ? 8 : getSettings()
  * many failed. `state.stop`: set by tapping the job's spinning button (no new text is started).
  */
 async function translateAll(texts, state = { stop: false }) {
-    await loadCache();
+    // (With the server's: what another browser translated is not translated again)
+    await loadWithServer();
     const todo = [...new Set(texts)].filter(text => text?.trim() && !isKorean(text) && !cache.has(text));
     if (!todo.length) {
         toastr.info('새로 번역할 것이 없습니다. 이미 번역했거나 한국어입니다.', TITLE);
@@ -261,6 +344,54 @@ const showsTranslation = text => isOn('entryTranslate') && (itemView.get(text) ?
 
 const PROMPT_FIELDS = ['completion_prompt_manager_popup_entry_form_name', 'completion_prompt_manager_popup_entry_form_prompt'];
 const CHARACTER_FIELDS = ['description_textarea'];
+const PERSONA_FIELDS = ['persona_description'];
+
+// A translation shown with its original under it (else the translation alone)
+const withOriginal = () => getSettings().translationBoth === true;
+
+/**
+ * What a translation shows as: the translation alone, or with the original in a fainter line
+ * under each of its lines (the whole original under it when the lines don't pair up). `line`:
+ * one line of room (a name), the original after the translation.
+ */
+function fill(element, original, translation, line) {
+    // (With the original: two texts can share a translation, and each shows its own)
+    const key = withOriginal() ? `1${translation}\u0000${original}` : `0${translation}`;
+    if (element.dataset.stqaShown === key) {
+        return;
+    }
+    element.dataset.stqaShown = key;
+    if (!withOriginal()) {
+        element.textContent = translation;
+        return;
+    }
+    const faint = (text, kind) => {
+        const span = document.createElement('span');
+        span.className = `stqa_tr_orig stqa_tr_orig_${kind}`;
+        span.textContent = text;
+        return span;
+    };
+    element.replaceChildren();
+    if (line) {
+        element.append(translation, faint(original, 'line'));
+        return;
+    }
+    const filled = text => text.split('\n').filter(part => part.trim());
+    const was = filled(original);
+    if (was.length !== filled(translation).length) {
+        element.append(translation, faint(original, 'whole'));
+        return;
+    }
+    let at = 0;
+    // (A line ends where its original, a block, ends: no line break of its own after that)
+    let afterOriginal = false;
+    translation.split('\n').forEach((part, index) => {
+        index && !afterOriginal && element.append('\n');
+        element.append(part);
+        afterOriginal = Boolean(part.trim());
+        afterOriginal && element.append(faint(was[at++], 'under'));
+    });
+}
 
 const STAND_IN = 'stqa_tr_standin';
 const HIDDEN = 'stqa_tr_hidden';
@@ -296,7 +427,8 @@ function watchValue(box) {
         },
         set(value) {
             own.set.call(this, value);
-            if (!valueRender) {
+            // (Switched off, or nothing stored read yet: nothing to show in its place)
+            if (!valueRender && cache && isOn('entryTranslate')) {
                 valueRender = true;
                 queueMicrotask(() => {
                     valueRender = false;
@@ -322,7 +454,7 @@ function standIn(box, translation) {
         box.after(stand);
     }
     stand.dataset.original = boxValue(box);
-    stand.textContent !== translation && (stand.textContent = translation);
+    fill(stand, boxValue(box), translation, box.matches('input'));
     box.classList.add(HIDDEN);
     !stand.dataset.sized && sizeStand(stand, box);
     return stand;
@@ -380,8 +512,8 @@ function targets() {
     for (const name of placeOn('prompts') ? document.querySelectorAll('.completion_prompt_manager_prompt_name > [title]:not(.fa-solid)') : []) {
         add(name, name.getAttribute('title'));
     }
-    // The prompt edit form and the character description
-    for (const id of [...placeOn('prompts') ? PROMPT_FIELDS : [], ...placeOn('character') ? CHARACTER_FIELDS : []]) {
+    // The prompt edit form and the character / persona description
+    for (const id of [...placeOn('prompts') ? PROMPT_FIELDS : [], ...placeOn('character') ? CHARACTER_FIELDS : [], ...placeOn('persona') ? PERSONA_FIELDS : []]) {
         const field = document.getElementById(id);
         field && add(field, field.value);
     }
@@ -404,11 +536,12 @@ function render() {
             // A label (prompt list name)
             if (translation) {
                 element.dataset.stqaOriginal ??= element.textContent;
-                element.textContent !== translation && (element.textContent = translation);
+                fill(element, element.dataset.stqaOriginal, translation, true);
                 element.classList.add(LABEL_CLASS);
             } else if (element.dataset.stqaOriginal !== undefined) {
                 element.textContent = element.dataset.stqaOriginal;
                 delete element.dataset.stqaOriginal;
+                delete element.dataset.stqaShown;
                 element.classList.remove(LABEL_CLASS);
             }
             continue;
@@ -479,6 +612,7 @@ const LISTS = {
         return { names: [name], contents: [content] };
     },
     character: async () => ({ names: [], contents: fieldTexts(CHARACTER_FIELDS) }),
+    persona: async () => ({ names: [], contents: fieldTexts(PERSONA_FIELDS) }),
     // One world info entry: the entry the tapped button is in
     wiEntry: async (button) => {
         const item = (await worldEntries())?.[button?.closest('.world_entry')?.getAttribute('uid')];
@@ -532,7 +666,10 @@ async function translatePart(list, part, button, state) {
     const texts = await LISTS[list](button);
     if (texts) {
         await translateAll(texts[part], state);
-        await setView(true);
+        // (Stopped, or none of it came out: the view stays as it was)
+        if (!state?.stop && texts[part].some(text => cache.has(text))) {
+            await setView(true);
+        }
     }
 }
 
@@ -543,9 +680,11 @@ async function toggleOne(texts, state) {
         toastr.info('번역할 내용이 없습니다.', TITLE);
         return;
     }
-    await loadCache();
-    // Only when all of it is shown translated does a tap go back to the original
-    const showing = present.every(text => cache.has(text) && showsTranslation(text));
+    await loadWithServer();
+    // Only when all of it is shown translated does a tap go back to the original (what is Korean
+    // already is never translated, so it doesn't count)
+    const foreign = present.filter(text => !isKorean(text));
+    const showing = foreign.length > 0 && foreign.every(text => cache.has(text) && showsTranslation(text));
     if (!showing) {
         await translateAll(present, state);
         if (state?.stop) {
@@ -558,7 +697,7 @@ async function toggleOne(texts, state) {
 
 /** One item (the open prompt): just switched between original and translation. */
 async function switchOne(texts) {
-    await loadCache();
+    await loadWithServer();
     const present = texts.filter(text => text?.trim() && cache.has(text));
     if (!present.length) {
         toastr.info('아직 번역하지 않았습니다. 먼저 文A를 누르세요.', TITLE);
@@ -573,7 +712,7 @@ async function switchOne(texts) {
 async function deleteList(list, button, part = null) {
     const found = await LISTS[list](button);
     const texts = part ? (found?.[part] ?? []) : allTexts(found);
-    await loadCache();
+    await loadWithServer();
     const kept = [...new Set(texts)].filter(text => text && cache.has(text));
     if (!kept.length) {
         toastr.info('지울 번역이 없습니다.', TITLE);
@@ -593,8 +732,120 @@ async function deleteList(list, button, part = null) {
         cache.delete(text);
         itemView.delete(text);
     });
+    dropRemote(kept);
     render();
     toastr.success(`번역 ${kept.length}개를 지웠습니다.`, TITLE);
+}
+
+/* ---------- translations no longer used ---------- */
+
+// Read at the same time while every text there is gets collected
+const READ_AT_ONCE = 6;
+
+/**
+ * Every text a translation can belong to, as it is now: the items of every prompt, the entries of
+ * every world info, every character's and persona's description, and what the open forms hold.
+ * Throws when any of it can't be read (nothing is then taken for unused).
+ */
+async function everyText() {
+    const context = SillyTavern.getContext();
+    openai ??= await import('../../../openai.js');
+    worldInfo ??= await import('../../../world-info.js');
+    const texts = new Set();
+    // (A box hands its text out with plain line ends, whatever the saved text has: both count)
+    const add = (text) => {
+        if (typeof text === 'string' && text.trim()) {
+            texts.add(text);
+            text.includes('\r') && texts.add(text.replace(/\r\n?/g, '\n'));
+        }
+    };
+    for (const preset of [...(openai.openai_settings ?? []), openai.oai_settings]) {
+        for (const prompt of Array.isArray(preset?.prompts) ? preset.prompts : []) {
+            add(prompt?.name);
+            add(prompt?.content);
+        }
+    }
+    const headers = context.getRequestHeaders();
+    const read = async (url, body) => {
+        const response = await fetch(url, { method: 'POST', headers, body: JSON.stringify(body) });
+        if (!response.ok) {
+            throw new Error(`${url}: ${response.status}`);
+        }
+        return response.json();
+    };
+    const tasks = [
+        ...[...(worldInfo.world_names ?? [])].map(name => async () => {
+            for (const entry of Object.values((await read('/api/worldinfo/get', { name }))?.entries ?? {})) {
+                add(entry?.comment);
+                add(entry?.content);
+            }
+        }),
+        ...context.characters.map(character => async () => {
+            // (The list holds characters without their texts until they are opened)
+            const whole = character.shallow ? await read('/api/characters/get', { avatar_url: character.avatar }) : character;
+            add(whole?.description);
+            add(whole?.data?.description);
+        }),
+    ];
+    let next = 0;
+    await Promise.all(Array.from({ length: READ_AT_ONCE }, async () => {
+        while (next < tasks.length) {
+            await tasks[next++]();
+        }
+    }));
+    for (const persona of Object.values(context.powerUserSettings?.persona_descriptions ?? {})) {
+        add(persona?.description);
+    }
+    // What is being typed now, not saved yet
+    for (const id of [...PROMPT_FIELDS, ...CHARACTER_FIELDS, ...PERSONA_FIELDS]) {
+        add(document.getElementById(id)?.value);
+    }
+    for (const field of document.querySelectorAll('#world_popup_entries_list .world_entry textarea[name="comment"], #world_popup_entries_list .world_entry textarea[name="content"]')) {
+        add(field.value);
+    }
+    return texts;
+}
+
+/** Translations whose text is nowhere any more (it was changed or deleted since) are deleted, after asking. */
+async function deleteUnused() {
+    await loadWithServer();
+    // (Not all of the server's known: what it has can't be told from what is unused)
+    if (!remoteWhole() && !(await readRemote(), remoteWhole())) {
+        toastr.warning('서버의 번역을 다 읽지 못해 정리하지 않았습니다. 잠시 뒤 다시 합니다.', TITLE);
+        return;
+    }
+    let texts;
+    try {
+        texts = await everyText();
+    } catch (error) {
+        console.error(`[${MODULE}] Texts in use not read`, error);
+        toastr.warning('쓰는 글을 다 읽지 못해 정리하지 않았습니다. 잠시 뒤 다시 합니다.', TITLE);
+        return;
+    }
+    const used = new Set([...texts].map(markOf));
+    const marks = remoteMarks().filter(mark => !used.has(mark));
+    const here = [...Map.prototype.keys.call(cache)].filter(original => !texts.has(original));
+    const count = new Set([...marks, ...here.map(markOf)]).size;
+    if (!count) {
+        toastr.info('안 쓰는 번역이 없습니다.', TITLE);
+        return;
+    }
+    if (!await SillyTavern.getContext().Popup.show.confirm(`안 쓰는 번역 ${count}개 삭제`, '원문이 바뀌었거나 없어져 더는 쓰이지 않는 번역을 지웁니다.')) {
+        return;
+    }
+    try {
+        const store = (await openDb()).transaction(STORE, 'readwrite').objectStore(STORE);
+        here.forEach(original => store.delete(original));
+    } catch {
+        // Only this visit kept them
+    }
+    here.forEach((original) => {
+        Map.prototype.delete.call(cache, original);
+        itemView.delete(original);
+    });
+    dropMarks([...marks, ...here.map(markOf)]);
+    render();
+    toastr.success(`안 쓰는 번역 ${count}개를 지웠습니다.`, TITLE);
 }
 
 /* ---------- buttons ---------- */
@@ -605,9 +856,11 @@ const LIST_BUTTONS = [
     ['names', 'fa-tag stqa_tr_badge', '이름 전체 번역', '이름 전체 번역하기'],
     ['contents', 'fa-align-left stqa_tr_badge', '내용 전체 번역', '내용 전체 번역하기'],
     ['toggle', 'fa-repeat', '원문과 번역 바꿔 보기', ''],
+    ['both', 'fa-bars-staggered', '원문 같이 보기', ''],
     ['deleteNames', 'fa-eraser', '이름 번역 전체 지우기', '이름 번역 전체 지우기'],
     ['deleteContents', 'fa-eraser', '내용 번역 전체 지우기', '내용 번역 전체 지우기'],
     ['delete', 'fa-eraser', '저장한 번역 모두 지우기', '저장한 번역 모두 지우기'],
+    ['unused', 'fa-broom', '안 쓰는 번역 정리', '안 쓰는 번역 정리'],
 ];
 const ONE_BUTTONS = [
     ['one', 'fa-language', '번역하기'],
@@ -721,6 +974,9 @@ function removeButtons() {
     if (!placeOn('character')) {
         document.getElementById('stqa_description_tr')?.remove();
     }
+    if (!placeOn('persona')) {
+        document.getElementById('stqa_persona_tr')?.remove();
+    }
 }
 
 function addButtons() {
@@ -745,10 +1001,21 @@ function addButtons() {
         pages.after(button);
     }
     placeOn('world') && document.querySelectorAll('#world_popup_entries_list .world_entry').forEach(addEntryButtons);
+    // Boxes ST fills in place are watched from the start (not only once one has shown a
+    // translation), so the first switch to a translated prompt or persona shows it too
+    for (const id of [...PROMPT_FIELDS, ...CHARACTER_FIELDS, ...PERSONA_FIELDS]) {
+        const box = document.getElementById(id);
+        box && watchValue(box);
+    }
     // Character description: next to its Ext. Media button
     const media = document.getElementById('character_open_media_overrides');
     if (placeOn('character') && media && !document.getElementById('stqa_description_tr')) {
         media.before(buttonGroup('stqa_description_tr', 'character', ONE_BUTTONS, true));
+    }
+    // Persona description: at the end of its title row (after ST's ⤢)
+    const personaTitle = document.getElementById('persona_description')?.previousElementSibling;
+    if (placeOn('persona') && personaTitle?.matches('h4') && !document.getElementById('stqa_persona_tr')) {
+        personaTitle.append(buttonGroup('stqa_persona_tr', 'persona', ONE_BUTTONS));
     }
     syncToggles();
 }
@@ -792,7 +1059,8 @@ function toggleMenu(button, rows = LIST_BUTTONS.map(([action, icon, , label]) =>
         row.className = 'list-group-item';
         row.dataset.trDo = action;
         row.innerHTML = `<i class="fa-solid ${icon.split(' ')[0]}"></i><span></span>`;
-        row.querySelector('span').textContent = action === 'toggle' ? (viewOn() ? '원문으로 보기' : '번역문으로 보기') : label;
+        row.querySelector('span').textContent = action === 'toggle' ? (viewOn() ? '원문으로 보기' : '번역문으로 보기')
+            : action === 'both' ? (withOriginal() ? '번역문만 보기' : '원문 같이 보기') : label;
         menu.append(row);
     }
     document.body.append(menu);
@@ -837,8 +1105,14 @@ function onClick(event) {
     }
     if (action === 'toggle') {
         setView(!viewOn());
+    } else if (action === 'both') {
+        getSettings().translationBoth = !withOriginal();
+        SillyTavern.getContext().saveSettingsDebounced();
+        render();
     } else if (action === 'delete') {
         deleteList(list, icon, scope);
+    } else if (action === 'unused') {
+        job(icon, () => deleteUnused());
     } else if (action === 'deleteNames' || action === 'deleteContents') {
         deleteList(list, icon, action === 'deleteNames' ? 'names' : 'contents');
     } else if (action === 'switch') {
@@ -869,8 +1143,20 @@ function onMaximize(event) {
     const { Popup, POPUP_TYPE } = SillyTavern.getContext();
     const content = document.createElement('div');
     content.className = 'stqa_tr_big';
-    content.innerHTML = '<div class="stqa_hint"><i class="fa-solid fa-language"></i> 번역문 · <i class="fa-solid fa-lock"></i></div><textarea class="text_pole" readonly></textarea>';
-    content.querySelector('textarea').value = stand.textContent;
+    content.innerHTML = `<div class="stqa_hint"><i class="fa-solid fa-language"></i> ${withOriginal() ? '번역문 + 원문' : '번역문'} · <i class="fa-solid fa-lock"></i></div>`;
+    if (withOriginal()) {
+        // As in the box: each line's original under it, smaller and fainter
+        const text = document.createElement('div');
+        text.className = 'text_pole stqa_tr_big_text';
+        text.append(...stand.cloneNode(true).childNodes);
+        content.append(text);
+    } else {
+        const area = document.createElement('textarea');
+        area.className = 'text_pole';
+        area.readOnly = true;
+        area.value = stand.textContent;
+        content.append(area);
+    }
     new Popup(content, POPUP_TYPE.TEXT, '', { okButton: '닫기', wide: true, large: true, allowVerticalScrolling: false }).show();
 }
 
@@ -885,6 +1171,7 @@ export function applyEntryTranslate() {
     }
     // (Also switched off: what it shows in place goes back to the originals)
     !isOn('entryTranslate') && cache && render();
+    !isOn('entryTranslate') && closeMenu();
 }
 
 export function initEntryTranslate() {
@@ -917,10 +1204,12 @@ export function initEntryTranslate() {
     window.addEventListener('click', onMaximize, true);
     // Forms filled in place (no new elements): look again when they are opened or switched
     const later = () => cache && setTimeout(render, 50);
-    document.addEventListener('click', event => event.target.closest?.('.prompt-manager-edit-action, .prompt-manager-inspect-action, .world_entry .inline-drawer-toggle') && later());
+    document.addEventListener('click', event => event.target.closest?.('.prompt-manager-edit-action, .prompt-manager-inspect-action, .world_entry .inline-drawer-toggle, #user_avatar_block .avatar-container') && later());
     $('#world_editor_select').on('change', syncToggles);
     const { eventSource, eventTypes } = SillyTavern.getContext();
     eventSource.on(eventTypes.CHARACTER_EDITED ?? 'character_edited', later);
     eventSource.on(eventTypes.CHAT_CHANGED, later);
+    eventTypes.PERSONA_CHANGED && eventSource.on(eventTypes.PERSONA_CHANGED, later);
+    document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && rereadServer());
     applyEntryTranslate();
 }

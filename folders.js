@@ -99,9 +99,11 @@ function applyMarkingFolders(area, container) {
         rowsThere.has(row.dataset.folderId) ? row.remove() : rowsThere.set(row.dataset.folderId, row);
     }
     const firstOf = new Map();
+    const countOf = new Map();
     for (const item of items) {
         const { key } = config.describe(item);
         const folder = folderOf.get(key);
+        folder && countOf.set(folder.id, (countOf.get(folder.id) ?? 0) + 1);
         if (folder ? item.getAttribute(MEMBER_ATTR) !== folder.id : item.hasAttribute(MEMBER_ATTR)) {
             folder ? item.setAttribute(MEMBER_ATTR, folder.id) : item.removeAttribute(MEMBER_ATTR);
         }
@@ -122,7 +124,7 @@ function applyMarkingFolders(area, container) {
         row.classList.contains(FOLDED_CLASS) !== folded && row.classList.toggle(FOLDED_CLASS, folded);
         const name = row.querySelector('.stqa_folder_name');
         name.textContent !== folder.name && (name.textContent = folder.name);
-        const note = `${items.filter(item => folder.keys.includes(config.describe(item).key)).length}개`;
+        const note = `${countOf.get(folder.id) ?? 0}개`;
         const count = row.querySelector('.stqa_folder_note');
         count.textContent !== note && (count.textContent = note);
         first.previousElementSibling !== row && first.before(row);
@@ -362,6 +364,10 @@ function enableBlockDrag(area, container) {
             // Drop spots: before another folder or a script in no folder, never inside a folder
             const spots = [...container.children].filter(row => !block.includes(row) && !row.hasAttribute(MEMBER_ATTR));
             const next = spots.find(row => move.clientY < row.getBoundingClientRect().top + row.offsetHeight / 2);
+            // (There already, as on most moves of the pointer: the rows are not put in again)
+            if (block.every((element, index) => element.nextElementSibling === (block[index + 1] ?? next ?? null))) {
+                return;
+            }
             for (const element of block) {
                 next ? container.insertBefore(element, next) : container.append(element);
             }
@@ -388,8 +394,6 @@ function enableBlockDrag(area, container) {
         document.addEventListener('pointercancel', onEnd);
     });
 }
-
-const applying = new Set();
 
 export function applyFolders(area) {
     const config = FOLDER_AREAS[area];
@@ -463,7 +467,7 @@ function watch(area) {
         if (sorting && !document.querySelector('.ui-sortable-helper')) {
             sorting = false;
         }
-        if (applying.has(area) || draggingBlock || sorting || getFolders(area).length === 0 || onlyOwnChanges(records)) {
+        if (draggingBlock || sorting || getFolders(area).length === 0 || onlyOwnChanges(records)) {
             return;
         }
         // At once: the page is not painted without the folders in between (rows of a folded folder

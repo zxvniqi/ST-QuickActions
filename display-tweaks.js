@@ -15,7 +15,11 @@ let listWatcher = null;
  * The full picture's address. It ends in "?file=" and the thumbnail's own file value: ST reads
  * whose picture a chat avatar is from what follows the last "=" (tapping it to see it bigger).
  */
-function fullPictureOf(src) {
+// Pictures changed since the page was loaded: { 'avatar:file': n }. The browser keeps a full
+// picture under its address, so a changed one is asked for under a new one
+const pictureVersions = new Map();
+
+function fullPictureOf(src, versioned = true) {
     const match = src?.match(/^\/thumbnail\?type=(avatar|persona)&file=([^&]+)/);
     // (A "%" in the name that isn't an encoding: as it is)
     const decoded = (text) => {
@@ -26,7 +30,8 @@ function fullPictureOf(src) {
         }
     };
     // The file name encoded as a whole ("#" or "?" in it would end the path otherwise)
-    const full = match ? `${encodeURI(FULL_PICTURE[match[1]])}${encodeURIComponent(decoded(match[2]))}?file=${match[2]}` : null;
+    const version = versioned && match && pictureVersions.get(`${match[1]}:${match[2]}`);
+    const full = match ? `${encodeURI(FULL_PICTURE[match[1]])}${encodeURIComponent(decoded(match[2]))}?${version ? `v=${version}&` : ''}file=${match[2]}` : null;
     return full && !failedPictures.has(full) ? full : null;
 }
 
@@ -122,6 +127,55 @@ function onImage(img) {
     listWatcher.observe(img);
 }
 
+/**
+ * ST loads a picture's thumbnail anew (past the browser's copy) when the picture was changed. The
+ * full picture put in its place here is another address the browser still has the old picture
+ * under: it is loaded anew too, and the pictures on the page are pointed at it.
+ */
+function watchChangedPictures() {
+    const original = window.fetch;
+    if (typeof original !== 'function' || original.stqaPictureWatch) {
+        return;
+    }
+    const watched = function (input, init) {
+        try {
+            const url = typeof input === 'string' ? input : String(input?.url ?? '');
+            if ((init?.cache ?? input?.cache) === 'reload' && url.includes('/thumbnail?')) {
+                const match = url.slice(url.indexOf('/thumbnail?')).match(/^\/thumbnail\?type=(avatar|persona)&file=([^&]+)/);
+                match && setTimeout(() => pictureChanged(match[1], match[2]), 300);
+            }
+        } catch {
+            // The request goes on as it is
+        }
+        return original.apply(this, arguments);
+    };
+    watched.stqaPictureWatch = true;
+    window.fetch = watched;
+}
+
+function pictureChanged(type, file) {
+    const key = `${type}:${file}`;
+    const thumbnail = `/thumbnail?type=${type}&file=${file}`;
+    pictureVersions.set(key, Date.now());
+    // (Switched off: no full picture is asked for; one switched on later goes by the version)
+    if (!isOn('hdAvatars')) {
+        return;
+    }
+    // The address without a version too: what the page asks for after its next loading
+    const plain = fullPictureOf(thumbnail, false);
+    plain && fetch(plain, { cache: 'reload' }).catch(() => {});
+    // Pictures on the page showing the old one: back to their thumbnail, then made sharp again
+    for (const img of document.querySelectorAll('img[data-stqa-thumb]')) {
+        // (This file's own: another one's name may begin with it)
+        if (img.dataset.stqaThumb === thumbnail || img.dataset.stqaThumb.startsWith(`${thumbnail}&`)) {
+            delete img.dataset.stqaThumb;
+            // (The thumbnail under a new address as well: the picture element may hold the old one)
+            img.setAttribute('src', `${thumbnail}&t=${Date.now()}`);
+        }
+    }
+    document.querySelectorAll(AVATAR_SCOPES).forEach(scan);
+}
+
 function scan(root) {
     if (root instanceof HTMLImageElement) {
         onImage(root);
@@ -132,6 +186,10 @@ function scan(root) {
 
 function watchAvatars() {
     const observer = new MutationObserver((mutations) => {
+        // (Switched off: nothing to do; switching it on looks at the whole page)
+        if (!isOn('hdAvatars')) {
+            return;
+        }
         for (const mutation of mutations) {
             // Message text never holds avatars, and streaming changes it all the time
             if (mutation.target.closest?.('.mes_text')) {
@@ -243,6 +301,8 @@ function enableIconNames(menu, itemSelector, setting) {
             return;
         }
         swallowClick = false;
+        // (A second finger: the first one's wait is over)
+        clearTimeout(press?.timer);
         press = { x: event.clientX, y: event.clientY };
         press.timer = setTimeout(() => {
             showTip(item);
@@ -305,10 +365,14 @@ export function applyDisplayTweaks() {
 
 export function initDisplayTweaks() {
     watchAvatars();
-    enableIconNames(document.getElementById('extensionsMenu'), '.list-group-item', 'wandGrid');
+    watchChangedPictures();
+    const wand = document.getElementById('extensionsMenu');
+    enableIconNames(wand, '.list-group-item', 'wandGrid');
     const options = document.querySelector('#options .options-content');
     enableIconNames(options, '.options-content > a', 'optionsGrid');
-    // Items other extensions add later get their names as tooltips too
+    // Items other extensions add later get their names as tooltips too (in the wand menu they go
+    // into boxes of their own)
+    wand && new MutationObserver(() => isOn('wandGrid') && nameAsTitle('#extensionsMenu .list-group-item', true)).observe(wand, { childList: true, subtree: true });
     options && new MutationObserver(() => isOn('optionsGrid') && nameAsTitle('#options .options-content > a', true)).observe(options, { childList: true });
     // ST sets the placeholder again (language, chat changes); the start screen is drawn into the chat
     const input = document.getElementById('send_textarea');

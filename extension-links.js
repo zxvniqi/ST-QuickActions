@@ -9,21 +9,20 @@ import { describeItem } from './layout-manager.js';
 
 const TITLE = '편의성 모음';
 const COLUMNS = ['#extensions_settings', '#extensions_settings2'];
-export const FALLBACK_ICON = 'fa-solid fa-puzzle-piece';
 const LINK_ATTR = 'data-stqa-link';
 const MESSAGE_CLASS = 'stqa_link_mes';
 const LAYOUT_STYLE_ID = 'stqa_layout_style';
 const POPUP_HEAD_CLASS = 'stqa_ext_popup_head';
 
 /** Where a link can go. */
-export const LINK_PLACES = Object.freeze([
+const LINK_PLACES = Object.freeze([
     { key: 'options', icon: 'fa-bars', label: '옵션 메뉴' },
     { key: 'wand', icon: 'fa-wand-magic-sparkles', label: '마법봉' },
     { key: 'message', icon: 'fa-message', label: '메시지 메뉴' },
 ]);
 
 /** Icons to pick from (Font Awesome solid, which ST has built in). */
-export const LINK_ICONS = Object.freeze([
+const LINK_ICONS = Object.freeze([
     'fa-code', 'fa-terminal', 'fa-scroll', 'fa-file-lines', 'fa-book', 'fa-book-bookmark', 'fa-bookmark', 'fa-folder',
     'fa-wand-magic-sparkles', 'fa-brain', 'fa-robot', 'fa-language', 'fa-comments', 'fa-message', 'fa-feather', 'fa-pen',
     'fa-image', 'fa-images', 'fa-camera', 'fa-film', 'fa-palette', 'fa-masks-theater', 'fa-music', 'fa-volume-high',
@@ -74,19 +73,18 @@ function drawerOf(element) {
     return header ? { drawer, header, content: drawer.querySelector(':scope > .inline-drawer-content') } : null;
 }
 
-/** Whether 메뉴 정리 hides it (its rule, not the extension's own styles). */
-function hiddenByLayout(element) {
-    if (getComputedStyle(element).display !== 'none') {
-        return false;
-    }
+/** The ones 메뉴 정리 hides (its rule, not the extension's own styles). */
+function hiddenByLayout(elements) {
+    const gone = elements.filter(element => getComputedStyle(element).display === 'none');
     const style = document.getElementById(LAYOUT_STYLE_ID);
-    if (!style) {
-        return false;
+    if (!gone.length || !style) {
+        return new Set();
     }
+    // Its rules switched off once for all of them (each switch restyles the whole page)
     style.disabled = true;
-    const shown = getComputedStyle(element).display !== 'none';
+    const hidden = new Set(gone.filter(element => getComputedStyle(element).display !== 'none'));
     style.disabled = false;
-    return shown;
+    return hidden;
 }
 
 /** The extensions' settings on the page: [{ key, label, icon, element, hidden }], in page order. */
@@ -103,9 +101,11 @@ export function settingsOnPage() {
             const label = (parts.header.textContent.trim().split('\n')[0].trim().replace(/\s*\?$/, '') || key).slice(0, 40);
             const iconElement = parts.header.querySelector('[class*="fa-"]:not(.inline-drawer-icon):not([class*="question"])');
             const icon = iconElement ? withoutSize([...iconElement.classList].filter(name => name.startsWith('fa'))).join(' ') : '';
-            found.push({ key, label, icon, element, hidden: hiddenByLayout(element) });
+            found.push({ key, label, icon, element, hidden: false });
         }
     }
+    const hidden = hiddenByLayout(found.map(entry => entry.element));
+    found.forEach(entry => (entry.hidden = hidden.has(entry.element)));
     return found;
 }
 
@@ -169,12 +169,14 @@ export function tabSelectFor(entry) {
 export function savePinnedTabs(chosen) {
     const settings = getSettings();
     const list = links().map(link => ({ ...link }));
+    // (Read once at most: it measures the page)
+    let onPage = null;
     for (const [key, tab] of Object.entries(chosen)) {
         const link = list.find(item => item.key === key);
         if (link) {
             link.tab = tab;
         } else if (tab) {
-            const entry = settingsOnPage().find(item => item.key === key);
+            const entry = (onPage ??= settingsOnPage()).find(item => item.key === key);
             entry && list.push({ key, label: entry.label, icon: entry.icon, places: [], tab });
         }
     }

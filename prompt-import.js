@@ -5,7 +5,6 @@
 //    and placement; its own place in the list and its on / off stay. Undone from the notice.
 import { MODULE } from './settings.js';
 import { knownTranslations, translationsShown } from './entry-translate.js';
-import { escapeHtml } from './util.js';
 import { presetEntries } from './preset-manage.js';
 
 const TITLE = '편의성 모음';
@@ -188,16 +187,20 @@ function buildPicker({ multiple, exclude = null, onChange, onUndo = null }) {
         const source = from;
         items = itemsOf(from).filter(item => item.prompt.identifier !== exclude || from !== current);
         chosen.clear();
+        // (The prompt before's translations are not this one's)
+        translated = new Map();
         onChange?.([]);
         draw();
         list.scrollTop = 0;
+        let found = new Map();
         try {
-            translated = await knownTranslations(items.map(item => item.prompt.name).filter(Boolean));
+            found = await knownTranslations(items.map(item => item.prompt.name).filter(Boolean));
         } catch {
-            translated = new Map();
+            // Shown as written
         }
-        // (Another prompt picked meanwhile: that one draws itself)
-        if (from === source && translated.size) {
+        // (Another prompt picked meanwhile: that one draws itself, with its own translations)
+        if (from === source && found.size) {
+            translated = found;
             draw();
         }
     };
@@ -302,9 +305,9 @@ function buildPicker({ multiple, exclude = null, onChange, onUndo = null }) {
             onChange?.([]);
             draw();
         },
-        /** An item taken back out: as before it was put in. */
-        unmark(item) {
-            doneAt.delete(item.prompt);
+        /** An item taken back out: as before it was put in (`label`: where a copy still in went). */
+        unmark(item, label) {
+            label ? doneAt.set(item.prompt, label) : doneAt.delete(item.prompt);
             draw();
         },
     };
@@ -437,11 +440,13 @@ export async function openImport() {
         drawPlace();
     };
     fillSlots();
-    head.addEventListener('click', () => {
+    const toggleSlots = () => {
         slots.hidden = !slots.hidden;
         head.classList.toggle('stqa_open', !slots.hidden);
         !slots.hidden && slots.querySelector('.stqa_pimport_here')?.scrollIntoView({ block: 'nearest' });
-    });
+    };
+    head.addEventListener('click', toggleSlots);
+    head.addEventListener('keydown', event => (event.key === 'Enter' || event.key === ' ') && (event.preventDefault(), toggleSlots()));
     drawPlace();
     content.append(picker.box, place);
 
@@ -490,8 +495,9 @@ export async function openImport() {
             copies.pop();
             if (!copies.length) {
                 putAs.delete(item.prompt);
-                picker.unmark(item);
             }
+            // (Its mark then says where the copy before it went, not where this one was)
+            picker.unmark(item, copies.at(-1)?.label);
             saveBehind();
         } finally {
             busy = false;
@@ -513,7 +519,7 @@ export async function openImport() {
             pm.serviceSettings.prompts.push(copy);
             // (Taken back out only while it is as it was put in)
             putAs.has(prompt) || putAs.set(prompt, []);
-            putAs.get(prompt).push({ identifier: copy.identifier, text: JSON.stringify(copy) });
+            putAs.get(prompt).push({ identifier: copy.identifier, text: JSON.stringify(copy), label });
             return { identifier: copy.identifier, enabled };
         });
         // (The list asked about may have changed meanwhile: placed against it as it is now)
@@ -595,11 +601,16 @@ export async function openReplace(identifier) {
         delete target[key];
     }
     Object.assign(target, structuredClone(source.prompt), keep);
-    await saveAndDraw([identifier]);
     // Undone once, and only while the item is as the replacement left it (a later edit stays)
     const after = JSON.stringify(target);
+    // Drawn now, saved behind: ST saves a moment later (and never says so when that fails), and
+    // the notice to undo it does not wait for that
+    saveAndDraw([identifier]).catch((error) => {
+        console.error(`[${MODULE}] Saving the prompt failed`, error);
+        toastr.error('저장하지 못했습니다.', TITLE);
+    });
     let undone = false;
-    const notice = toastr.success('되돌리려면 이 알림을 누르세요.', `'${escapeHtml(before.name)}' 교체함`, {
+    const notice = toastr.success('되돌리려면 이 알림을 누르세요.', `'${before.name ?? ''}' 교체함`, {
         timeOut: 10000,
         onclick: async () => {
             if (undone) {

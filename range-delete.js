@@ -145,7 +145,9 @@ function onClick(event) {
     if (event.target.closest('#dialogue_del_mes_ok')) {
         event.preventDefault();
         event.stopPropagation();
-        apply().catch(error => console.error(`[${MODULE}] Range ${active} failed`, error));
+        // (Named now: applying ends the mode)
+        const mode = active;
+        apply().catch(error => console.error(`[${MODULE}] Range ${mode} failed`, error));
         return;
     }
     if (event.target.closest('#dialogue_del_mes_cancel')) {

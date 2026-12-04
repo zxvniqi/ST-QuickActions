@@ -77,7 +77,8 @@ function makeZip(files) {
     return new Blob([...parts, ...central, end], { type: 'application/zip' });
 }
 
-const safeName = name => name.replace(/[\\/:*?"<>|]/g, '_').trim() || 'chat';
+// (Control characters too: the server drops them, and the name left could be a chat that is there)
+const safeName = name => name.replace(/[\\/:*?"<>|\u0000-\u001f\u0080-\u009f]/g, '_').trim() || 'chat';
 
 /** The character open now (not a group), or none. */
 function openCharacter() {
@@ -93,7 +94,8 @@ export async function exportAllChats(character = openCharacter()) {
         return;
     }
     const headers = context.getRequestHeaders();
-    const listed = await fetch('/api/characters/chats', { method: 'POST', headers, body: JSON.stringify({ avatar_url: character.avatar }) });
+    // (Only the names: each chat is read in full below)
+    const listed = await fetch('/api/characters/chats', { method: 'POST', headers, body: JSON.stringify({ avatar_url: character.avatar, simple: true }) });
     const list = listed.ok ? Object.values(await listed.json()) : [];
     const names = list.map(item => item?.file_name).filter(Boolean).map(name => String(name).replace(/\.jsonl$/, ''));
     if (!names.length) {
@@ -181,15 +183,22 @@ export async function importChatFiles(picked, character = openCharacter()) {
         return [];
     }
     const chats = [];
+    // A file that can't be read (a broken zip) doesn't stop the others picked with it
+    let unread = 0;
     for (const file of picked) {
-        if (/\.zip$/i.test(file.name)) {
-            chats.push(...await readZip(await file.arrayBuffer()));
-        } else if (/\.jsonl$/i.test(file.name)) {
-            chats.push({ name: file.name, text: await file.text() });
+        try {
+            if (/\.zip$/i.test(file.name)) {
+                chats.push(...await readZip(await file.arrayBuffer()));
+            } else if (/\.jsonl$/i.test(file.name)) {
+                chats.push({ name: file.name, text: await file.text() });
+            }
+        } catch (error) {
+            console.error(`[${TITLE}] Reading ${file.name} failed`, error);
+            unread++;
         }
     }
     if (!chats.length) {
-        toastr.info('불러올 채팅(.jsonl)이 없습니다.', TITLE);
+        unread ? toastr.error('파일을 읽지 못했습니다.', TITLE) : toastr.info('불러올 채팅(.jsonl)이 없습니다.', TITLE);
         return [];
     }
     const headers = context.getRequestHeaders();
@@ -216,7 +225,7 @@ export async function importChatFiles(picked, character = openCharacter()) {
     // Compared without case: a file system may take two such names as one file
     const taken = new Set(names.map(name => name.toLowerCase()));
     const saved = [];
-    let failed = 0;
+    let failed = unread;
     for (const { name, text } of chats) {
         try {
             const lines = text.split('\n').filter(line => line.trim()).map(line => JSON.parse(line));
@@ -233,6 +242,11 @@ export async function importChatFiles(picked, character = openCharacter()) {
             for (let n = 2; taken.has(fileName.toLowerCase()) || (unsure && await isThere(fileName)); n++) {
                 taken.add(fileName.toLowerCase());
                 fileName = `${base} (${n})`;
+            }
+            // Beside a chat of the same name (most likely the one it was exported from): a mark of
+            // its own, as ST gives a branch, so the two aren't taken for one chat
+            if (fileName !== base && lines[0].chat_metadata?.integrity && typeof context.uuidv4 === 'function') {
+                lines[0].chat_metadata.integrity = context.uuidv4();
             }
             const response = await fetch('/api/chats/save', { method: 'POST', headers, body: JSON.stringify({ ch_name: character.name, file_name: fileName, chat: lines, avatar_url: character.avatar }) });
             if (!response.ok) {

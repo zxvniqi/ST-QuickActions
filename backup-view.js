@@ -201,14 +201,14 @@ function chatNames(fresh = false, character = null) {
     if (!fresh && chatLists.has(avatar)) {
         return chatLists.get(avatar);
     }
-    const list = loadChatNames(avatar);
+    const loaded = loadChatNames(avatar);
+    // Not read (a busy server): what was remembered stands in, and stays remembered
+    const list = loaded.then(names => names ?? storedChatNames(avatar) ?? new Map());
     // Remembered on this device from last time: shown at once, while the list is read again
     const kept = !fresh && storedChatNames(avatar);
     chatLists.set(avatar, kept ? Promise.resolve(kept) : list);
-    list.then((names) => {
-        chatLists.set(avatar, Promise.resolve(names));
-        storeChatNames(avatar, names);
-    });
+    list.then(names => chatLists.set(avatar, Promise.resolve(names)));
+    loaded.then(names => names && storeChatNames(avatar, names));
     return chatLists.get(avatar);
 }
 
@@ -233,6 +233,7 @@ function storeChatNames(avatar, names) {
     }
 }
 
+/** A character's chats by mark, read from the server; null if they couldn't be read. */
 async function loadChatNames(avatar) {
     const context = SillyTavern.getContext();
     try {
@@ -241,12 +242,15 @@ async function loadChatNames(avatar) {
             headers: context.getRequestHeaders(),
             body: JSON.stringify({ avatar_url: avatar, metadata: true }),
         });
-        const chats = response.ok ? Object.values(await response.json()) : [];
+        if (!response.ok) {
+            return null;
+        }
+        const chats = Object.values(await response.json());
         return new Map(chats
             .filter(chat => chat?.chat_metadata?.integrity)
             .map(chat => [chat.chat_metadata.integrity, String(chat.file_name).replace(/\.jsonl$/, '')]));
     } catch {
-        return new Map();
+        return null;
     }
 }
 
@@ -290,20 +294,22 @@ async function markOf(file) {
             headers: SillyTavern.getContext().getRequestHeaders(),
             body: JSON.stringify({ name: file }),
         });
-        if (response.ok && response.body) {
-            const reader = response.body.getReader();
-            const decoder = new TextDecoder();
-            let text = '';
-            while (!text.includes('\n') && text.length < 4 * 1024 * 1024) {
-                const { done, value } = await reader.read();
-                if (done) {
-                    break;
-                }
-                text += decoder.decode(value, { stream: true });
-            }
-            reader.cancel().catch(() => {});
-            mark = JSON.parse(text.split('\n')[0])?.chat_metadata?.integrity ?? null;
+        // (An error answered counts as not read too)
+        if (!response.ok || !response.body) {
+            return null;
         }
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let text = '';
+        while (!text.includes('\n') && text.length < 4 * 1024 * 1024) {
+            const { done, value } = await reader.read();
+            if (done) {
+                break;
+            }
+            text += decoder.decode(value, { stream: true });
+        }
+        reader.cancel().catch(() => {});
+        mark = JSON.parse(text.split('\n')[0])?.chat_metadata?.integrity ?? null;
     } catch {
         // Not read this time (a busy server): asked again next time, not remembered as unknown
         return null;
@@ -513,7 +519,7 @@ export async function openBackups(character = null) {
                 element.title = title;
                 element.addEventListener('click', (event) => {
                     event.stopPropagation();
-                    onClick();
+                    Promise.resolve(onClick()).catch(error => console.error(`[${MODULE}] Backup action failed`, error));
                 });
                 actions.append(element);
             };

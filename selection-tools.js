@@ -32,7 +32,7 @@ function readSelection() {
         return null;
     }
     const messageElement = mesText.closest('.mes');
-    if (messageElement.querySelector('.edit_textarea')) {
+    if (!messageElement || messageElement.querySelector('.edit_textarea')) {
         return null;
     }
     const selected = selection.toString();
@@ -606,6 +606,10 @@ async function restoreMessage(messageId, snapshot) {
     putBack('original_text_for_translation', snapshot.translatedFrom);
     putBack(BACKUP_FIELD, snapshot.backup);
     context.updateMessageBlock(messageId, message);
+    // The translator remembers the shortened translation for this original: the one put back again
+    if (message.extra.display_text) {
+        await rememberCurrentTranslation(message);
+    }
     await context.saveChat();
 }
 

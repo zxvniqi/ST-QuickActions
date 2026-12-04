@@ -6,6 +6,7 @@ import { getSettings } from './settings.js';
 import { escapeHtml } from './util.js';
 import { getFolders, saveFolders, listAreaItems } from './folders.js';
 import { enableDragging } from './layout-editor.js';
+import { canReplacePreset, pickFileToReplace } from './preset-replace.js';
 
 const TITLE = '편의성 모음';
 const ALL = '';
@@ -19,7 +20,7 @@ function newId() {
  * Prompt names in the user's order. Ones not ordered yet (new since) come first, as the page lists
  * them; with no order set at all, the page's own order.
  */
-export function orderedPresetNames() {
+function orderedPresetNames() {
     const names = listAreaItems('presets').map(item => item.key);
     const order = getSettings().presetOrder ?? [];
     const rank = new Map(order.map((name, index) => [name, index]));
@@ -74,6 +75,8 @@ export async function openPresetManager() {
     // Shown folder (ALL: every prompt) and ticked prompts
     let view = ALL;
     const picked = new Set();
+    // Folders unfolded in "전체" (their prompts listed right under them)
+    const unfolded = new Set();
 
     const folders = () => getFolders('presets');
 
@@ -180,9 +183,12 @@ export async function openPresetManager() {
             });
             return element;
         };
-        box.append(chip(ALL, '전체', orderedPresetNames().length));
+        const names = orderedPresetNames();
+        const there = new Set(names);
+        box.append(chip(ALL, '전체', names.length));
         for (const folder of folders()) {
-            box.append(chip(folder.id, folder.name, folder.keys.length));
+            // (Prompts deleted since are not counted)
+            box.append(chip(folder.id, folder.name, folder.keys.filter(key => there.has(key)).length));
         }
         const add = document.createElement('div');
         add.className = 'stqa_folder_tab stqa_folder_add';
@@ -257,13 +263,24 @@ export async function openPresetManager() {
         box.querySelector('[data-do="delete"]').addEventListener('click', () => count && deletePicked());
     };
 
-    const promptRow = (name) => {
+    const promptRow = (name, inFolder = false) => {
         const row = document.createElement('div');
-        row.className = `stqa_layout_row stqa_manage_row${picked.has(name) ? ' stqa_picked' : ''}`;
+        row.className = `stqa_layout_row stqa_manage_row${picked.has(name) ? ' stqa_picked' : ''}${inFolder ? ' stqa_manage_member' : ''}`;
         row.dataset.key = name;
         row.innerHTML = '<div class="stqa_layout_handle fa-solid fa-grip-lines" title="끌어서 순서 바꾸기"></div><i class="fa-regular stqa_manage_check"></i><span class="stqa_layout_label"></span>';
         row.querySelector('.stqa_manage_check').classList.add(picked.has(name) ? 'fa-square-check' : 'fa-square');
         row.querySelector('.stqa_layout_label').textContent = name;
+        if (canReplacePreset()) {
+            // 프롬프트 교체: a file put in this prompt's place, without switching to it
+            const replace = document.createElement('i');
+            replace.className = 'fa-solid fa-file-arrow-up stqa_manage_replace';
+            replace.title = '교체: 파일의 새 버전으로 덮어쓰기';
+            replace.addEventListener('click', (event) => {
+                event.stopPropagation();
+                pickFileToReplace(name);
+            });
+            row.append(replace);
+        }
         row.addEventListener('click', (event) => {
             if (event.target.closest('.stqa_layout_handle')) {
                 return;
@@ -274,17 +291,18 @@ export async function openPresetManager() {
         return row;
     };
 
-    /** A folder among the prompts: moved like them, tapped to open it. */
+    /** A folder among the prompts: moved like them, tapped to unfold it where it is. */
     const folderRow = ({ key, folder, members }) => {
         const row = document.createElement('div');
-        row.className = 'stqa_layout_row stqa_manage_row stqa_manage_folder';
+        row.className = `stqa_layout_row stqa_manage_row stqa_manage_folder${unfolded.has(folder.id) ? ' stqa_unfolded' : ''}`;
         row.dataset.key = key;
         row.innerHTML = '<div class="stqa_layout_handle fa-solid fa-grip-lines" title="끌어서 순서 바꾸기"></div><i class="fa-solid fa-folder"></i><span class="stqa_layout_label"></span><small></small><i class="fa-solid fa-chevron-right"></i>';
         row.querySelector('.stqa_layout_label').textContent = folder.name;
         row.querySelector('small').textContent = members.length;
         row.addEventListener('click', (event) => {
             if (!event.target.closest('.stqa_layout_handle')) {
-                openView(folder.id);
+                unfolded.has(folder.id) ? unfolded.delete(folder.id) : unfolded.add(folder.id);
+                render();
             }
         });
         return row;
@@ -297,10 +315,27 @@ export async function openPresetManager() {
                 list.innerHTML = '<div class="stqa_hint">프롬프트가 없습니다.</div>';
                 return;
             }
-            list.append(...entries.map(entry => (entry.folder ? folderRow(entry) : promptRow(entry.name))));
+            // An unfolded folder's prompts are rows of the same list, right under it
+            list.append(...entries.flatMap(entry => (entry.folder
+                ? [folderRow(entry), ...(unfolded.has(entry.folder.id) ? entry.members.map(name => promptRow(name, true)) : [])]
+                : [promptRow(entry.name)])));
             enableDragging(list, (keys) => {
+                // Folders and loose prompts take the order they are in now; a folder's prompts
+                // keep to their folder (moving one changes its place among them, never its folder)
                 const byKey = new Map(entries.map(entry => [entry.key, entry]));
-                saveOrder(sequenceOf(keys.map(key => byKey.get(key))));
+                const owner = new Map(entries.filter(entry => entry.folder).flatMap(entry => entry.members.map(name => [name, entry.key])));
+                const inside = new Map();
+                for (const key of keys) {
+                    if (owner.has(key)) {
+                        inside.set(owner.get(key), [...(inside.get(owner.get(key)) ?? []), key]);
+                    }
+                }
+                saveOrder(keys.filter(key => byKey.has(key)).flatMap((key) => {
+                    const entry = byKey.get(key);
+                    return entry.folder ? [key, ...(inside.get(key) ?? entry.members)] : [key];
+                }));
+                // (Each folder's prompts back under it)
+                render();
             });
             return;
         }
@@ -309,7 +344,8 @@ export async function openPresetManager() {
             list.innerHTML = '<div class="stqa_hint">이 폴더는 비어 있습니다. "전체"에서 프롬프트를 체크한 뒤 이 폴더로 옮깁니다.</div>';
             return;
         }
-        list.append(...shown.map(promptRow));
+        // (Not map(promptRow): its second argument would be the index, read as "in a folder")
+        list.append(...shown.map(name => promptRow(name)));
         enableDragging(list, (keys) => {
             // The folder's prompts take the places they had, in the new order
             const queue = [...keys];

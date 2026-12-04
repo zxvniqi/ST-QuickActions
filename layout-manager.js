@@ -120,8 +120,21 @@ function findArea(selector) {
     return LAYOUT_AREAS.find(area => area.containers.some(container => container.selector === selector));
 }
 
+// Switched off, the page's changes are not followed (measuring them costs, for rules not in use):
+// noted here, so everything is arranged anew once it is switched on again
+let missedWhileOff = false;
+const switchedOff = () => !isOn('layoutManager') && (missedWhileOff = true);
+
 /** Re-applies (or, switched off, removes) every arrangement. */
 export function applyLayoutSettings() {
+    if (isOn('layoutManager')) {
+        if (missedWhileOff) {
+            missedWhileOff = false;
+            reapplyAll();
+        }
+        // (Not read while it was off)
+        fileCheckedAt || loadLayoutFile();
+    }
     writeStyles();
     // Panels moved to the other column of the extension settings go back (or are moved again)
     if (isOn('layoutManager')) {
@@ -740,11 +753,11 @@ function watchFolding() {
     new MutationObserver(() => {
         if (expandedActions() !== expanded) {
             expanded = expandedActions();
-            applyMessageStyles({ force: true });
+            switchedOff() || applyMessageStyles({ force: true });
         }
     }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
     // (The theme's stylesheet is put in after the choice: measured once it is)
-    $('#themes').on('change', () => setTimeout(() => applyMessageStyles({ force: true }), 400));
+    $('#themes').on('change', () => setTimeout(() => switchedOff() || applyMessageStyles({ force: true }), 400));
 }
 
 function detectInlineBox() {
@@ -796,12 +809,23 @@ function applyMessageStyles({ force = false } = {}) {
             rules.push(`#chat .mes ${MESSAGE_ROW} > .${NESTED_BOX} { display: contents !important; }`);
         }
         const full = arrange(order, natural);
-        rules.push(`${scopes.map(scope => `${scope} *`).join(', ')} { order: ${full.length}; }`);
-        full.forEach((key, index) => rules.push(`${selectorFor(key)} { order: ${index}; }`));
+        // (Places two apart: the odd ones between are for buttons that are yet to come, see below)
+        rules.push(`${scopes.map(scope => `${scope} *`).join(', ')} { order: ${full.length * 2}; }`);
+        // Arranged buttons not on the page yet (other extensions add theirs a moment after a
+        // message is drawn): each has the place right before the arranged button that follows
+        // it, which is where it ends up. So one coming in lands in its place at once, instead of
+        // at the row's end until the rules are worked out again (buttons seen jumping about)
+        const onPage = new Set(natural);
+        const early = new Map();
+        let next = full.length * 2;
+        for (const key of [...order].reverse()) {
+            onPage.has(key) ? (next = full.indexOf(key) * 2 - 1) : early.set(key, next);
+        }
+        full.forEach((key, index) => rules.push(`${selectorFor(key)} { order: ${early.get(key) ?? index * 2}; }`));
         // Folded behind "…": the box stays where "…" is (not after the edit button)
         const hintAt = full.indexOf('extraMesButtonsHint');
         if (!nestedBoxInline && hintAt !== -1) {
-            rules.push(`#chat .mes ${MESSAGE_ROW} > .${NESTED_BOX} { order: ${hintAt}; }`);
+            rules.push(`#chat .mes ${MESSAGE_ROW} > .${NESTED_BOX} { order: ${hintAt * 2}; }`);
         }
     }
     for (const key of hidden) {
@@ -831,7 +855,7 @@ function watchRenderedMessages() {
     new MutationObserver((records) => {
         // New messages, or buttons added to a message's button rows
         const relevant = records.some(record => record.addedNodes.length > 0 && (record.target === chat || record.target.matches?.(containers)));
-        if (scheduled || !relevant) {
+        if (scheduled || !relevant || switchedOff()) {
             return;
         }
         scheduled = true;
@@ -961,6 +985,10 @@ let fileCheckedAt = 0;
 
 /** The file's arrangement, when newer than the one in the settings, takes its place. */
 async function loadLayoutFile() {
+    // (Switched off: nothing is asked of the server; read when it is switched on)
+    if (!isOn('layoutManager')) {
+        return;
+    }
     fileCheckedAt = Date.now();
     try {
         const response = await fetch(`/user/files/${LAYOUT_FILE}`, { cache: 'no-store' });
@@ -982,7 +1010,9 @@ async function loadLayoutFile() {
             SillyTavern.getContext().saveSettingsDebounced();
             reapplyAll();
         } else if (response.status === 404 || ownAt > fileAt) {
-            // No file yet, or the settings are the newer: the file follows them
+            // No file yet, or the settings are the newer: the file follows them (now, so not
+            // once more by a change still waiting to be written)
+            clearTimeout(fileTimer);
             await uploadLayoutFile(ownAt, settings.layout);
         }
     } catch (error) {
@@ -1032,7 +1062,7 @@ export function initLayoutManager() {
     // checked again each time it opens
     const options = document.getElementById('options');
     if (options) {
-        new MutationObserver(() => options.style.display !== 'none' && applyContainer('#options .options-content'))
+        new MutationObserver(() => options.style.display !== 'none' && !switchedOff() && applyContainer('#options .options-content'))
             .observe(options, { attributes: true, attributeFilter: ['style'] });
     }
     migrateNestedLayout();
@@ -1052,7 +1082,7 @@ export function initLayoutManager() {
         // Other extensions add their items at different times; arrange them as they arrive
         let scheduled = false;
         const observer = new MutationObserver(() => {
-            if (scheduled) {
+            if (scheduled || switchedOff()) {
                 return;
             }
             scheduled = true;
@@ -1062,6 +1092,12 @@ export function initLayoutManager() {
             });
         });
         observer.observe(container, { childList: true });
+        // Items can change sides: the bar the sides sit in is watched too (its own children are
+        // placed by their position in it, which an item put right in the bar shifts)
+        const area = findArea(selector);
+        if (area?.crossMove && area.containers[0].selector === selector && container.parentElement) {
+            observer.observe(container.parentElement, { childList: true });
+        }
         applyContainer(selector);
     }
 }

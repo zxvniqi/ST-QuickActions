@@ -15,7 +15,12 @@ const AROUND = 18;
 // Changes made since the page was loaded, newest last: { chatId, word, replacement, count, changes }
 const done = [];
 
-/** A reply is being written (ST shows its stop button then). */
+/** The open chat: whose it is and its name (two characters may each have a chat of one name). */
+function chatKey() {
+    const context = SillyTavern.getContext();
+    const owner = context.groupId ? `g:${context.groupId}` : `c:${context.characters[context.characterId]?.avatar ?? ''}`;
+    return `${owner}:${context.getCurrentChatId()}`;
+}
 
 /**
  * The texts of a message that can hold the word: [holder, key, label] (the label tells where it
@@ -27,9 +32,11 @@ function textSlots(message, swipes) {
         slots.push([message.extra, 'display_text', '번역']);
     }
     if (swipes && Array.isArray(message.swipes)) {
-        message.swipes.forEach((_, index) => index !== message.swipe_id && slots.push([message.swipes, index, `스와이프 ${index + 1}`]));
+        // (No swipe marked as the one on show: the first is, as ST takes it)
+        const shown = message.swipe_id ?? 0;
+        message.swipes.forEach((_, index) => index !== shown && slots.push([message.swipes, index, `스와이프 ${index + 1}`]));
         (message.swipe_info ?? []).forEach((info, index) => {
-            if (index !== message.swipe_id && typeof info?.extra?.display_text === 'string') {
+            if (index !== shown && typeof info?.extra?.display_text === 'string') {
                 slots.push([info.extra, 'display_text', `스와이프 ${index + 1} 번역`]);
             }
         });
@@ -188,7 +195,7 @@ async function undo(record) {
     if (!done.includes(record)) {
         return;
     }
-    if (context.getCurrentChatId() !== record.chatId || atStartScreen()) {
+    if (chatKey() !== record.chatId || atStartScreen()) {
         toastr.warning('그 채팅을 연 상태에서 되돌릴 수 있습니다.', TITLE);
         return;
     }
@@ -198,28 +205,45 @@ async function undo(record) {
     }
     let restored = 0;
     let kept = 0;
+    // The places taken back: [index, path, text]
+    const places = [];
     for (const { index, sentAt, path, before, after } of record.changes) {
         const message = context.chat[index];
         // The same message (its time may be another reply's now, after a swipe), still as the change left it
         const times = [message?.send_date, ...(Array.isArray(message?.swipe_info) ? message.swipe_info.map(info => info?.send_date) : [])];
         if (message && times.includes(sentAt) && getText(message, path) === after && setText(message, path, before)) {
             restored++;
+            places.push([index, path, before]);
             // The swipe on show (another one may be on show than when the words were replaced):
             // the message's own text follows it, or ST would write the old text back over the swipe
-            if (path === `swipes.${message.swipe_id}` && typeof message.swipes?.[message.swipe_id] === 'string') {
-                message.mes = message.swipes[message.swipe_id];
+            const shown = message.swipe_id ?? 0;
+            if (path === `swipes.${shown}` && typeof message.swipes?.[shown] === 'string') {
+                message.mes = message.swipes[shown];
+            }
+            // Its translation likewise (the message's own is the one shown, and ST writes it over the swipe's)
+            if (path === `swipe_info.${shown}.extra.display_text` && message.extra?.display_text === after) {
+                message.extra.display_text = before;
             }
         } else {
             kept++;
         }
     }
-    done.includes(record) && done.splice(done.indexOf(record), 1);
+    const at = done.indexOf(record);
+    done.splice(at, 1);
     if (!restored) {
         toastr.info('되돌릴 곳이 남아 있지 않습니다.', TITLE);
         return;
     }
     await context.saveChat();
     await context.reloadCurrentChat();
+    // ST's save doesn't say when it failed: the chat read back tells (none of it is there then),
+    // and the change can still be taken back another time
+    const now = SillyTavern.getContext().chat;
+    if (chatKey() === record.chatId && !places.some(([index, path, text]) => getText(now[index], path) === text)) {
+        done.splice(Math.min(at, done.length), 0, record);
+        toastr.error('되돌린 내용을 저장하지 못했습니다. 잠시 뒤 다시 해 주세요.', TITLE);
+        return;
+    }
     toastr.success(kept ? `되돌렸습니다. (그 뒤 바뀐 ${kept}곳은 그대로)` : '되돌렸습니다.', TITLE);
 }
 
@@ -242,7 +266,7 @@ async function openReplace() {
         return;
     }
     // The chat this window is about
-    const chatId = context.getCurrentChatId();
+    const chatId = chatKey();
     const chat = context.chat;
     const content = document.createElement('div');
     content.className = 'stqa_replace';
@@ -345,7 +369,7 @@ async function openReplace() {
         return;
     }
     // Another chat opened, or a reply started, while the window was up: nothing is touched
-    if (SillyTavern.getContext().getCurrentChatId() !== chatId || SillyTavern.getContext().chat !== chat) {
+    if (chatKey() !== chatId || SillyTavern.getContext().chat !== chat) {
         toastr.warning('그사이 채팅이 바뀌어서 바꾸지 않았습니다.', TITLE);
         return;
     }
@@ -384,7 +408,7 @@ async function openReplace() {
             return;
         }
         // The reply on show is kept twice (as the message and as its swipe): both say the same
-        const shown = message.swipe_id;
+        const shown = message.swipe_id ?? 0;
         if (Array.isArray(message.swipes) && typeof message.swipes[shown] === 'string') {
             message.swipes[shown] = message.mes;
         }
@@ -404,6 +428,13 @@ async function openReplace() {
     done.push(record);
     await context.saveChat();
     await context.reloadCurrentChat();
+    // ST's save doesn't say when it failed: the chat read back tells (none of the changes is there then)
+    const now = SillyTavern.getContext().chat;
+    if (chatKey() === chatId && changes.length && !changes.some(({ index, path, after }) => getText(now[index], path) === after)) {
+        done.includes(record) && done.splice(done.indexOf(record), 1);
+        toastr.error('바꾼 내용을 저장하지 못했습니다. 잠시 뒤 다시 해 주세요.', TITLE);
+        return;
+    }
     // Tapping the notice takes it back (the window also lists it until the page is reloaded)
     toastr.success(`${count}곳을 바꿨습니다. 누르면 되돌립니다.`, TITLE, { onclick: () => done.includes(record) && runUndo(record) });
 }

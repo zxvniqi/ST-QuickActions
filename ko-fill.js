@@ -988,7 +988,9 @@ function initFixes() {
                 continue;
             }
             for (const node of mutation.addedNodes) {
-                node.nodeType === Node.ELEMENT_NODE && fixWithin(node);
+                // (A message as a whole: none of its labels is among the fixed ones, and a chat
+                // opening adds them by the hundred)
+                node.nodeType === Node.ELEMENT_NODE && !node.classList.contains('mes') && fixWithin(node);
             }
         }
     }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-i18n'] });
@@ -1019,7 +1021,8 @@ export function applyKoFill() {
             i18n.addLocaleData(i18n.getCurrentLocale(), added);
             // What ST already drew in English gets the added words; the rest is left untouched (ST's
             // whole pass again would wipe buttons other extensions put inside translated labels)
-            fixWithin(document.body, added);
+            // (Nothing added, as on the later passes: nothing to look for)
+            Object.keys(added).length && fixWithin(document.body, added);
         } catch (error) {
             console.error(`[${MODULE}] Korean fill failed`, error);
         }

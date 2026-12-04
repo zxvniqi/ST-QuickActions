@@ -111,8 +111,11 @@ async function check(current, streamFailed) {
     const swipes = Array.isArray(message.swipes) ? message.swipes.length : 0;
     const limit = retryLimit();
     const next = current.attempt + 1;
-    const retry = next <= limit && emptyRun.count <= limit;
     const deleted = deletesEmpty();
+    // A whole message deleted in a group is not made again: nothing here makes the same member
+    // answer anew without sending what is typed in the input bar (said as deleted only)
+    const groupOnly = deleted && swipes <= 1 && Boolean(context.groupId);
+    const retry = next <= limit && emptyRun.count <= limit && !groupOnly;
     // A whole message made again: ST's regenerate takes the last reply away itself (taken away
     // first, the message before it would go in its place)
     // (Not in a group: there its regenerate takes nothing away and starts a new round)
@@ -122,7 +125,7 @@ async function check(current, streamFailed) {
             ? context.deleteMessage(id, message.swipe_id ?? swipes - 1, false)
             : context.deleteMessage(id, undefined, false, false)));
     }
-    tellEmpty('다시 생성', retry ? next : 0, current.attempt || emptyRun.count > 1);
+    tellEmpty('다시 생성', retry ? next : 0, !groupOnly && (current.attempt || emptyRun.count > 1));
     if (!retry) {
         return;
     }
@@ -196,9 +199,9 @@ function watchEmptyErrors() {
         try {
             const current = watch;
             const url = typeof input === 'string' ? input : String(input?.url ?? '');
-            // Only the request of the generation watched (its kind is the first thing in what is sent)
+            // Only the request of the generation watched (its kind is in what is sent, wherever another extension may have put it)
             if (current && isOn('emptyReplyDelete') && url.includes(GENERATE_URL)
-                && typeof init?.body === 'string' && init.body.startsWith(`{"type":"${current.type}"`)
+                && typeof init?.body === 'string' && init.body.includes(`"type":"${current.type}"`)
                 && (!response.ok || (response.headers.get('content-type') ?? '').includes('json'))) {
                 response.clone().text()
                     .then((text) => {
@@ -209,7 +212,8 @@ function watchEmptyErrors() {
                             if (response.ok && !data?.error) {
                                 return;
                             }
-                            message = String(data?.error?.message ?? data?.message ?? (typeof data?.error === 'string' ? data.error : '') ?? '');
+                            // (Said somewhere deeper, as a proxy passes it on: the answer's own text is kept)
+                            message = String(data?.error?.message ?? data?.message ?? (typeof data?.error === 'string' ? data.error : '') ?? '') || message;
                         } catch {
                             if (response.ok) {
                                 return;

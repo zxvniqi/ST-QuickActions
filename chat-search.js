@@ -57,8 +57,11 @@ function shows(element) {
     return element.getClientRects().length > 0;
 }
 
-/** Ranges of every place the word is in the message's shown text (within one text piece each). */
-function rangesIn(element, word) {
+/**
+ * Ranges of every place the word is in the message's shown text (within one text piece each).
+ * `once`: only the first one (to tell whether it shows at all).
+ */
+function rangesIn(element, word, once = false) {
     const needle = word.toLowerCase();
     const ranges = [];
     const walker = document.createTreeWalker(element.querySelector('.mes_text') ?? element, NodeFilter.SHOW_TEXT);
@@ -85,6 +88,9 @@ function rangesIn(element, word) {
             range.setStart(node, at);
             range.setEnd(node, at + needle.length);
             ranges.push(range);
+            if (once) {
+                return ranges;
+            }
         }
     }
     return ranges;
@@ -97,12 +103,18 @@ function find(word) {
     const { chat } = SillyTavern.getContext();
     const needle = word.toLowerCase();
     const found = [];
+    // The drawn messages, looked up once (not one by one for every message with the word)
+    const drawn = new Map();
+    for (const element of document.querySelectorAll('#chat .mes[mesid]')) {
+        const id = element.getAttribute('mesid');
+        drawn.has(id) || drawn.set(id, element);
+    }
     for (let index = chat.length - 1; index >= 0; index--) {
         if (!searchableText(chat[index]).includes(needle)) {
             continue;
         }
-        const element = drawnMessage(index);
-        if (!element || rangesIn(element, word).length) {
+        const element = drawn.get(String(index));
+        if (!element || rangesIn(element, word, true).length) {
             found.push(index);
         }
     }

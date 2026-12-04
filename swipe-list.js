@@ -18,6 +18,11 @@ async function goTo(messageId, swipeId) {
     if (swipeId === current) {
         return;
     }
+    // ST skips its own checks for a swipe from a slash command: never into a swipe still going on
+    const state = context.swipe.state?.();
+    if (state && state !== 'none') {
+        return;
+    }
     await context.swipe.to(null, swipeId > current ? 'right' : 'left', { source: 'slash_command', message, forceMesId: messageId, forceSwipeId: swipeId });
 }
 
@@ -134,6 +139,10 @@ async function openList(messageId) {
             });
             // Picking: a tap ticks the card; otherwise it shows that swipe in the chat
             card.addEventListener('click', () => {
+                // (Swipes are being deleted: their numbers are changing)
+                if (deleting) {
+                    return;
+                }
                 if (picking) {
                     box.checked = !box.checked;
                     sync();
@@ -151,6 +160,9 @@ async function openList(messageId) {
         const bottom = document.createElement('div');
         bottom.className = 'stqa_trash_bottom';
         const pickButton = button(picking ? 'fa-xmark' : 'fa-list-check', picking ? '고르기 취소' : '여러 개 고르기', () => {
+            if (deleting) {
+                return;
+            }
             picking = !picking;
             if (!picking) {
                 boxes.forEach(box => (box.checked = false));

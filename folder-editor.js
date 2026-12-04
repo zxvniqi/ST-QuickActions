@@ -32,6 +32,7 @@ export async function openFolderEditor(area) {
     // Work on a copy; saved when the editor closes with 저장
     const folders = structuredClone(getFolders(area));
     const items = uniqueItems(area);
+    const listed = new Set(items.map(item => item.key));
     // No folder is picked at first: the list shows where everything is
     let current = null;
 
@@ -53,7 +54,8 @@ export async function openFolderEditor(area) {
             tab.className = `stqa_folder_tab${folder === current ? ' stqa_active' : ''}`;
             tab.innerHTML = '<i class="fa-solid fa-folder"></i><span></span><small></small>';
             tab.querySelector('span').textContent = folder.name;
-            tab.querySelector('small').textContent = folder.keys.length;
+            // Counted as listed below (items deleted since stay among the keys); the list not read: as saved
+            tab.querySelector('small').textContent = items.length ? folder.keys.filter(key => listed.has(key)).length : folder.keys.length;
             tab.addEventListener('click', () => {
                 current = folder;
                 render();
@@ -76,14 +78,19 @@ export async function openFolderEditor(area) {
             content.querySelector('.stqa_folder_tab.stqa_active span').textContent = current.name;
         });
         box.querySelector('.stqa_folder_delete').addEventListener('click', async () => {
+            const folder = current;
             const question = document.createElement('div');
             question.innerHTML = '<h3>폴더 삭제</h3><div></div>';
-            question.querySelector('div').textContent = `"${current.name}" 폴더를 지웁니다. 안의 항목은 지워지지 않고 폴더 밖으로 나옵니다.`;
+            question.querySelector('div').textContent = `"${folder.name}" 폴더를 지웁니다. 안의 항목은 지워지지 않고 폴더 밖으로 나옵니다.`;
             if (!await new Popup(question, POPUP_TYPE.CONFIRM, '', { okButton: '삭제', cancelButton: '취소' }).show()) {
                 return;
             }
+            // (Gone already, by a second tap's question: no other folder goes in its place)
+            if (!folders.includes(folder)) {
+                return;
+            }
             // Only the folder goes; its items stay where they are in the list
-            folders.splice(folders.indexOf(current), 1);
+            folders.splice(folders.indexOf(folder), 1);
             current = null;
             render();
         });

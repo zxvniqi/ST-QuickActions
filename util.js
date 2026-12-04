@@ -35,7 +35,7 @@ export async function announceUpdated(id) {
     const translation = message?.extra?.display_text;
     await context.eventSource.emit(context.eventTypes.MESSAGE_UPDATED, id);
     if (translation && context.chat[id] === message && message.mes === text && !message.extra?.display_text) {
-        message.extra.display_text = translation;
+        (message.extra ??= {}).display_text = translation;
         context.updateMessageBlock(id, message);
         await context.saveChat();
     }

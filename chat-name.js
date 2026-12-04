@@ -70,7 +70,7 @@ async function chatFacts(context, character, fileName) {
 /** The name, or the name with (2), (3)... when another chat has it already. */
 function freeName(name, taken, current) {
     let result = name;
-    for (let n = 2; taken.has(result) && result !== current; n++) {
+    for (let n = 2; taken.has(result.toLowerCase()) && result.toLowerCase() !== current.toLowerCase(); n++) {
         result = `${name} (${n})`;
     }
     return result;
@@ -88,7 +88,8 @@ async function renameFromList(fileName) {
         chatFacts(context, character, fileName),
         fetch('/api/characters/chats', { method: 'POST', headers: context.getRequestHeaders(), body: JSON.stringify({ avatar_url: character.avatar, simple: true }) }).then(response => (response.ok ? response.json() : {})),
     ]);
-    const taken = new Set(Object.values(listed).map(item => String(item?.file_name ?? '').replace(/\.jsonl$/, '')));
+    // Compared without case: a file system may take two such names as one file
+    const taken = new Set(Object.values(listed).map(item => String(item?.file_name ?? '').replace(/\.jsonl$/, '').toLowerCase()));
     const charName = cleanName(character.name);
     const choices = [
         ['페르소나 이름', persona],
@@ -126,6 +127,12 @@ async function renameFromList(fileName) {
     // Renaming reloads the open chat: never while a reply is being written into it
     if (isGenerating()) {
         toastr.warning('답변을 만드는 중에는 이름을 바꿀 수 없습니다.', TITLE);
+        return;
+    }
+    // ST renames the chat of whoever is open now: still the character the list was of
+    const now = SillyTavern.getContext();
+    if (now.groupId || now.characters[now.characterId]?.avatar !== character.avatar) {
+        toastr.warning('그사이 다른 채팅이 열려 바꾸지 않았습니다.', TITLE);
         return;
     }
     await context.renameChat(fileName, picked[1]);

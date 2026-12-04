@@ -2,6 +2,8 @@
 import { MODULE } from './settings.js';
 import { forgetChat, withOwnChatDeletes } from './message-trash.js';
 import { forgetLinkedChat } from './prompt-toggle-sets.js';
+import { forgetPersonaChat } from './persona-tools.js';
+import { forgetWorldChat } from './world-pick.js';
 
 const JSONL = /\.jsonl$/;
 
@@ -108,6 +110,10 @@ export async function deleteChat(character, name) {
     // Its trash goes with it (this character's: ST's notice says only the chat's name)
     forgetChat('c', character.avatar, name).catch(error => console.error(`[${MODULE}] Trash cleanup failed`, error));
     forgetLinkedChat(character.avatar, name);
+    // (So do what the persona list and the world list noted of it: their own watchers skip a
+    // deletion made here, which may be of another character's chat than the open one)
+    forgetPersonaChat(character.avatar, name);
+    forgetWorldChat(character.avatar, name);
     const { eventSource, eventTypes } = SillyTavern.getContext();
     await withOwnChatDeletes(() => eventSource.emit(eventTypes.CHAT_DELETED, name));
 }

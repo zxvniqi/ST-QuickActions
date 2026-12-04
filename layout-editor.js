@@ -56,6 +56,9 @@ function renderList(listElement, items) {
 // The row picked by a tap on ≡, one for all lists: one picked in the left list goes to the right
 // one by a tap there
 let picked = null;
+// The listener waiting for the tap that places it: one for all lists too (each list has its own,
+// and a row picked in one list may be let go of by another)
+let placing = null;
 
 /**
  * Pointer-based drag (works with touch): the row follows the finger, others make room. With
@@ -70,7 +73,8 @@ export function enableDragging(listElement, onReorder, lists = () => [listElemen
     const letGo = () => {
         picked?.classList.remove('stqa_move_picked');
         picked = null;
-        document.removeEventListener('click', onPlace, true);
+        document.removeEventListener('click', placing, true);
+        placing = null;
     };
     /** The picked row put in `row`'s place (after it when coming from above), or at `target`'s end. */
     const place = (target, row) => {
@@ -111,7 +115,8 @@ export function enableDragging(listElement, onReorder, lists = () => [listElemen
 
     listElement.addEventListener('pointerdown', (event) => {
         const handle = event.target.closest('.stqa_layout_handle');
-        if (!handle) {
+        // (The main button only: a right click is not a drag)
+        if (!handle || event.button !== 0) {
             return;
         }
         event.preventDefault();
@@ -144,7 +149,10 @@ export function enableDragging(listElement, onReorder, lists = () => [listElemen
             };
             const target = lists().reduce((best, list) => (distance(list) < distance(best) ? list : best));
             const next = rowsOf(target).find(other => other !== row && y < other.getBoundingClientRect().top + other.offsetHeight / 2);
-            next ? target.insertBefore(row, next) : target.append(row);
+            // (Only when its place changes: every move of the finger comes through here)
+            if (next ? row.nextElementSibling !== next : target.lastElementChild !== row) {
+                next ? target.insertBefore(row, next) : target.append(row);
+            }
         };
         // Listen on the document (not pointer capture), so the drag keeps working wherever the
         // finger goes and with any input type
@@ -172,7 +180,12 @@ export function enableDragging(listElement, onReorder, lists = () => [listElemen
             letGo();
             picked = row;
             row.classList.add('stqa_move_picked');
-            setTimeout(() => picked === row && document.addEventListener('click', onPlace, true));
+            setTimeout(() => {
+                if (picked === row && !placing) {
+                    placing = onPlace;
+                    document.addEventListener('click', onPlace, true);
+                }
+            });
         };
         document.addEventListener('pointermove', onMove);
         document.addEventListener('pointerup', onEnd);

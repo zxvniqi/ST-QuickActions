@@ -82,9 +82,10 @@ function relink(preset, oldName, newName) {
     }
 }
 
-/** A set matches when every prompt it names is on / off as saved. */
+/** A set matches when every prompt it names is on / off as saved (naming none of them: no match). */
 function isCurrent(set, order) {
-    return order.length > 0 && order.every(entry => !(entry.identifier in set.states) || set.states[entry.identifier] === entry.enabled);
+    return order.some(entry => entry.identifier in set.states)
+        && order.every(entry => !(entry.identifier in set.states) || set.states[entry.identifier] === entry.enabled);
 }
 
 async function applySet(set, quiet = false) {
@@ -113,10 +114,19 @@ async function applySet(set, quiet = false) {
 
 const currentStates = () => Object.fromEntries(promptOrder().map(entry => [entry.identifier, entry.enabled]));
 
+/** Another prompt picked while a window was open: its items' states are not saved as this one's. */
+function samePreset(preset) {
+    if (presetName() === preset) {
+        return true;
+    }
+    toastr.warning('그사이 프롬프트가 바뀌어 저장하지 않았습니다.', TITLE);
+    return false;
+}
+
 async function saveCurrent(preset) {
     const { Popup } = SillyTavern.getContext();
     const name = String(await Popup.show.input('빠른 전환 추가', '프롬프트 항목 세팅을 이 이름으로 저장합니다.', '') || '').trim();
-    if (!name) {
+    if (!name || !samePreset(preset)) {
         return;
     }
     saveSets(preset, [...setsOf(preset).filter(set => set.name !== name), { name, states: currentStates() }]);
@@ -145,6 +155,9 @@ async function editSet(preset, set) {
     await popup.show();
     const sets = setsOf(preset);
     if (action === 'overwrite') {
+        if (!samePreset(preset)) {
+            return;
+        }
         set.states = currentStates();
         toastr.success(`'${set.name}'을(를) 지금 상태로 덮어썼습니다.`, TITLE);
     } else if (action === 'rename') {
@@ -158,6 +171,10 @@ async function editSet(preset, set) {
         relink(preset, set.name, name);
         set.name = name;
     } else if (action === 'remove') {
+        // (Gone already, by a second window on the same one: no other goes in its place)
+        if (!sets.includes(set)) {
+            return;
+        }
         sets.splice(sets.indexOf(set), 1);
         relink(preset, set.name, null);
     } else {
@@ -382,4 +399,11 @@ export function initToggleSets() {
     eventTypes.CHAT_RENAMED && eventSource.on(eventTypes.CHAT_RENAMED, onChatRenamed);
     eventSource.on(eventTypes.CHAT_DELETED, onChatDeleted);
     eventSource.on(eventTypes.GROUP_CHAT_DELETED, onChatDeleted);
+    // A deleted character's chats are gone with it: so are their links
+    eventSource.on(eventTypes.CHARACTER_DELETED, (data) => {
+        const avatar = data?.character?.avatar;
+        const gone = avatar ? Object.keys(links()).filter(key => key.startsWith(`c:${avatar}:`)) : [];
+        gone.forEach(key => delete links()[key]);
+        gone.length && SillyTavern.getContext().saveSettingsDebounced();
+    });
 }

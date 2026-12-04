@@ -10,6 +10,9 @@ const defaultSettings = Object.freeze({
     qrSwipe: true,
     regexFolders: true,
     presetFolders: true,
+    // 교체 by ST's prompt import: a file put in the place of the prompt in use; what was kept last time
+    presetReplace: true,
+    presetReplaceKeep: null,
     toggleSetChips: true,
     rangeDelete: true,
     rangeHide: true,
@@ -46,6 +49,7 @@ const defaultSettings = Object.freeze({
     entryTranslatePrompts: true,
     entryTranslateWorld: true,
     entryTranslateCharacter: true,
+    entryTranslatePersona: true,
     // Deleted messages kept for a while (days); the trash files of chats, by chat
     messageTrash: false,
     trashDays: 7,
@@ -59,6 +63,8 @@ const defaultSettings = Object.freeze({
     entryTranslate: true,
     // Prompts / world info shown translated (reading only; originals are what is saved and sent)
     translationView: false,
+    // A translation shown with its original under it
+    translationBoth: false,
     // google | ai (translateProfile: a connection profile id, '' = the connection in use)
     translateEngine: 'google',
     translateProfile: '',
@@ -104,7 +110,6 @@ const defaultSettings = Object.freeze({
     floatingPosition: null,
     // input (a row above the input bar) | vertical | horizontal (floating)
     floatingLayout: 'input',
-    floatingCollapsed: true,
     // Quick Reply bar: arrow | handle | sets (how it opens); folded by the arrow
     qrMode: 'arrow',
     qrCollapsed: false,
@@ -145,6 +150,8 @@ const defaultSettings = Object.freeze({
     personaFolders: [],
     // Per container selector: { order: string[], hidden: string[] }
     layout: {},
+    // When the layout was last changed (the newer of this and the server's copy wins)
+    layoutSavedAt: 0,
 });
 
 const PALETTE_IDS = Object.freeze(['forest', 'ocean', 'rose', 'lavender', 'night', 'theme']);

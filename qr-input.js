@@ -53,6 +53,9 @@ async function copyToClipboard(text) {
     } catch {
         const area = document.createElement('textarea');
         area.value = text;
+        // Out of sight and not typed in: no keyboard coming up on a phone, no jump of the page
+        area.readOnly = true;
+        area.style.cssText = 'position:fixed;top:0;left:0;opacity:0;pointer-events:none;';
         (document.querySelector('dialog[open]:last-of-type') ?? document.body).append(area);
         area.select();
         const copied = document.execCommand('copy');
@@ -549,8 +552,9 @@ function quietRunEvents() {
     const emit = eventSource.emit;
     eventSource.emit = function (event, ...args) {
         // From hiddenFrom (a QR message being made again) or run.quietFrom (after an empty /gen)
-        const from = hiddenFrom ?? run?.quietFrom ?? null;
-        if (from !== null && quiet.has(event) && Number(args[0]) >= from) {
+        // (not once others' messages may be among the run's: those stay, and are told of)
+        const from = hiddenFrom ?? (run && !run.foreign ? run.quietFrom : null) ?? null;
+        if (from !== null && quiet.has(event) && args[0] != null && Number(args[0]) >= from) {
             return Promise.resolve();
         }
         return emit.call(this, event, ...args);
@@ -567,6 +571,10 @@ function hideRunMessages() {
 }
 
 /* ---------- swiping a QR message ---------- */
+
+// Set while showSwipe turns a message: a second tap meanwhile would start from the same version
+// and write its text over another one
+let swiping = false;
 
 /** Shows another of the message's versions (for messages ST doesn't swipe), with ST's motion. */
 async function showSwipe(messageId, to) {
@@ -773,8 +781,8 @@ function onSwipeClick(event) {
     if (!message?.extra?.stqa_qr) {
         return;
     }
-    // Being made again: wait for it
-    if (regenerating) {
+    // Being made again, or turned to another version: wait for it
+    if (regenerating || swiping) {
         event.preventDefault();
         event.stopImmediatePropagation();
         return;
@@ -787,11 +795,12 @@ function onSwipeClick(event) {
     }
     event.preventDefault();
     event.stopImmediatePropagation();
+    swiping = !anew;
     const task = anew ? regenerateQrMessage(messageId) : showSwipe(messageId, (message.swipe_id ?? 0) + (forward ? 1 : -1));
     task.catch((error) => {
         console.error(`[${MODULE}] Swiping the QR message failed`, error);
         toastr.error('QR 메시지를 넘기지 못했습니다.', TITLE);
-    });
+    }).finally(() => (swiping = false));
 }
 
 /**

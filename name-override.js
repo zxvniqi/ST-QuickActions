@@ -4,7 +4,7 @@
 //  - legacy engine: a registered macro shadows the built-in value, only while an override is set
 import { getSettings, isOn } from './settings.js';
 
-export const NAME_KINDS = Object.freeze(['char', 'user']);
+const NAME_KINDS = Object.freeze(['char', 'user']);
 const SETTING_KEYS = Object.freeze({ char: 'charName', user: 'userName' });
 const PROVIDER_ORDER_LATE = 90;
 
@@ -163,8 +163,10 @@ function registerSlashCommands() {
 }
 
 export function initNameOverride() {
-    const { macros, eventSource, eventTypes } = SillyTavern.getContext();
+    const { macros, eventSource, eventTypes, groupId: openGroupId } = SillyTavern.getContext();
     macros?.envBuilder?.registerProvider?.(applyToEnv, PROVIDER_ORDER_LATE);
+    // A group chat may be open already (no CHAT_CHANGED comes for it then)
+    isGroupChat = openGroupId !== undefined && openGroupId !== null;
     eventSource.on(eventTypes.CHAT_CHANGED, () => {
         const { groupId } = SillyTavern.getContext();
         isGroupChat = groupId !== undefined && groupId !== null;

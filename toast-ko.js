@@ -551,7 +551,7 @@ for (const [english, korean] of Object.entries(TOASTS)) {
 }
 
 /** The Korean of a notice's text, or the text as it was. */
-export function toastKorean(text) {
+function toastKorean(text) {
     if (typeof text !== 'string' || !text) {
         return text;
     }

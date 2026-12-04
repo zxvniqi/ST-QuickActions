@@ -37,18 +37,38 @@ const newId = () => `${Date.now().toString(36)}${Math.random().toString(36).slic
 
 // The folder on show (null: every persona); not kept, the list starts whole
 let shownFolder = null;
+// How many times the list was asked to be drawn again
+let redrawAsked = 0;
 
 /**
  * ST's list drawn again for what is on show now, from its first page: ST reopens the page it was
  * on, and a page past the end of a shorter list (a folder, the chat's chip) draws nothing.
  */
-function redrawList() {
+function redrawList(page = 1) {
+    // (Asked again before this one is drawn: only the last one goes to its page)
+    const asked = ++redrawAsked;
     try {
         $('#persona_pagination_container').pagination('go', 1);
     } catch {
         // No pages drawn yet
     }
-    return personas?.getUserAvatars?.(true)?.catch?.(error => console.error(`[${MODULE}] Persona list failed`, error));
+    const drawn = personas?.getUserAvatars?.(true);
+    // A page to go back to (the whole list's, left for a folder): once the list is whole again
+    return Promise.resolve(drawn)
+        .then(() => asked === redrawAsked && page > 1 && $('#persona_pagination_container').pagination('go', page))
+        .catch(error => console.error(`[${MODULE}] Persona list failed`, error));
+}
+
+// The page of the whole list that was on show when a folder was picked: come back to from the folder
+let wholePage = 1;
+
+/** The page ST's persona list is on. */
+function pageOnShow() {
+    try {
+        return Number($('#persona_pagination_container').pagination('getSelectedPageNum')) || 1;
+    } catch {
+        return 1;
+    }
 }
 
 /* ---------- chats held to a persona (ST's persona lock on a chat) ---------- */
@@ -162,6 +182,11 @@ function moveNote(avatar, from, to) {
     saveLinks();
 }
 
+/** A chat this extension deleted (its character known, maybe not the open one): its note goes. */
+export function forgetPersonaChat(avatar, name) {
+    moveNote(avatar, name, null);
+}
+
 let scanning = null;
 // A read that didn't finish is tried again only after a while (not on every redraw of the list)
 const RETRY_MS = 10 * 60 * 1000;
@@ -182,6 +207,8 @@ function scanChatLinks() {
         const context = SillyTavern.getContext();
         const avatars = [...new Set((context.characters ?? []).map(character => character?.avatar).filter(Boolean))];
         if (!avatars.length) {
+            // (The characters aren't loaded yet: not a read that failed)
+            scanTriedAt = 0;
             return;
         }
         const found = {};
@@ -427,7 +454,7 @@ function drawBar() {
     const gone = shownFolder === HERE ? !here.length : shownFolder && shownFolder !== LOOSE && !folders().some(folder => folder.id === shownFolder);
     if (gone) {
         shownFolder = null;
-        redrawList();
+        redrawList(wholePage);
     }
     // Drawn again only when something on it changed (the list's redraws ask often)
     const signature = JSON.stringify([shownFolder, all.length, owner?.name, here.join('|'), folders().map(folder => [folder.id, folder.name, folder.keys.length])]);
@@ -442,18 +469,26 @@ function drawBar() {
         element.querySelector('span').textContent = label;
         element.querySelector('small').textContent = ` ${count}`;
         element.addEventListener('click', () => {
+            if (shownFolder === value) {
+                return;
+            }
+            // 전체 left for a folder: its page is kept, and come back to
+            if (shownFolder === null) {
+                wholePage = pageOnShow();
+            }
             shownFolder = value;
             drawBar();
-            redrawList();
+            redrawList(value === null ? wholePage : 1);
         });
         return element;
     };
     const inFolders = new Set(folders().flatMap(folder => folder.keys));
+    const known = new Set(all);
     const chips = [chip('전체', all.length, null)];
     // The open chat's character, while some persona is connected to it
     here.length && chips.push(chip(owner.name, here.length, HERE, 'fa-link'));
     for (const folder of folders()) {
-        chips.push(chip(folder.name, folder.keys.filter(id => all.includes(id)).length, folder.id));
+        chips.push(chip(folder.name, folder.keys.filter(id => known.has(id)).length, folder.id));
     }
     folders().length && chips.push(chip('폴더 없음', all.filter(id => !inFolders.has(id)).length, LOOSE));
     const edit = document.createElement('span');
@@ -483,7 +518,8 @@ async function pickMembers(folder) {
     root.innerHTML = '<h3></h3><div class="stqa_panel_search"><i class="fa-solid fa-magnifying-glass"></i><input class="text_pole" type="search" placeholder="찾기"></div><div class="stqa_persona_pick_list"></div>';
     root.querySelector('h3').textContent = folder.name;
     const list = root.querySelector('.stqa_persona_pick_list');
-    const picked = new Set(folder.keys);
+    // (Personas deleted since are let go of when the folder is saved)
+    const picked = new Set(folder.keys.filter(id => id in (power?.personas ?? {})));
     // The folder's own personas first, then the rest, each by name
     const byName = (a, b) => Number(picked.has(b[0])) - Number(picked.has(a[0])) || String(a[1]).localeCompare(String(b[1]));
     const rows = Object.entries(power?.personas ?? {}).sort(byName).map(([id, name]) => {
@@ -515,8 +551,14 @@ async function pickMembers(folder) {
     save();
 }
 
+// The folders' window is up (a second tap on its chip doesn't open another over it)
+let foldersOpen = false;
+
 /** The folders: make one, name it again, pick its personas, take it away. */
 async function openFolders() {
+    if (foldersOpen) {
+        return;
+    }
     const { Popup, POPUP_TYPE } = SillyTavern.getContext();
     const root = document.createElement('div');
     root.className = 'stqa_persona_folder_edit';
@@ -529,7 +571,8 @@ async function openFolders() {
             row.className = 'stqa_persona_folder_row';
             row.innerHTML = '<span class="stqa_persona_folder_name"></span><small></small><div class="menu_button fa-solid fa-plus" title="페르소나 넣기·빼기"></div><div class="menu_button fa-solid fa-pen" title="이름 바꾸기"></div><div class="menu_button fa-solid fa-trash caution" title="폴더 삭제"></div>';
             row.querySelector('.stqa_persona_folder_name').textContent = folder.name;
-            row.querySelector('small').textContent = `${folder.keys.length}`;
+            // (Personas deleted since are not counted, as on the chips)
+            row.querySelector('small').textContent = `${folder.keys.filter(id => id in (power?.personas ?? {})).length}`;
             const [members, rename, remove] = row.querySelectorAll('.menu_button');
             members.addEventListener('click', async () => {
                 await pickMembers(folder);
@@ -567,9 +610,15 @@ async function openFolders() {
     };
     render();
     popup = new Popup(root, POPUP_TYPE.TEXT, '', { okButton: '닫기' });
-    await popup.show();
+    foldersOpen = true;
+    try {
+        await popup.show();
+    } finally {
+        foldersOpen = false;
+    }
     drawBar();
-    redrawList();
+    // (The whole list stays on its page)
+    redrawList(shownFolder === null ? pageOnShow() : 1);
 }
 
 /**
@@ -629,18 +678,24 @@ export function initPersonaTools() {
     addMemoBox();
     // ST draws the rows anew on every page, search and selection
     let scheduled = false;
-    new MutationObserver(() => {
+    const observer = new MutationObserver(() => {
         if (scheduled) {
             return;
         }
         scheduled = true;
         requestAnimationFrame(() => {
-            scheduled = false;
-            // (Connections may have changed: the open chat's chip counts them)
-            drawBar();
-            decorate();
+            try {
+                // (Connections may have changed: the open chat's chip counts them)
+                drawBar();
+                decorate();
+            } finally {
+                // What was just put on the rows is not a change to draw for again
+                observer.takeRecords();
+                scheduled = false;
+            }
         });
-    }).observe(list, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+    });
+    observer.observe(list, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
     const { eventSource, eventTypes } = SillyTavern.getContext();
     eventSource.on(eventTypes.APP_READY, applyPersonaTools);
     // The persona in use changes with the chat (connections, locks)

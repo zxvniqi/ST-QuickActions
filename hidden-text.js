@@ -15,6 +15,11 @@ const AI_OUTPUT = 2;
 const USER_INPUT = 1;
 // Replacements that leave no readable text: nothing, or a card / code block
 const HIDING_REPLACEMENT = /^\s*(?:$|```|<!DOCTYPE|<html|<style|<script)/i;
+// A script's "macros in find regex" setting, as ST's regex engine has it
+const SUBSTITUTE_RAW = 1;
+const SUBSTITUTE_ESCAPED = 2;
+const ESCAPES = { '\n': '\\n', '\r': '\\r', '\t': '\\t', '\v': '\\v', '\f': '\\f', '\0': '\\0' };
+const escapeMacro = value => (value && typeof value === 'string' ? value.replace(/[\n\r\t\v\f\0.^$*+?{}[\]\\/|()]/g, char => ESCAPES[char] ?? `\\${char}`) : value);
 
 function appliesAt(script, depth) {
     const below = Number.isFinite(script.minDepth) && script.minDepth >= -1 && depth < script.minDepth;
@@ -22,12 +27,28 @@ function appliesAt(script, depth) {
     return !below && !above;
 }
 
+/** The script's find regex with its macros filled in, the way ST does before running it. */
+function findRegexOf(script) {
+    const find = script.findRegex ?? '';
+    const mode = Number(script.substituteRegex);
+    if (mode !== SUBSTITUTE_RAW && mode !== SUBSTITUTE_ESCAPED) {
+        return find;
+    }
+    try {
+        const { substituteParamsExtended } = SillyTavern.getContext();
+        return mode === SUBSTITUTE_RAW ? substituteParamsExtended(find) : substituteParamsExtended(find, {}, escapeMacro);
+    } catch {
+        // As written
+        return find;
+    }
+}
+
 /**
  * Ranges of `text` that the display regex scripts hide for this message.
  * @param {{ isUser: boolean, depth: number }} message
  * @returns {{ start: number, end: number }[]}
  */
-export function hiddenRanges(text, { isUser, depth }) {
+function hiddenRanges(text, { isUser, depth }) {
     const { extensionSettings } = SillyTavern.getContext();
     if (!engine || !text || extensionSettings.disabledExtensions?.includes('regex')) {
         return [];
@@ -39,7 +60,7 @@ export function hiddenRanges(text, { isUser, depth }) {
             || !HIDING_REPLACEMENT.test(script.replaceString ?? '') || !appliesAt(script, depth)) {
             continue;
         }
-        const regex = engine.regexFromString(script.findRegex ?? '');
+        const regex = engine.regexFromString(findRegexOf(script));
         if (!regex) {
             continue;
         }

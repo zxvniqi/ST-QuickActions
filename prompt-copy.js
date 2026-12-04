@@ -135,8 +135,10 @@ async function deletePrompt(identifier) {
     for (const list of pm.serviceSettings.prompt_order ?? []) {
         Array.isArray(list.order) && list.order.splice(0, list.order.length, ...list.order.filter(entry => entry.identifier !== identifier));
     }
+    // (Picked with ☰: there is nothing left to move)
+    picked === identifier && unpick();
     await saveAndDraw();
-    toastr.success(`'${escapeHtml(prompt.name)}'을(를) 지웠습니다.`, TITLE);
+    toastr.success(`'${prompt.name ?? ''}'을(를) 지웠습니다.`, TITLE);
 }
 
 /* ---------- moving by taps ---------- */
@@ -162,8 +164,9 @@ function togglePick(row) {
 
 function onPressDown(event) {
     pressedAt = { x: event.clientX, y: event.clientY };
-    const row = event.target.closest?.('.drag-handle') && rowOf(event.target);
-    handlePress = row && isOn('promptTapMove') ? { id: row.dataset.pmIdentifier, x: event.clientX, y: event.clientY, at: Date.now() } : null;
+    // (Off, or another button than the main one: no pick, and nothing looked up on each press)
+    const row = isOn('promptTapMove') && event.button === 0 && event.target.closest?.('.drag-handle') && rowOf(event.target);
+    handlePress = row ? { id: row.dataset.pmIdentifier, x: event.clientX, y: event.clientY, at: Date.now() } : null;
 }
 
 /**
@@ -316,7 +319,7 @@ function openMenu(button) {
     const box = button.getBoundingClientRect();
     const height = menu.offsetHeight;
     const below = box.bottom + height + 4 < window.innerHeight;
-    menu.style.top = `${below ? box.bottom + 4 : box.top - height - 4}px`;
+    menu.style.top = `${below ? box.bottom + 4 : Math.max(4, box.top - height - 4)}px`;
     menu.style.left = `${Math.max(4, Math.min(box.right - menu.offsetWidth, window.innerWidth - menu.offsetWidth - 4))}px`;
     document.addEventListener('pointerdown', onOutside, true);
     window.addEventListener('scroll', onScroll, true);

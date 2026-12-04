@@ -478,6 +478,11 @@ function onSwipeDeleted(data) {
         const same = items.find(item => item.kind === 'swipe' && item.index === index && item.anchor === anchor && item.name === message.name);
         if (same) {
             same.swipes.push(swipe);
+            // The message is known by the swipes it has now too (those it had then may all be gone since)
+            if (same.template) {
+                const own = Array.isArray(same.template.stqaOwnSwipes) ? same.template.stqaOwnSwipes : [];
+                same.template.stqaOwnSwipes = [...new Set([...own, ...template.stqaOwnSwipes])];
+            }
         } else {
             items.push({ id: newId(), kind: 'swipe', deleted: swipe.deleted, index, anchor, name: message.name, template, swipes: [swipe] });
         }
@@ -517,7 +522,7 @@ function restoreRuns(chat, messages) {
 
 /**
  * Swipes go back to the end of the message they came from; if that message is gone, they come back
- * as a message of their own in its place.
+ * as a message of their own in its place. Returns the swipes the message had already.
  */
 function restoreSwipes(chat, item, swipes) {
     const sorted = [...swipes].sort((a, b) => a.at - b.at);
@@ -538,11 +543,12 @@ function restoreSwipes(chat, item, swipes) {
             candidate.swipe_info.push({});
         }
         // (A swipe that is back already, put back twice, isn't added again)
-        for (const swipe of sorted.filter(entry => !candidate.swipes.includes(entry.text))) {
+        const missing = sorted.filter(entry => !candidate.swipes.includes(entry.text));
+        for (const swipe of missing) {
             candidate.swipes.push(swipe.text);
             candidate.swipe_info.push(swipe.info ?? {});
         }
-        return;
+        return sorted.filter(entry => !missing.includes(entry));
     }
     const first = sorted[0].info ?? {};
     const message = {
@@ -558,9 +564,9 @@ function restoreSwipes(chat, item, swipes) {
     const found = item.anchor === null ? -1 : findAnchor(chat, item.anchor, item.index - 1);
     const at = item.anchor === null ? 0 : found === -1 ? Math.min(item.index, chat.length) : found + 1;
     chat.splice(at, 0, message);
+    return [];
 }
 
-/** Puts trash back into the open chat. `picks`: [{ item, entries }] (messages, or a message's swipes). */
 /**
  * Puts trash back into the open chat (it must still be the chat `key` names), then reads the chat
  * back from the server. The picked entries found there are returned (by entryKey): ST's save
@@ -586,8 +592,13 @@ async function restore(picks, key) {
     for (const { entries } of latestFirst(picks.filter(pick => pick.item.kind !== 'swipe'))) {
         restoreRuns(chat, entries);
     }
+    // Swipes the message had already (put back before, the trash not written then): nothing is
+    // added for them, so they can't be told by the count
+    const already = new Set();
     for (const { item, entries } of latestFirst(picks.filter(pick => pick.item.kind === 'swipe'))) {
-        restoreSwipes(chat, item, entries);
+        for (const entry of restoreSwipes(chat, item, entries)) {
+            already.add(entryKey(item, entry));
+        }
     }
     await context.saveChat();
     await context.reloadCurrentChat();
@@ -606,6 +617,7 @@ async function restore(picks, key) {
         return left > 0;
     };
     const gained = textCounts(now.chat);
+    const texts = new Set(gained.keys());
     for (const [text, count] of before) {
         gained.set(text, (gained.get(text) ?? 0) - count);
     }
@@ -616,7 +628,9 @@ async function restore(picks, key) {
     };
     for (const { item, entries } of picks) {
         for (const entry of entries) {
-            const there = item.kind === 'swipe' ? takeGained(entry.text) : takeMessage(entry.message);
+            const there = already.has(entryKey(item, entry))
+                ? texts.has(entry.text)
+                : item.kind === 'swipe' ? takeGained(entry.text) : takeMessage(entry.message);
             there && back.add(entryKey(item, entry));
         }
     }
@@ -656,10 +670,6 @@ function formatTime(time) {
     return `${date.getMonth() + 1}/${date.getDate()} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
-/**
- * One message (or swipe) in full: drawn the way the chat draws it, or with `raw` as its text is
- * written (the trash: regexes and HTML made for the chat come out broken out of their place).
- */
 /**
  * A text in a window of its own. translation: the same text translated; a button then turns
  * between the two (starting on the translation when translated is true).
@@ -730,15 +740,23 @@ async function openTrash() {
         }
         return false;
     };
+    // One change at a time, until the list is drawn again: a second tap meanwhile would do the
+    // same thing once more (the same messages put back twice)
+    let busy = false;
     const change = async (task) => {
-        if (blocked()) {
+        if (busy || blocked()) {
             return;
         }
-        await queued(task).catch((error) => {
-            console.error(`[${MODULE}] Trash failed`, error);
-            toastr.error('휴지통을 바꾸지 못했습니다.', TITLE);
-        });
-        await render();
+        busy = true;
+        try {
+            await queued(task).catch((error) => {
+                console.error(`[${MODULE}] Trash failed`, error);
+                toastr.error('휴지통을 바꾸지 못했습니다.', TITLE);
+            });
+            await render();
+        } finally {
+            busy = false;
+        }
     };
 
     // A checkbox with its text (the text is set as text: messages hold anything)
@@ -849,7 +867,7 @@ async function openTrash() {
                 line.addEventListener('click', (event) => {
                     if (!picking) {
                         event.preventDefault();
-                        showFullText(title, text, null, { raw: true });
+                        showFullText(title, text);
                     }
                 });
                 block.append(line);
@@ -905,11 +923,13 @@ function clearAll() {
     return queued(async () => {
         const settings = getSettings();
         for (const key of Object.keys(settings.trashIndex ?? {})) {
+            // A file that won't go stays in the index (it would come back when its chat is opened)
+            let gone = true;
             for (const file of filesOf(key)) {
-                await deleteFile(file);
+                gone = await deleteFile(file) && gone;
             }
+            gone && delete settings.trashIndex[key];
         }
-        settings.trashIndex = {};
         save();
     });
 }
@@ -1024,7 +1044,8 @@ export function applyMessageTrash() {
         if (wasOn && getSettings().messageTrash === false && Object.keys(getSettings().trashIndex ?? {}).length) {
             // Switched off itself (not the whole extension)
             ask('휴지통', '휴지통에 남은 메시지를 모두 지울까요? 남겨 두면 보관 기간이 지난 뒤 지워집니다.', '비우기', '남겨 두기')
-                .then(yes => yes && clearAll());
+                .then(yes => yes && clearAll())
+                .catch(error => console.error(`[${MODULE}] Trash cleanup failed`, error));
         }
     }
     wasOn = on;

@@ -39,7 +39,10 @@ async function toggleFav(character) {
 async function saveFav(character) {
     const fav = !isFav(character);
     const context = SillyTavern.getContext();
-    const open = !context.groupId && context.characters[context.characterId] === character;
+    // (The form of a new character, opened over it: its ★ is the new one's, and ST's save would
+    // be of the new one)
+    const open = !context.groupId && context.characters[context.characterId] === character
+        && document.getElementById('form_create')?.getAttribute('actiontype') !== 'createcharacter';
     if (open && document.getElementById('favorite_button')) {
         // The open character: ST keeps its ★ itself and saves it with the character, so its own
         // button does it (a ★ saved around it would be put back by ST's next save of the character)
@@ -128,7 +131,8 @@ async function openTagPopup(avatars) {
             render();
         };
         content.querySelector('.stqa_tag_new .menu_button').addEventListener('click', create);
-        input.addEventListener('keydown', event => event.key === 'Enter' && create());
+        // (Not the Enter that ends a Korean syllable being typed)
+        input.addEventListener('keydown', event => event.key === 'Enter' && !event.isComposing && event.keyCode !== 229 && create());
     };
     render();
     await new Popup(content, POPUP_TYPE.TEXT, '', { okButton: '닫기', allowVerticalScrolling: true }).show();

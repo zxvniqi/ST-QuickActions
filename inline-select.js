@@ -65,6 +65,21 @@ export function createInlineSelect({ options, value, onChange }) {
     };
 
     box.addEventListener('click', () => setOpen(list.hidden));
+    // By keyboard, as a select works: Enter or Space opens and closes it, the arrows pick
+    box.addEventListener('keydown', (event) => {
+        const step = { ArrowUp: -1, ArrowDown: 1 }[event.key];
+        if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            setOpen(list.hidden);
+        } else if (step) {
+            event.preventDefault();
+            const next = options[options.findIndex(option => option.value === value) + step];
+            if (next) {
+                select(next.value);
+                onChange(value);
+            }
+        }
+    });
     list.addEventListener('click', (event) => {
         const item = event.target.closest('.stqa_select_item');
         if (!item) {

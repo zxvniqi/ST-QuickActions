@@ -49,6 +49,8 @@ export async function rememberTranslation(original, translation) {
                 };
                 transaction.oncomplete = resolve;
                 transaction.onerror = () => reject(transaction.error);
+                // (Stopped without an error of a request, as when storage is full: not waited for forever)
+                transaction.onabort = () => reject(transaction.error);
             });
         } finally {
             // (Also when it failed: the connection isn't left open)

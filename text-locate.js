@@ -3,7 +3,9 @@
 import { findAnchors } from './text-anchors.js';
 
 // Real tags only (a letter after "<"), so emoticons like ( >///< ) stay plain text
-const MARKUP_GAP = '(?:[*_~`]|</?[A-Za-z][^<>]*>)*';
+const MARKUP_CHARS = '*_~`';
+const gapOf = (chars, notTag = '') => `(?:[${chars}]|${notTag}</?[A-Za-z][^<>]*>)*`;
+const MARKUP_GAP = gapOf(MARKUP_CHARS);
 const WRAPPER_CHARS = '*_~';
 
 function escapeRegex(text) {
@@ -23,8 +25,23 @@ export function countOccurrences(haystack, needle) {
 
 function buildLoosePattern(text) {
     const normalized = text.trim().replace(/\s+/g, ' ');
-    const parts = [...normalized].map(char => (char === ' ' ? '\\s+' : escapeRegex(char)));
-    return new RegExp(parts.join(MARKUP_GAP), 'g');
+    const chars = [...normalized];
+    // A marker that is itself selected (* _ ~ `) is left out of the gap before it, and so is a
+    // tag written out in the selection ("<br>" shown as text): the gap and the character could
+    // both take it, and a text that doesn't match was then tried in every such split (a row of
+    // some 25 markers froze the page)
+    const gapBefore = (char, index) => {
+        if (MARKUP_CHARS.includes(char)) {
+            return gapOf(MARKUP_CHARS.replace(char, ''));
+        }
+        const shownTag = char === '<' && chars.slice(index, index + 40).join('').match(/^<\/?[A-Za-z][^\s<>*_~`]*>?/);
+        return shownTag ? gapOf(MARKUP_CHARS, `(?!${escapeRegex(shownTag[0])})`) : MARKUP_GAP;
+    };
+    const parts = chars.map((char, index) => (index === 0 ? '' : gapBefore(char, index)) + (char === ' ' ? '\\s+' : escapeRegex(char)));
+    // (Ending in a marker: up to the last one of its row, as before)
+    const last = chars.at(-1) ?? '';
+    const tail = chars.length > 1 && MARKUP_CHARS.includes(last) ? `(?:${MARKUP_GAP}${escapeRegex(last)})?` : '';
+    return new RegExp(parts.join('') + tail, 'g');
 }
 
 /**
@@ -569,6 +586,7 @@ export function expandOverWrappers(source, { start, end }) {
 }
 
 const MARKUP_TOKEN = /[*_~`]+|<\/?[A-Za-z][^<>]*>/g;
+const VOID_TAG = /^<(?:area|base|br|col|embed|hr|img|input|link|meta|source|track|wbr)(?![\w-])|\/>$/i;
 
 /**
  * Joins the two sides of a cut, dropping markup that became an empty pair exactly at the
@@ -600,9 +618,14 @@ function joinAtCut(before, after) {
 function unbalancedMarkup(slice) {
     const stack = [];
     for (const token of slice.match(MARKUP_TOKEN) ?? []) {
-        const closeTag = token.match(/^<\/(\w+)/);
+        // (A tag with no closing one, like <br>, pairs with nothing outside: it goes with the text)
+        if (VOID_TAG.test(token)) {
+            continue;
+        }
+        const closeTag = token.match(/^<\/([\w-]+)/);
         const top = stack[stack.length - 1];
-        const closesTop = closeTag ? top?.startsWith(`<${closeTag[1]}`) : top === token && !token.startsWith('<');
+        // The whole name: </s> doesn't close <span>
+        const closesTop = closeTag ? Boolean(top?.startsWith(`<${closeTag[1]}`)) && !/[\w-]/.test(top[closeTag[1].length + 1]) : top === token && !token.startsWith('<');
         closesTop ? stack.pop() : stack.push(token);
     }
     return stack.join('');

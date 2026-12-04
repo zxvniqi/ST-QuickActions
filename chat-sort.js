@@ -6,7 +6,7 @@ import { MODULE, getSettings, isOn } from './settings.js';
 const LIST_ID = 'select_chat_div';
 const SEARCH_ID = 'select_chat_search';
 
-export const CHAT_SORTS = Object.freeze([
+const CHAT_SORTS = Object.freeze([
     { value: 'recent', label: '최근 대화순' },
     { value: 'newest', label: '최신순' },
     { value: 'oldest', label: '오래된 순' },
@@ -32,6 +32,8 @@ export function parseStTime(text, loose = false) {
 const STORE_KEY = 'stqa_chat_made_at';
 // Chats read at the same time, not to flood the server with whole chats at once
 const READS_AT_ONCE = 3;
+// The most kept (chats deleted since are never taken out one by one)
+const KEEP_MOST = 2000;
 let madeAt = null;
 
 function store() {
@@ -47,6 +49,11 @@ function store() {
 
 function keep() {
     try {
+        // Over the most: the ones read longest ago go (one still there is read again when needed)
+        const entries = Object.entries(madeAt);
+        if (entries.length > KEEP_MOST) {
+            madeAt = Object.fromEntries(entries.slice(-KEEP_MOST));
+        }
         localStorage.setItem(STORE_KEY, JSON.stringify(madeAt));
     } catch {
         // Not kept (private window, storage full): read again next time

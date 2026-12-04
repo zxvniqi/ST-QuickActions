@@ -6,6 +6,7 @@
 // inside the chat's own file, so there is no list of them to read.
 import { MODULE, getSettings, isOn } from './settings.js';
 import { isGenerating } from './util.js';
+import { ownChatDelete } from './message-trash.js';
 
 const TITLE = '편의성 모음';
 const SELECT = '#world_editor_select';
@@ -171,7 +172,7 @@ function noteOpened() {
     save();
 }
 
-export const WORLD_SORTS = Object.freeze([
+const WORLD_SORTS = Object.freeze([
     { value: 'default', label: '기본 순' },
     { value: 'recent', label: '최근 본 순' },
 ]);
@@ -185,7 +186,13 @@ function ordered(names) {
     return [...names].sort((a, b) => (rank.get(a) ?? Infinity) - (rank.get(b) ?? Infinity));
 }
 
+// The window is up (a second tap on the dropdown doesn't open another over it)
+let pickerOpen = false;
+
 async function openPicker() {
+    if (pickerOpen) {
+        return;
+    }
     const { Popup, POPUP_TYPE } = SillyTavern.getContext();
     // The open chat may have been bound to a world since it was opened
     noteChatWorld();
@@ -292,10 +299,16 @@ async function openPicker() {
     });
     render();
     popup = new Popup(root, POPUP_TYPE.TEXT, '', { okButton: '닫기' });
-    const shown = popup.show();
-    // The world in use comes into view
-    setTimeout(() => (list.querySelector('.stqa_world_here') ? list.querySelector('.stqa_world_here.stqa_active') : list.querySelector('.stqa_active'))?.scrollIntoView({ block: 'center' }));
-    await shown;
+    pickerOpen = true;
+    try {
+        const shown = popup.show();
+        // The world in use comes into view
+        // (Among the ones in use here if it is one of them, else where it is further down)
+        setTimeout(() => (list.querySelector('.stqa_world_here.stqa_active') ?? list.querySelector('.stqa_active'))?.scrollIntoView({ block: 'center' }));
+        await shown;
+    } finally {
+        pickerOpen = false;
+    }
 }
 
 /** The chat just opened: which world it is bound to is noted (and a binding gone, forgotten). */
@@ -321,6 +334,29 @@ function noteChatWorld() {
         changed = true;
     }
     changed && save();
+}
+
+/** A chat renamed (`to`) or gone: what was noted of it follows. */
+function moveChatNote(avatar, from, to) {
+    const index = chatIndex();
+    const same = name => entry => entry.avatar === avatar && entry.chat === name;
+    let changed = false;
+    for (const [world, chats] of Object.entries(index)) {
+        if (!Array.isArray(chats) || !chats.some(same(from))) {
+            continue;
+        }
+        const kept = chats.filter(entry => !same(from)(entry));
+        // (The renamed chat may have been noted already, as it was opened again)
+        to && !kept.some(same(to)) && kept.push({ avatar, chat: to });
+        kept.length ? (index[world] = kept) : delete index[world];
+        changed = true;
+    }
+    changed && save();
+}
+
+/** A chat this extension deleted (its character known, maybe not the open one): its note goes. */
+export function forgetWorldChat(avatar, name) {
+    moveChatNote(avatar, String(name ?? '').replace(/\.jsonl$/, ''), null);
 }
 
 export function applyWorldPicker() {
@@ -353,6 +389,33 @@ export function initWorldPicker() {
     $(select).on('change', () => setTimeout(noteOpened));
     const { eventSource, eventTypes } = SillyTavern.getContext();
     eventSource.on(eventTypes.CHAT_CHANGED, noteChatWorld);
+    // Notes of chats follow them (renamed, deleted, deleted with their character)
+    const stripJsonl = name => String(name ?? '').replace(/\.jsonl$/, '');
+    eventTypes.CHAT_RENAMED && eventSource.on(eventTypes.CHAT_RENAMED, ({ avatarId, groupId, oldFileName, newFileName } = {}) => {
+        !groupId && avatarId && moveChatNote(avatarId, stripJsonl(oldFileName), stripJsonl(newFileName));
+    });
+    eventSource.on(eventTypes.CHAT_DELETED, (name) => {
+        // (Deleted from the chat list window: maybe another character's chat of the same name)
+        if (ownChatDelete()) {
+            return;
+        }
+        const context = SillyTavern.getContext();
+        const avatar = context.groupId ? null : context.characters?.[context.characterId]?.avatar;
+        avatar && moveChatNote(avatar, stripJsonl(name), null);
+    });
+    eventSource.on(eventTypes.CHARACTER_DELETED, (data) => {
+        const avatar = data?.character?.avatar;
+        const index = chatIndex();
+        let changed = false;
+        for (const [world, chats] of Object.entries(index)) {
+            const kept = Array.isArray(chats) ? chats.filter(entry => entry.avatar !== avatar) : chats;
+            if (avatar && kept.length !== chats.length) {
+                kept.length ? (index[world] = kept) : delete index[world];
+                changed = true;
+            }
+        }
+        changed && save();
+    });
     eventSource.on(eventTypes.APP_READY, applyWorldPicker);
     applyWorldPicker();
 }

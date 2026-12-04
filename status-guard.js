@@ -13,7 +13,7 @@ const RETRY_DELAY_MS = 1500;
 // Code the frame renderer would have turned into a panel
 const PANEL_CODE = /<(?:!DOCTYPE|html|body)\b/i;
 
-// Messages redrawn for their current text: { text, tries }
+// Messages redrawn for their current text: { text, tries, at }
 const redrawn = new Map();
 let timer = null;
 
@@ -23,7 +23,8 @@ const renderer = () => typeof window.TavernHelper === 'object' || document.query
 function brokenMessages() {
     const ids = new Set();
     for (const code of document.querySelectorAll('#chat .mes_text pre')) {
-        if (code.offsetParent !== null && PANEL_CODE.test(code.textContent)) {
+        // (The text first: asking whether it's shown makes the browser lay the page out)
+        if (PANEL_CODE.test(code.textContent) && code.offsetParent !== null) {
             ids.add(Number(code.closest('.mes')?.getAttribute('mesid')));
         }
     }
@@ -47,11 +48,15 @@ async function redraw(messageId) {
     if (tries >= MAX_TRIES) {
         return;
     }
+    // Redrawn a moment ago (the redraw itself brings a check): the renderer gets its time first
+    if (tries > 0 && Date.now() - before.at < RETRY_DELAY_MS) {
+        return;
+    }
     const remembered = message.extra?.original_text_for_translation;
     if (message.extra?.display_text && remembered && remembered !== context.substituteParams(message.mes, context.name1, message.name)) {
         return;
     }
-    redrawn.set(messageId, { text: shown, tries: tries + 1 });
+    redrawn.set(messageId, { text: shown, tries: tries + 1, at: Date.now() });
     context.updateMessageBlock(messageId, message);
     await announceUpdated(messageId);
     // Looked at again a little later, in case the renderer wasn't ready this time
@@ -90,7 +95,8 @@ export function initStatusGuard() {
     // A reply swiped away and back (or edited) is drawn anew: it may need redrawing again
     for (const event of [eventTypes.MESSAGE_SWIPED, eventTypes.MESSAGE_EDITED, eventTypes.MESSAGE_DELETED]) {
         eventSource.on(event, (messageId) => {
-            redrawn.delete(Number(messageId));
+            // (A deletion tells the chat's new length, and moves the numbers of the messages after)
+            event === eventTypes.MESSAGE_DELETED ? redrawn.clear() : redrawn.delete(Number(messageId));
             scheduleCheck();
         });
     }
@@ -99,6 +105,10 @@ export function initStatusGuard() {
         // Any redraw of messages (translation shown or hidden, more messages loaded, ...). A
         // message drawn anew as a whole (the chat reloaded) gets its tries back.
         new MutationObserver((records) => {
+            // (Switched off: nothing to look for)
+            if (!isOn('keepStatusPanels')) {
+                return;
+            }
             for (const record of records) {
                 if (record.target !== chat) {
                     continue;
