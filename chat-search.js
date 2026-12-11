@@ -8,6 +8,7 @@
 // status panel's code) is skipped when it is reached. Messages not drawn yet are loaded the way
 // 번호로 이동 does. A message drawn again meanwhile (a translation coming in) is marked again.
 import { MODULE, isOn } from './settings.js';
+import { atStartScreen } from './util.js';
 import { showForReal } from './floating-panel.js';
 
 const OPTION_ID = 'stqa_option_search';
@@ -68,15 +69,17 @@ function rangesIn(element, word, once = false) {
     // The message itself may be left undrawn by a chat virtualizer: its own visibility isn't asked
     const visible = new Map();
     const showsText = (node) => {
-        // An element without a box of its own (display: contents) shows through its parent
-        let parent = node.parentElement;
-        while (parent && getComputedStyle(parent).display === 'contents') {
-            parent = parent.parentElement;
+        const holder = node.parentElement;
+        // (Asked once for each element: its style is not read again for every piece of text in it)
+        if (!visible.has(holder)) {
+            // An element without a box of its own (display: contents) shows through its parent
+            let parent = holder;
+            while (parent && getComputedStyle(parent).display === 'contents') {
+                parent = parent.parentElement;
+            }
+            visible.set(holder, shows(parent));
         }
-        if (!visible.has(parent)) {
-            visible.set(parent, shows(parent));
-        }
-        return visible.get(parent);
+        return visible.get(holder);
     };
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
         if (!node.nodeValue.toLowerCase().includes(needle) || !showsText(node)) {
@@ -225,6 +228,9 @@ function showPlace(at) {
     watchCurrent();
 }
 
+// Counts the calls of showMessage: the newest one goes on, one still loading its message ends
+let showTurn = 0;
+
 /**
  * Goes to a found message (loading it if needed) and to its last place (`fromEnd`, coming from
  * below) or its first. One whose shown text hasn't the word is dropped, and the next one that way
@@ -232,6 +238,7 @@ function showPlace(at) {
  */
 async function showMessage(position, older, fromEnd) {
     const word = wordOf();
+    const turn = ++showTurn;
     cancelRechecks();
     while (results.length) {
         current = (position + results.length) % results.length;
@@ -239,8 +246,8 @@ async function showMessage(position, older, fromEnd) {
         if (!drawnMessage(index)) {
             await SillyTavern.getContext().executeSlashCommandsWithOptions(`/chat-jump ${index}`);
         }
-        // Typed something else meanwhile
-        if (word !== wordOf() || results[current] !== index) {
+        // Typed something else meanwhile, or asked to go elsewhere (a second tap while the message loaded)
+        if (turn !== showTurn || word !== wordOf() || results[current] !== index) {
             return;
         }
         const element = drawnMessage(index);
@@ -372,7 +379,8 @@ function onChatChanged() {
 function start() {
     const form = document.getElementById('send_form');
     const chat = document.getElementById('chat');
-    if (!form || !chat || !SillyTavern.getContext().chat.length) {
+    // (ST's start messages are no chat)
+    if (!form || !chat || !SillyTavern.getContext().chat.length || atStartScreen()) {
         toastr.info('찾을 메시지가 없습니다.', '편의성 모음');
         return;
     }

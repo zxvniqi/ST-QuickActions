@@ -140,12 +140,16 @@ function registerSlashCommands() {
         SlashCommandParser.addCommandObject(SlashCommand.fromProps({
             name: `qa-${kind}`,
             callback: (_args, value) => {
+                const context = SillyTavern.getContext();
+                // The whole extension switched off: nothing is changed
+                if (getSettings().enabled === false) {
+                    return kind === 'char' ? context.name2 : context.name1;
+                }
                 const name = String(value ?? '').trim();
                 setOverride(kind, name);
                 if (name) {
                     setOverrideEnabled(true);
                 }
-                const context = SillyTavern.getContext();
                 return overrides[kind] || (kind === 'char' ? context.name2 : context.name1);
             },
             returns: `the name {{${kind}}} now resolves to`,

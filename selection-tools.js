@@ -3,6 +3,7 @@ import { MODULE, getSettings, isOn } from './settings.js';
 import { countOccurrences, locateInSource, expandOverWrappers, removeRange, mapToMatchingPart, wordAt } from './text-locate.js';
 import { maskHidden, messageInfo } from './hidden-text.js';
 import { rememberTranslation } from './translator-cache.js';
+import { syncShownSwipe, atStartScreen } from './util.js';
 
 const TOOLBAR_ID = 'stqa_selection_toolbar';
 const SELECTION_DEBOUNCE_MS = 150;
@@ -167,7 +168,8 @@ function onSelectionChange() {
         if (isBusy) {
             return;
         }
-        const info = isOn('selectionTools') ? readSelection() : null;
+        // (ST's start messages are no chat: nothing there to edit)
+        const info = isOn('selectionTools') && !atStartScreen() ? readSelection() : null;
         info ? showToolbar(info) : hideToolbar();
     }, SELECTION_DEBOUNCE_MS);
 }
@@ -214,10 +216,15 @@ function keepTranslationFor(message) {
 /**
  * @param {{ silent?: boolean }} [options] silent: change the original without telling other
  *   extensions (translators then keep the current translation instead of redoing it)
+ * @returns {Promise<boolean>} false: another chat was opened meanwhile (nothing more is to be
+ *   done to the message at that number: it is another chat's)
  */
 async function applySourceText(messageId, field, text, { silent = false } = {}) {
     const context = SillyTavern.getContext();
     const message = context.chat[messageId];
+    const chatId = context.getCurrentChatId();
+    // (Extensions told of an edit may take long: a translator asking its API anew)
+    const gone = () => context.getCurrentChatId() !== chatId || context.chat[messageId] !== message;
     message.extra ??= {};
     // Changed by hand, as ST marks its own edits (a chat untouched is one ST may refill from the card)
     context.chatMetadata && (context.chatMetadata.tainted = true);
@@ -254,6 +261,9 @@ async function applySourceText(messageId, field, text, { silent = false } = {}) 
         }
         // Same events as ST's own message edit
         await context.eventSource.emit(context.eventTypes.MESSAGE_EDITED, messageId);
+        if (gone()) {
+            return false;
+        }
         context.updateMessageBlock(messageId, message);
         await context.eventSource.emit(context.eventTypes.MESSAGE_UPDATED, messageId);
     }
@@ -261,7 +271,13 @@ async function applySourceText(messageId, field, text, { silent = false } = {}) 
     if (message.extra?.display_text && (field !== 'mes' || silent)) {
         await rememberCurrentTranslation(message);
     }
+    if (gone()) {
+        return false;
+    }
+    // (After the events too: a translator may have changed the translation on hearing of the edit)
+    syncShownSwipe(message);
     await context.saveChat();
+    return true;
 }
 
 function rememberCurrentTranslation(message) {
@@ -405,7 +421,9 @@ async function editSelection({ messageId, field, source, range }) {
         const translationDropped = target.field === 'display_text' && !chat[messageId].extra?.display_text;
         if (target.text !== target.initial || translationDropped) {
             const { source: text, range: { start, end } } = target;
-            await applySourceText(messageId, target.field, text.slice(0, start) + target.text + text.slice(end), { silent });
+            if (!await applySourceText(messageId, target.field, text.slice(0, start) + target.text + text.slice(end), { silent })) {
+                return;
+            }
         }
     }
 }
@@ -610,6 +628,7 @@ async function restoreMessage(messageId, snapshot) {
     if (message.extra.display_text) {
         await rememberCurrentTranslation(message);
     }
+    syncShownSwipe(message);
     await context.saveChat();
 }
 
@@ -638,11 +657,14 @@ async function deleteSelection({ messageId, field, source, range }) {
     const chat = SillyTavern.getContext().chat;
     for (const target of originalFirst(targets)) {
         const text = removeRange(target.source, expandOverWrappers(target.source, target.range));
-        await applySourceText(messageId, target.field, text, { silent: silent && Boolean(snapshot.displayText) });
+        if (!await applySourceText(messageId, target.field, text, { silent: silent && Boolean(snapshot.displayText) })) {
+            return;
+        }
     }
     // (While the original is shown, display_text is only its copy: nothing to write back)
-    if (snapshot.displayText && !original && !chat[messageId].extra?.display_text) {
-        await applySourceText(messageId, 'display_text', snapshot.displayText);
+    if (snapshot.displayText && !original && !chat[messageId].extra?.display_text
+        && !await applySourceText(messageId, 'display_text', snapshot.displayText)) {
+        return;
     }
     snapshot.target = target;
     snapshot.after = chat[messageId].mes;

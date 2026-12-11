@@ -4,6 +4,7 @@
 // takes everything below the picked message). ST's own bar is reused, so it looks the way the
 // theme draws it; for hiding, its button says 숨기기 while picking.
 import { MODULE, isOn } from './settings.js';
+import { atStartScreen } from './util.js';
 
 const MODE_CLASS = 'stqa_range_mode';
 // ST's own mark for messages picked to be deleted
@@ -80,8 +81,10 @@ function showSteps() {
     steps.style.top = `${Math.max(8, barTop - steps.offsetHeight - 12) - origin}px`;
 }
 
-/** The buttons come and go with the bar (ST's delete mode and this one both show it). */
-/** The buttons as the delete bar and the settings are now (`again`: drawn anew where they are). */
+/**
+ * The buttons as the delete bar and the settings are now: they come and go with the bar (ST's
+ * delete mode and this one both show it). `again`: drawn anew where they are.
+ */
 function syncSteps(again = false) {
     const bar = document.getElementById('dialogue_del_mes');
     const shown = Boolean(bar) && getComputedStyle(bar).display !== 'none';
@@ -99,8 +102,13 @@ function watchBar() {
         return;
     }
     new MutationObserver(() => syncSteps()).observe(bar, { attributes: true, attributeFilter: ['style', 'class'] });
-    // (The screen turned or resized: placed again over the bar)
-    window.addEventListener('resize', () => document.getElementById(STEPS_ID) && syncSteps(true));
+    // (The screen turned or resized: placed again over the bar, once for a row of resizes: a
+    // phone's address bar or keyboard sliding sends many)
+    let placing = 0;
+    window.addEventListener('resize', () => {
+        cancelAnimationFrame(placing);
+        placing = requestAnimationFrame(() => document.getElementById(STEPS_ID) && syncSteps(true));
+    });
 }
 
 function stop() {
@@ -174,7 +182,8 @@ function onClick(event) {
 }
 
 function start(mode) {
-    if (!SillyTavern.getContext().chat.length) {
+    // (ST's start messages are no chat)
+    if (!SillyTavern.getContext().chat.length || atStartScreen()) {
         toastr.info('메시지가 없습니다.', TITLE);
         return;
     }
@@ -213,7 +222,7 @@ export async function askAndHideRange() {
     const { chat, Popup, POPUP_TYPE, POPUP_RESULT, executeSlashCommandsWithOptions, getCurrentChatId } = SillyTavern.getContext();
     const chatId = getCurrentChatId();
     const last = chat.length - 1;
-    if (last < 0) {
+    if (last < 0 || atStartScreen()) {
         toastr.info('메시지가 없습니다.', TITLE);
         return;
     }

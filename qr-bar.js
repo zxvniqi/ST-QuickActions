@@ -186,7 +186,8 @@ function onPointerDown(event) {
 /** Desktop mice scroll vertically; a button line should move sideways. */
 function onWheel(event) {
     const line = event.target.closest?.(`#qr--bar > .qr--buttons, #qr--bar > .${SETS_CLASS}`);
-    if (!line || !styled() || Math.abs(event.deltaX) > Math.abs(event.deltaY) || line.scrollWidth <= line.clientWidth) {
+    // (A set unfolded as a list scrolls up and down by itself)
+    if (!line || !styled() || line.classList.contains(ACTIVE_SET_CLASS) || Math.abs(event.deltaX) > Math.abs(event.deltaY) || line.scrollWidth <= line.clientWidth) {
         return;
     }
     line.scrollLeft += event.deltaY;
@@ -215,6 +216,15 @@ export function initQrBar() {
     form?.addEventListener('wheel', onWheel, { passive: false });
     // Quick Reply replaces its bar when sets change; the wand may come later than this extension
     let timer = null;
+    // The bar watched now: a set deleted (or drawn anew) goes from inside it, the bar itself stays
+    let watchedBar = null;
+    const watchBar = () => {
+        const bar = document.getElementById('qr--bar');
+        if (bar && bar !== watchedBar) {
+            watchedBar = bar;
+            observer.observe(bar, { childList: true });
+        }
+    };
     const observer = new MutationObserver(() => {
         clearTimeout(timer);
         timer = setTimeout(() => {
@@ -222,11 +232,13 @@ export function initQrBar() {
             if (isOn('qrBar') && mode() === 'arrow') {
                 syncArrowButton(true);
             }
+            watchBar();
         }, 50);
     });
     if (form) {
         observer.observe(form, { childList: true });
     }
+    watchBar();
     const left = document.getElementById('leftSendForm');
     if (left) {
         observer.observe(left, { childList: true });

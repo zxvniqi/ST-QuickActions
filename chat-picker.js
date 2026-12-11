@@ -4,6 +4,7 @@ import { MODULE, isOn } from './settings.js';
 import { isGenerating, escapeHtml } from './util.js';
 import { listChats, setActiveChat, renameChat, deleteChat, exportChat, importChats } from './chat-api.js';
 import { withOwnChatDeletes } from './message-trash.js';
+import { askNewChatName } from './chat-new-name.js';
 import { openBackups } from './backup-view.js';
 import { exportAllChats, importChatFiles } from './chat-export.js';
 import { sortChats, createSortButton } from './chat-sort.js';
@@ -218,7 +219,13 @@ async function showChatPicker(character, initialChats) {
         customButtons: [{ text: '새 채팅', icon: 'fa-plus', result: POPUP_RESULT.CUSTOM1 }],
     });
 
+    // (One at a time: a second tap while one is at work would export twice)
+    let acting = false;
     const runItemAction = async (action, name) => {
+        if (acting) {
+            return;
+        }
+        acting = true;
         try {
             if (action === 'rename') {
                 const renamed = await askRename(character, name);
@@ -231,6 +238,8 @@ async function showChatPicker(character, initialChats) {
         } catch (error) {
             console.error(`[${MODULE}] Chat action failed`, error);
             toastr.error('실패', TITLE);
+        } finally {
+            acting = false;
         }
     };
 
@@ -338,11 +347,17 @@ async function openChatPicker(characterId) {
         }
 
         const choice = await showChatPicker(character, chats);
-        if (choice?.newChat && !context.groupId && String(context.characterId) === String(characterId)) {
+        // (새 채팅 이름 정하기: asked first; cancelled there, no chat is made)
+        const newName = choice?.newChat ? await askNewChatName(character) : '';
+        if (choice?.newChat && newName === null) {
+            return;
+        }
+        if (choice?.newChat && !newName && !context.groupId && String(context.characterId) === String(characterId)) {
             // A new chat for the character already open: ST's own command
             await context.executeSlashCommandsWithOptions('/newchat');
         } else if (choice?.newChat) {
-            await openCharacterAtChat(characterId, `${character.name} - ${context.humanizedDateTime()}`);
+            // (Under a name of its own: opened by that name, which makes it)
+            await openCharacterAtChat(characterId, newName || `${character.name} - ${context.humanizedDateTime()}`);
         } else if (choice?.chat) {
             await openCharacterAtChat(characterId, choice.chat);
         }
@@ -368,7 +383,7 @@ function onCharacterClickCapture(event) {
         return;
     }
     const list = document.getElementById(CHARACTER_LIST_ID);
-    if (BULK_MODE_CLASSES.some(cls => list.classList.contains(cls))) {
+    if (BULK_MODE_CLASSES.some(cls => list?.classList.contains(cls))) {
         return;
     }
     // A tap on the ☆ / tag buttons (char-list-tools.js) isn't an opening. The buttons only: the

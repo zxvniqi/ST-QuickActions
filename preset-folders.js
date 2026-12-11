@@ -287,14 +287,14 @@ function onScroll(event) {
     }
 }
 
-/** The dropdown opens this list instead of its own, while prompt folders are on and there are some. */
+/** The dropdown opens this list instead of its own, while prompt folders are on. */
 function hookSelect() {
     const select = document.querySelector(PRESET_SELECT);
     if (!select || select.dataset.stqaPresetHook) {
         return;
     }
     select.dataset.stqaPresetHook = '1';
-    // While on, this list (with its 폴더 편집 row) always stands in for the browser's own. The
+    // While on, this list (with its 프롬프트 관리 row) always stands in for the browser's own. The
     // dropdown takes no taps then (CSS), so they reach the row it sits in: a tap on its spot opens
     // the list. That works the same with any browser, touch or mouse, and scrolling stays free.
     select.parentElement?.addEventListener('click', (event) => {
@@ -303,7 +303,7 @@ function hookSelect() {
         }
     });
     select.addEventListener('keydown', (event) => {
-        if (isOn('presetFolders') &&(event.key === 'Enter' || event.key === ' ' || (event.altKey && event.key === 'ArrowDown'))) {
+        if (isOn('presetFolders') && (event.key === 'Enter' || event.key === ' ' || (event.altKey && event.key === 'ArrowDown'))) {
             event.preventDefault();
             openList(select);
         }

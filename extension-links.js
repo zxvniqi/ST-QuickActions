@@ -187,7 +187,7 @@ export function savePinnedTabs(chosen) {
 /** Taps the tab an extension is set to open on (if it is there). */
 function showPinnedTab(key, content) {
     const tab = links().find(link => link.key === key)?.tab;
-    if (!tab || !isOn('extensionLinks')) {
+    if (!tab) {
         return;
     }
     tabsOf(content)?.find(entry => entry.name === tab)?.element.click();
@@ -228,9 +228,16 @@ export async function openExtensionLink(key, fallbackLabel = '') {
         // The window's title stands for the drawer's header, and the settings stay unfolded
         header.classList.add(POPUP_HEAD_CLASS);
         content && (content.style.display = 'block');
-        showPinnedTab(key, content);
         const { Popup, POPUP_TYPE } = SillyTavern.getContext();
-        await new Popup(view, POPUP_TYPE.TEXT, '', { okButton: '닫기', wide: true, large: true, allowVerticalScrolling: true, leftAlign: true }).show();
+        const closed = new Popup(view, POPUP_TYPE.TEXT, '', { okButton: '닫기', wide: true, large: true, allowVerticalScrolling: true, leftAlign: true }).show();
+        // Once the window is on the page: off it, tabs can't be told by their look, and a tap
+        // never reaches the ones listened for on the document
+        try {
+            showPinnedTab(key, content);
+        } catch (error) {
+            console.error(`[${MODULE}] Pinned tab not shown`, error);
+        }
+        await closed;
     } finally {
         // Back where they were (the end of their column, should that spot be gone)
         placeholder.isConnected ? placeholder.replaceWith(element) : parent?.append(element);
@@ -346,7 +353,8 @@ export async function pickIcon(label) {
     root.querySelector('h3').textContent = label;
     const grid = root.querySelector('.stqa_icon_grid');
     let picked = null;
-    const popup = new Popup(root, POPUP_TYPE.TEXT, '', { okButton: '취소' });
+    // (A short screen: the icons scroll)
+    const popup = new Popup(root, POPUP_TYPE.TEXT, '', { okButton: '취소', allowVerticalScrolling: true });
     for (const icon of ['', ...LINK_ICONS]) {
         const cell = document.createElement('div');
         cell.className = icon ? `stqa_icon_cell ${icon}` : 'stqa_icon_cell stqa_icon_default';

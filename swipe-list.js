@@ -77,20 +77,24 @@ async function openList(messageId) {
                 toastr.warning('스와이프를 모두 지울 수는 없습니다. 하나는 남겨 주세요.', TITLE);
                 return;
             }
-            const confirmed = await new Popup(`스와이프 ${picked.length}개를 지웁니다.`, POPUP_TYPE.CONFIRM, '', { okButton: '삭제', cancelButton: '취소' }).show();
-            if (!confirmed || blocked()) {
-                return;
-            }
-            // From the back, so the numbers of the ones still to go stay the same. Each one is saved
-            // on its own (slow on a slow server): the chat is checked again before each
+            // (From the question on: a second tap would count the same swipes again, renumbered by then)
             deleting = true;
             try {
+                const confirmed = await new Popup(`스와이프 ${picked.length}개를 지웁니다.`, POPUP_TYPE.CONFIRM, '', { okButton: '삭제', cancelButton: '취소' }).show();
+                if (!confirmed || blocked()) {
+                    return;
+                }
+                // From the back, so the numbers of the ones still to go stay the same. Each one is saved
+                // on its own (slow on a slow server): the chat is checked again before each
                 for (const index of picked.sort((a, b) => b - a)) {
                     if (blocked() || SillyTavern.getContext().chat[messageId] !== message || index >= message.swipes.length) {
                         break;
                     }
                     await script.deleteSwipe(index, messageId);
                 }
+            } catch (error) {
+                // (The list below shows what is left)
+                console.error(`[${MODULE}] Deleting swipes failed`, error);
             } finally {
                 deleting = false;
             }

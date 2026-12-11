@@ -71,6 +71,11 @@ export function createInlineSelect({ options, value, onChange }) {
         if (event.key === 'Enter' || event.key === ' ') {
             event.preventDefault();
             setOpen(list.hidden);
+        } else if (event.key === 'Escape' && !list.hidden) {
+            // Closes the list only, not the window it is in
+            event.preventDefault();
+            event.stopPropagation();
+            setOpen(false);
         } else if (step) {
             event.preventDefault();
             const next = options[options.findIndex(option => option.value === value) + step];

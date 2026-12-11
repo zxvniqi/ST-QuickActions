@@ -275,6 +275,22 @@ function inUseNow(saved, live) {
 }
 
 /**
+ * A prompt as it is right now, as a text to compare with another moment's (the one in use: see
+ * inUseNow). Where it connects to is left out: another model picked is no change to the prompt.
+ */
+function stateOf(name, inUse) {
+    const saved = openai.openai_settings[openai.openai_setting_names[name]];
+    const state = inUse ? inUseNow(saved, openai.oai_settings) : structuredClone(saved);
+    for (const field of connectionFields()) {
+        delete state[field];
+    }
+    // (Keys in one order: the same values put together another way are the same)
+    return JSON.stringify(state, (_key, value) => (value && typeof value === 'object' && !Array.isArray(value)
+        ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
+        : value));
+}
+
+/**
  * A prompt saved in the place of one that exists, in ST's own list too; the one in use is picked
  * again (which loads it). `imported`: told to extensions as an import (not when undoing: they
  * would ask about its scripts again). `newName`: the name it then has (the old file goes).
@@ -381,7 +397,9 @@ function followRename({ apiId, oldName, newName } = {}) {
         folder.keys = swap(folder.keys);
     }
     if (settings.toggleSets?.[oldName]) {
-        settings.toggleSets[newName] = [...(settings.toggleSets[newName] ?? []), ...settings.toggleSets[oldName]];
+        // (Switches left under the new name by a prompt deleted earlier stay, but for those of the same name)
+        const moved = settings.toggleSets[oldName];
+        settings.toggleSets[newName] = [...(settings.toggleSets[newName] ?? []).filter(set => !moved.some(other => other.name === set.name)), ...moved];
         delete settings.toggleSets[oldName];
     }
     for (const link of Object.values(settings.toggleLinks ?? {})) {
@@ -916,20 +934,27 @@ async function replaceFrom(fileEntry, name = currentName()) {
     const inUse = currentName() === name;
     const saved = openai.openai_settings[openai.openai_setting_names[name]];
     const now = inUse ? inUseNow(saved, openai.oai_settings) : structuredClone(saved);
+    const seen = stateOf(name, inUse);
     const merged = await compare(name, fileEntry.name, now, file, await nameFromFile(name, fileEntry.name));
     if (!merged) {
         return;
     }
-    // (Another prompt picked, or this one gone, while the window was up: nothing is put over it)
-    if (!exists() || (currentName() === name) !== inUse) {
+    // (Another prompt picked, this one gone, or no longer as the window showed it: nothing is put over it)
+    if (!exists() || (currentName() === name) !== inUse || stateOf(name, inUse) !== seen) {
         toastr.warning('그사이 프롬프트가 바뀌어 하지 않았습니다.', TITLE);
         return;
     }
     const oldName = name;
     // From here on it goes by its new name (looked at again: a prompt of that name may have come meanwhile)
     name = await putInPlace(name, merged, true, await nameFromFile(name, fileEntry.name));
+    // The prompt as the replacing left it (the one in use: once ST has it loaded). Undone only
+    // while it is still that: the copy from before would be put over whatever was edited since
+    let left = null;
+    Promise.resolve(inUse ? openai.getPresetApplicationPromise?.() : null).catch(() => null)
+        .then(() => (left = exists() ? stateOf(name, inUse) : null))
+        .catch(error => console.warn(`[${MODULE}] The replaced prompt could not be read`, error));
     let undone = false;
-    toastr.success('되돌리려면 이 알림을 누르세요.', '프롬프트 교체함', {
+    toastr.success('이 알림을 누르면 되돌립니다.', '프롬프트 교체함', {
         timeOut: 15000,
         extendedTimeOut: 5000,
         onclick: () => {
@@ -942,9 +967,15 @@ async function replaceFrom(fileEntry, name = currentName()) {
                 toastr.warning('그사이 프롬프트가 바뀌어 되돌리지 않았습니다.', TITLE);
                 return;
             }
+            if (left !== null && stateOf(name, inUse) !== left) {
+                toastr.warning('교체 뒤에 고친 내용이 있어 되돌리지 않았습니다.', TITLE);
+                return;
+            }
             busy = true;
-            // (Back under its old name too, unless a prompt took that name meanwhile)
-            putInPlace(name, now, false, oldName !== name && oldName in openai.openai_setting_names ? name : oldName)
+            // (Back under its old name too, unless a prompt took that name meanwhile; told apart as
+            // putInPlace tells them, without case)
+            const taken = oldName !== name && Object.keys(openai.openai_setting_names).some(other => other !== name && sameName(other) === sameName(oldName));
+            putInPlace(name, now, false, taken ? name : oldName)
                 .then(() => toastr.info('되돌렸습니다.', TITLE))
                 .catch((error) => {
                     console.error(`[${MODULE}] Undoing the prompt replacement failed`, error);

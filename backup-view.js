@@ -141,9 +141,16 @@ async function restoreBackup(file, character = null, { showList = false, groupId
         toastr.error('백업을 불러오지 못했습니다.', TITLE);
         return false;
     }
+    const blob = await response.blob();
+    // (Looked at again after the download, the long wait: ST adds the chat to the group open
+    // when it is brought in)
+    if (!character && groupId !== undefined && SillyTavern.getContext().groupId !== groupId) {
+        toastr.warning('그사이 다른 채팅이 열려 불러오지 않았습니다.', TITLE);
+        return false;
+    }
     const form = new FormData();
     form.set('file_type', 'jsonl');
-    form.set('avatar', new File([await response.blob()], file, { type: 'application/octet-stream' }));
+    form.set('avatar', new File([blob], file, { type: 'application/octet-stream' }));
     form.set('avatar_url', character?.avatar ?? context.characters[context.characterId]?.avatar ?? '');
     form.set('user_name', context.name1);
     form.set('character_name', character?.name ?? context.name2);
@@ -425,11 +432,26 @@ async function viewBackup(file, closeList, names, restore) {
     await popup.show();
 }
 
+let backupsOpen = false;
+
 /**
  * The backups window: the open character's backups (or the given one's), newest first (all of
  * them on request). The names of the chats a backup was brought in as, or null.
  */
 export async function openBackups(character = null) {
+    // (A second tap while the list is read would put up a second window)
+    if (backupsOpen) {
+        return null;
+    }
+    backupsOpen = true;
+    try {
+        return await showBackups(character);
+    } finally {
+        backupsOpen = false;
+    }
+}
+
+async function showBackups(character) {
     const context = SillyTavern.getContext();
     // Whose chat a restored backup becomes is fixed now, not once the download is done (another
     // character may be open by then)
@@ -456,6 +478,7 @@ export async function openBackups(character = null) {
     // character's (in the full list) to that character. Another group's can't (ST brings a group's
     // chat only into the group open). One at a time.
     let restoring = false;
+    let viewing = false;
     const restoreOne = async (file) => {
         if (restoring) {
             return null;
@@ -529,8 +552,16 @@ export async function openBackups(character = null) {
                 restored = names ?? restored;
                 popup?.completeCancelled();
             };
-            const view = () => viewBackup(backup.file_name, close, who && isOwn(backup.file_name, who.prefix) ? chatNames(false, character) : null, () => restoreOne(backup.file_name))
-                .catch(error => console.error(`[${MODULE}] Backup view failed`, error));
+            // (One at a time: a second tap while the backup is read would put up a second window)
+            const view = () => {
+                if (viewing) {
+                    return;
+                }
+                viewing = true;
+                return viewBackup(backup.file_name, close, who && isOwn(backup.file_name, who.prefix) ? chatNames(false, character) : null, () => restoreOne(backup.file_name))
+                    .catch(error => console.error(`[${MODULE}] Backup view failed`, error))
+                    .finally(() => (viewing = false));
+            };
             icon('fa-eye', '보기', view);
             icon('fa-rotate-left', '새 채팅으로 불러오기', async () => {
                 const done = await restoreOne(backup.file_name);
@@ -564,7 +595,10 @@ function onClick(event) {
         return;
     }
     const target = event.target.closest('button, .menu_button');
-    if (!target?.querySelector(':scope > .fa-box-open') || target.nextElementSibling?.id !== 'select_chat_search') {
+    // ST's button has no name of its own: the box icon, in the row of the chat search (not by
+    // being right before the search: another extension's button may sit between)
+    const search = document.getElementById('select_chat_search');
+    if (!target?.querySelector(':scope > .fa-box-open') || !search || target.parentElement !== search.parentElement) {
         return;
     }
     event.preventDefault();

@@ -50,9 +50,14 @@ function watchRequests() {
             }
             const time = new Date();
             const title = `${response.status} ${response.statusText} · ${short(url)}`;
-            response.clone().text()
-                .then(text => add('요청 오류', title, text, time))
-                .catch(() => add('요청 오류', title, '', time));
+            // (An answer already read can't be copied)
+            try {
+                response.clone().text()
+                    .then(text => add('요청 오류', title, text, time))
+                    .catch(() => add('요청 오류', title, '', time));
+            } catch {
+                add('요청 오류', title, '', time);
+            }
         }, (error) => {
             // A request stopped on purpose (the user pressed Stop) isn't an error
             if (error?.name !== 'AbortError') {
@@ -146,6 +151,9 @@ async function copy(text) {
     } catch {
         const area = document.createElement('textarea');
         area.value = text;
+        // Out of sight and not typed in: no keyboard coming up on a phone, no jump of the page
+        area.readOnly = true;
+        area.style.cssText = 'position:fixed;top:0;left:0;opacity:0;pointer-events:none;';
         (document.querySelector('dialog[open]:last-of-type') ?? document.body).append(area);
         area.select();
         const copied = document.execCommand('copy');

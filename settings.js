@@ -19,6 +19,9 @@ const defaultSettings = Object.freeze({
     charListTools: true,
     chatExportAll: true,
     chatQuickRename: true,
+    // A new chat's name asked for as it is made; a branch named after the chat it came from
+    newChatName: false,
+    branchName: false,
     chatReplace: true,
     chatSearch: true,
     // Chat lists' order: recent (latest message, ST's) | newest | oldest (when the chat was made)
@@ -101,12 +104,13 @@ const defaultSettings = Object.freeze({
     floatingOrder: [],
     // Menu items (wand / Options / input bar) added as shortcuts: [{ selector, key, label, icon }]
     floatingExtras: [],
-    // Extensions' settings added to the Options / wand / message menus and the shortcuts:
-    // [{ key, label, icon, places: ('options' | 'wand' | 'floating' | 'message')[] }]
+    // Extensions' settings added to the Options / wand / message menus, and the tab each opens on:
+    // [{ key, label, icon, places: ('options' | 'wand' | 'message')[], tab }]
     extensionLinks: true,
     extensionLinkList: [],
     // Icons picked for extensions' links (and their shortcuts): { key: classes }
     extensionIcons: {},
+    // Where the floating panel was dragged to: { x, y }, as parts of the window's width and height
     floatingPosition: null,
     // input (a row above the input bar) | vertical | horizontal (floating)
     floatingLayout: 'input',
@@ -115,9 +119,11 @@ const defaultSettings = Object.freeze({
     qrCollapsed: false,
     // Last answers typed into QR input popups, any QR, newest first
     qrRecentInputs: [],
-    // Folders: { area: [{ id, name, keys: string[] }] }; which ones are open is not kept
+    // How many recent answers the QR input window lists: any QR's + this chat's own
+    qrRecentShape: '3+2',
     // Prompt (preset) names in the order the prompt list shows them
     presetOrder: [],
+    // Folders: { area: [{ id, name, keys: string[] }] }; which ones are open is not kept
     folders: {},
     // Saved toggle combinations per prompt preset: { preset: [{ name, states: { identifier: on } }] }
     toggleSets: {},
@@ -142,6 +148,8 @@ const defaultSettings = Object.freeze({
     // Worlds looked at lately (newest first), and the order the window shows: default | recent
     worldRecent: [],
     worldSort: 'default',
+    // The characters / chats a world is linked to, shown under its name in the list
+    worldLinksShown: true,
     // Chats bound to a world, as they were seen: { world: [{ avatar, chat }] }
     worldChats: {},
     // Personas: memos shown in the list, connected characters by the name, folders

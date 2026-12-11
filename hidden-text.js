@@ -13,6 +13,8 @@ try {
 
 const AI_OUTPUT = 2;
 const USER_INPUT = 1;
+// (What ST draws a narrator's message as: /sys)
+const SLASH_COMMAND = 3;
 // Replacements that leave no readable text: nothing, or a card / code block
 const HIDING_REPLACEMENT = /^\s*(?:$|```|<!DOCTYPE|<html|<style|<script)/i;
 // A script's "macros in find regex" setting, as ST's regex engine has it
@@ -22,8 +24,13 @@ const ESCAPES = { '\n': '\\n', '\r': '\\r', '\t': '\\t', '\v': '\\v', '\f': '\\f
 const escapeMacro = value => (value && typeof value === 'string' ? value.replace(/[\n\r\t\v\f\0.^$*+?{}[\]\\/|()]/g, char => ESCAPES[char] ?? `\\${char}`) : value);
 
 function appliesAt(script, depth) {
-    const below = Number.isFinite(script.minDepth) && script.minDepth >= -1 && depth < script.minDepth;
-    const above = Number.isFinite(script.maxDepth) && script.maxDepth >= 0 && depth > script.maxDepth;
+    // (A hidden message has no depth: ST runs every script on it)
+    if (typeof depth !== 'number') {
+        return true;
+    }
+    // As ST's regex engine compares them (a depth kept as text, in an imported script, counts too)
+    const below = !isNaN(script.minDepth) && script.minDepth !== null && script.minDepth >= -1 && depth < script.minDepth;
+    const above = !isNaN(script.maxDepth) && script.maxDepth !== null && script.maxDepth >= 0 && depth > script.maxDepth;
     return !below && !above;
 }
 
@@ -45,15 +52,15 @@ function findRegexOf(script) {
 
 /**
  * Ranges of `text` that the display regex scripts hide for this message.
- * @param {{ isUser: boolean, depth: number }} message
+ * @param {{ isUser: boolean, narrator?: boolean, depth?: number }} message
  * @returns {{ start: number, end: number }[]}
  */
-function hiddenRanges(text, { isUser, depth }) {
+function hiddenRanges(text, { isUser, narrator, depth }) {
     const { extensionSettings } = SillyTavern.getContext();
     if (!engine || !text || extensionSettings.disabledExtensions?.includes('regex')) {
         return [];
     }
-    const placement = isUser ? USER_INPUT : AI_OUTPUT;
+    const placement = isUser ? USER_INPUT : narrator ? SLASH_COMMAND : AI_OUTPUT;
     const ranges = [];
     for (const script of engine.getRegexScripts({ allowedOnly: true })) {
         if (script.disabled || !script.markdownOnly || !script.placement?.includes(placement)
@@ -89,5 +96,8 @@ export function maskHidden(text, message) {
 
 /** What `hiddenRanges` needs to know about a chat message. */
 export function messageInfo(chat, messageId) {
-    return { isUser: Boolean(chat[messageId]?.is_user), depth: chat.length - 1 - messageId };
+    const message = chat[messageId];
+    // Depth as ST counts it when it draws a message: hidden messages aren't counted, and have none
+    const depth = !message || message.is_system ? undefined : chat.slice(messageId + 1).filter(later => !later?.is_system).length;
+    return { isUser: Boolean(message?.is_user), narrator: message?.extra?.type === 'narrator', depth };
 }

@@ -10,12 +10,18 @@ const SETTINGS_KEY = 'llm-translator-custom';
 
 /** The translator's database, only if the translator made one (opening it otherwise would create it). */
 async function openTranslatorDb() {
-    const known = await indexedDB.databases?.();
-    if (!known?.some(db => db.name === DB_NAME)) {
+    // (A browser that can't list its databases: opened, and given up as soon as it turns out
+    // the opening is making it)
+    const known = typeof indexedDB.databases === 'function' ? await indexedDB.databases().catch(() => null) : null;
+    if (known && !known.some(db => db.name === DB_NAME)) {
         return null;
     }
     return new Promise((resolve) => {
         const request = indexedDB.open(DB_NAME);
+        request.onupgradeneeded = () => {
+            // Not there before: not made here
+            request.transaction?.abort();
+        };
         request.onsuccess = () => {
             const db = request.result;
             db.objectStoreNames.contains(STORE_NAME) ? resolve(db) : (db.close(), resolve(null));

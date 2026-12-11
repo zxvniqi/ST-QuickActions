@@ -6,7 +6,7 @@
 //  - a QR whose AI answer came back empty: what it posted is taken back out and the QR runs
 //    again with the same answers, as many times as set for empty replies
 import { MODULE, getSettings, isOn } from './settings.js';
-import { isGenerating } from './util.js';
+import { isGenerating, syncShownSwipe } from './util.js';
 import { withoutTrash } from './message-trash.js';
 import { hasNothing, retryLimit, deletesEmpty, tellEmpty } from './empty-reply.js';
 // Whole modules, not names: one ST renames leaves the rest of this extension loading
@@ -36,10 +36,39 @@ function saveSettings() {
     SillyTavern.getContext().saveSettingsDebounced();
 }
 
-function remember(value) {
+// Kept with a chat (in its own data): the last answers given in it, newest first
+const CHAT_HISTORY_KEY = 'stqa_qr_inputs';
+// (No more than can ever show: they travel with the chat's file when it is exported or shared)
+const CHAT_HISTORY_SIZE = 5;
+
+/** How many of each are shown: [any chat's, this chat's own]. */
+function historyShape() {
+    const [all, own] = String(getSettings().qrRecentShape ?? '3+2').split('+').map(Number);
+    return [Number.isInteger(all) ? Math.min(all, HISTORY_SIZE) : HISTORY_SIZE, Number.isInteger(own) ? own : 0];
+}
+
+/** The recent answers to show: { all, own } (this chat's are the ones not among `all` already). */
+function recentInputs() {
+    const [allCount, ownCount] = historyShape();
+    const all = getSettings().qrRecentInputs.slice(0, allCount);
+    const kept = SillyTavern.getContext().chatMetadata?.[CHAT_HISTORY_KEY];
+    const own = (Array.isArray(kept) ? kept : []).filter(value => typeof value === 'string' && !all.includes(value)).slice(0, ownCount);
+    return { all, own };
+}
+
+/** `chatId`: the chat the answer was asked for in. */
+function remember(value, chatId) {
     const settings = getSettings();
     settings.qrRecentInputs = [value, ...settings.qrRecentInputs.filter(item => item !== value)].slice(0, HISTORY_SIZE);
     saveSettings();
+    // This chat's own list too, where any of it is shown (kept in the chat's file, which is saved
+    // whole for it). A chat open (there is none on ST's start screen), and still that chat
+    const context = SillyTavern.getContext();
+    if (historyShape()[1] > 0 && context.getCurrentChatId() && context.getCurrentChatId() === chatId && context.chatMetadata) {
+        const kept = Array.isArray(context.chatMetadata[CHAT_HISTORY_KEY]) ? context.chatMetadata[CHAT_HISTORY_KEY] : [];
+        context.chatMetadata[CHAT_HISTORY_KEY] = [value, ...kept.filter(item => item !== value)].slice(0, CHAT_HISTORY_SIZE);
+        context.saveMetadataDebounced?.();
+    }
 }
 
 /**
@@ -56,7 +85,8 @@ async function copyToClipboard(text) {
         // Out of sight and not typed in: no keyboard coming up on a phone, no jump of the page
         area.readOnly = true;
         area.style.cssText = 'position:fixed;top:0;left:0;opacity:0;pointer-events:none;';
-        (document.querySelector('dialog[open]:last-of-type') ?? document.body).append(area);
+        // (In the window on top: outside it, nothing can be selected while it is open)
+        ([...document.querySelectorAll('dialog[open]')].at(-1) ?? document.body).append(area);
         area.select();
         const copied = document.execCommand('copy');
         area.remove();
@@ -81,22 +111,24 @@ function fill(input, value) {
 
 /** The last answers (any QR): tap one to put it in the input box, or copy it. */
 function renderHistory(list, input) {
-    const recent = getSettings().qrRecentInputs;
+    const { all, own } = recentInputs();
     list.replaceChildren();
-    if (recent.length === 0) {
+    if (all.length + own.length === 0) {
         list.innerHTML = '<div class="stqa_hint">기록이 없습니다.</div>';
         return;
     }
-    for (const value of recent) {
+    // [the answer, the mark in front of it]: any QR's first, then this chat's own
+    const slots = [...all.map(value => [value, 'fa-clock-rotate-left', '최근 입력']), ...own.map(value => [value, 'fa-comment', '이 채팅에서 입력'])];
+    for (const [value, icon, title] of slots) {
         const slot = document.createElement('div');
         slot.className = 'stqa_qr_history_slot';
-        slot.innerHTML = '<span class="stqa_qr_history_text" title="입력칸에 넣기"></span><i class="fa-solid fa-copy stqa_qr_history_copy" title="복사"></i>';
+        slot.innerHTML = `<i class="fa-solid ${icon} stqa_qr_history_mark" title="${title}"></i><span class="stqa_qr_history_text" title="입력칸에 넣기"></span><i class="fa-solid fa-copy stqa_qr_history_copy" title="복사"></i>`;
         slot.querySelector('span').textContent = value;
         slot.querySelector('span').addEventListener('click', () => {
             fill(input, value);
             list.hidden = true;
         });
-        slot.querySelector('i').addEventListener('click', () => copyAndTell(value));
+        slot.querySelector('.stqa_qr_history_copy').addEventListener('click', () => copyAndTell(value));
         list.append(slot);
     }
 }
@@ -114,7 +146,7 @@ function addTools(input) {
         <div class="menu_button stqa_qr_btn" data-tool="copy" title="지금 쓴 내용 복사"><i class="fa-solid fa-copy"></i>&#8203;</div>`;
     const right = document.createElement('div');
     right.className = 'stqa_qr_tools stqa_qr_tools_right';
-    right.innerHTML = `<div class="menu_button stqa_qr_btn" data-tool="history" title="최근 입력 ${HISTORY_SIZE}개"><i class="fa-solid fa-clock-rotate-left"></i>&#8203;</div>`;
+    right.innerHTML = `<div class="menu_button stqa_qr_btn" data-tool="history" title="최근 입력"><i class="fa-solid fa-clock-rotate-left"></i>&#8203;</div>`;
     const list = document.createElement('div');
     list.className = 'stqa_qr_history';
     list.hidden = true;
@@ -165,6 +197,8 @@ function onInputPopup(dialog) {
     if (isOn('qrHistory')) {
         addTools(input);
     }
+    const chatId = SillyTavern.getContext().getCurrentChatId();
+    const answered = waitOf(run);
     let cancelled = false;
     dialog.addEventListener('click', (event) => {
         if (event.target.closest('.popup-button-cancel, .popup-button-close')) {
@@ -185,13 +219,14 @@ function onInputPopup(dialog) {
             return;
         }
         closing.disconnect();
+        answered();
         const value = input.value;
         if (run && run.answers[step] === null) {
             run.answers[step] = { value, confirmed: !cancelled };
         }
         // Only answers sent with OK go to the history (not what was typed and then cancelled)
         if (!cancelled && value.trim() && isOn('qrHistory')) {
-            remember(value);
+            remember(value, chatId);
         }
     });
     closing.observe(dialog, { attributes: true, attributeFilter: ['closing'] });
@@ -238,8 +273,8 @@ let lastRun = null;
 // ST's generation requests (any: a QR's, a translator's...) and how many are not answered yet
 const GENERATE_URL = /\/api\/(backends\/[\w-]+\/generate|novelai\/generate|horde\/generate)/;
 let pending = 0;
-// Set while the outermost counter hands a request on (see countRequests)
-let counting = false;
+// Set while a run's messages wait to be taken out (see takeBack)
+let settling = 0;
 
 async function drain(response) {
     try {
@@ -262,21 +297,20 @@ function countRequests() {
         return;
     }
     const fetchBefore = window.fetch;
-    counter = window.fetch = async function (...args) {
+    const newest = async function (...args) {
         // An older copy of this counter further down (another extension wrapped fetch over it, and
-        // this one went on top again): the request is counted once, by the outermost
-        if (counting || !(isOn('qrSwipe') || isOn('emptyReplyDelete')) || !GENERATE_URL.test(String(args[0]?.url ?? args[0] ?? ''))) {
+        // this one went on top again): the request is counted once, by the newest.
+        // Only around a run (it is going, or its messages wait to be taken out): any other
+        // request is left as it is, a reply of ST's own is not read a second time
+        if (counter !== newest || !(run || regenerating || settling) || !(isOn('qrSwipe') || isOn('emptyReplyDelete'))
+            || !GENERATE_URL.test(String(args[0]?.url ?? args[0] ?? ''))) {
             return fetchBefore.apply(this, args);
         }
         pending++;
         let response;
         try {
-            counting = true;
-            const request = fetchBefore.apply(this, args);
-            counting = false;
-            response = await request;
+            response = await fetchBefore.apply(this, args);
         } catch (error) {
-            counting = false;
             pending--;
             throw error;
         }
@@ -290,6 +324,25 @@ function countRequests() {
         }
         drain(copy).finally(() => pending--);
         return response;
+    };
+    counter = window.fetch = newest;
+}
+
+/**
+ * A wait of the run's begins (for the AI's answer, for an answer typed): the run itself posts
+ * nothing until it ends, so a message that comes meanwhile is someone else's (a reply ST was
+ * writing, another extension's). Returns what ends the wait; the run is marked then if the chat
+ * changed (see also quietRunEvents, which hears of most as they come).
+ */
+function waitOf(current) {
+    const { chat } = SillyTavern.getContext();
+    const size = chat.length;
+    const last = chat.at(-1);
+    current.waiting++;
+    current.waitFrom = size;
+    return () => {
+        current.waiting--;
+        (chat.length !== size || chat.at(-1) !== last) && (current.foreign = true);
     };
 }
 /**
@@ -306,7 +359,13 @@ function watchGenResults() {
         const callback = command.callback;
         command.callback = async function (...args) {
             const current = run;
-            const result = await callback.apply(this, args);
+            const answered = current ? waitOf(current) : null;
+            let result;
+            try {
+                result = await callback.apply(this, args);
+            } finally {
+                answered?.();
+            }
             if (current && typeof result === 'string' && !result.trim()) {
                 current.emptyAnswer = true;
                 // What the run posts from here on is not told to other extensions (a translator
@@ -339,8 +398,9 @@ async function answersIn() {
 const cameEmpty = (finished, added) => finished.emptyAnswer || added.some(message => !message.is_user && hasNothing(message));
 
 /**
- * A run's own messages taken back out (those very messages, from the last: never one the user
- * added meanwhile); never the user's to keep. False: another chat opened.
+ * A run's own messages taken back out (those very messages, from the last: never one added
+ * after the run; a run that others' messages may have come into is not handed here at all, see
+ * afterRun); never the user's to keep. False: another chat opened.
  */
 async function takeBack(messages, settle = true) {
     const context = SillyTavern.getContext();
@@ -349,7 +409,14 @@ async function takeBack(messages, settle = true) {
     }
     const chatId = context.getCurrentChatId();
     // (Not needed when no extension was told of the messages: see quietRunEvents)
-    settle && await answersIn();
+    if (settle) {
+        settling++;
+        try {
+            await answersIn();
+        } finally {
+            settling--;
+        }
+    }
     // Another chat opened meanwhile: nothing there is the run's
     if (context.getCurrentChatId() !== chatId) {
         return false;
@@ -394,6 +461,7 @@ async function markMadeMessage(started, chatId, finishedRun) {
         qr: finishedRun.qr.label,
         answers: finishedRun.answers.filter(Boolean),
     };
+    syncShownSwipe(made);
     await context.saveChat();
     refreshQrMessage();
     return true;
@@ -442,6 +510,7 @@ function nameRun(added, finished) {
     for (const message of unnamed) {
         message.extra ??= {};
         message.extra[SIDELEAF_SOURCE] = structuredClone(source);
+        syncShownSwipe(message);
     }
     return true;
 }
@@ -465,13 +534,14 @@ async function afterRun(started, chatId, finished, attempt) {
         tellEmpty('QR을 다시 실행', again ? attempt + 1 : 0, attempt);
         return again;
     }
-    // (Stopped by the user: 별지 names nothing after that either)
-    const named = !finished.stopped && nameRun(added, finished);
+    // (Stopped by the user: 별지 names nothing after that either; others' messages maybe among
+    // them: none is given this QR's name)
+    const named = !finished.stopped && !finished.foreign && nameRun(added, finished);
     const saved = await markMadeMessage(started, chatId, finished);
     named && !saved && await context.saveChat();
     return false;
 }
-/* ---------- swiping a QR message ---------- */
+/* ---------- a QR message's versions ---------- */
 
 /** ST swipes only replies that are shown and not small notes: the rest are swiped here. */
 const swipedHere = message => Boolean(message.is_user || message.is_system || message.extra?.isSmallSys);
@@ -532,7 +602,10 @@ async function swapWithMotion(messageId, forward, change) {
     const context = SillyTavern.getContext();
     const width = widthOf(messageId);
     await slide(messageId, '0px', `${forward ? -width : width}px`);
-    change();
+    // (false: not that message any more, nothing to draw)
+    if (change() === false) {
+        return;
+    }
     context.updateMessageBlock(messageId, context.chat[messageId]);
     showCount(messageId, context.chat[messageId]);
     await slide(messageId, `${forward ? width : -width}px`, '0px');
@@ -551,18 +624,25 @@ function quietRunEvents() {
     const quiet = new Set([eventTypes.MESSAGE_RECEIVED, eventTypes.MESSAGE_SENT, eventTypes.CHARACTER_MESSAGE_RENDERED, eventTypes.USER_MESSAGE_RENDERED].filter(Boolean));
     const emit = eventSource.emit;
     eventSource.emit = function (event, ...args) {
-        // From hiddenFrom (a QR message being made again) or run.quietFrom (after an empty /gen)
-        // (not once others' messages may be among the run's: those stay, and are told of)
-        const from = hiddenFrom ?? (run && !run.foreign ? run.quietFrom : null) ?? null;
-        if (from !== null && quiet.has(event) && args[0] != null && Number(args[0]) >= from) {
-            return Promise.resolve();
+        if (quiet.has(event) && args[0] != null) {
+            const index = Number(args[0]);
+            // A new message told of while the run waits (for the AI, for an answer typed) is not
+            // one the run posted: someone else's
+            run?.waiting > 0 && index >= run.waitFrom && (run.foreign = true);
+            // From hiddenFrom (a QR message being made again) or run.quietFrom (after an empty /gen)
+            // (not once others' messages may be among the run's: those stay, and are told of)
+            const from = run?.foreign ? null : hiddenFrom ?? run?.quietFrom ?? null;
+            if (from !== null && index >= from) {
+                return Promise.resolve();
+            }
         }
         return emit.call(this, event, ...args);
     };
 }
 
 function hideRunMessages() {
-    if (hiddenFrom === null) {
+    // (Others' messages may be among the run's: none more is put out of sight)
+    if (hiddenFrom === null || run?.foreign) {
         return;
     }
     document.querySelectorAll('#chat > .mes[mesid]').forEach((element) => {
@@ -576,10 +656,29 @@ function hideRunMessages() {
 // and write its text over another one
 let swiping = false;
 
+// What of a message's extra belongs to the one version on show (its translation, reasoning, size)
+const VERSION_KEYS = Object.freeze(['display_text', 'original_text_for_translation', 'reasoning', 'reasoning_duration', 'reasoning_signature', 'token_count']);
+
+/**
+ * Tells of a swipe made here (the chat is saved before). What a listener then puts on the message
+ * (an automatic translation, which its translator doesn't save) is saved too.
+ */
+async function tellSwiped(messageId, message) {
+    const context = SillyTavern.getContext();
+    const before = JSON.stringify(message.extra ?? {});
+    await context.eventSource.emit(context.eventTypes.MESSAGE_SWIPED, messageId);
+    if (context.chat[messageId] === message && JSON.stringify(message.extra ?? {}) !== before) {
+        await context.saveChat();
+    }
+}
+
 /** Shows another of the message's versions (for messages ST doesn't swipe), with ST's motion. */
 async function showSwipe(messageId, to) {
     const context = SillyTavern.getContext();
     const message = context.chat[messageId];
+    const chatId = context.getCurrentChatId();
+    // (Another chat opened while the message slid out: nothing is changed, saved or told of)
+    const here = () => context.getCurrentChatId() === chatId && context.chat[messageId] === message;
     ensureSwipes(message);
     const from = message.swipe_id ?? 0;
     if (to < 0 || to >= message.swipes.length || to === from) {
@@ -587,6 +686,9 @@ async function showSwipe(messageId, to) {
     }
     const mark = message.extra?.stqa_qr;
     await swapWithMotion(messageId, to > from, () => {
+        if (!here()) {
+            return false;
+        }
         // What was shown keeps any change made to it (ST does the same when swiping)
         message.swipes[from] = message.mes;
         message.swipe_info[from] = { ...message.swipe_info[from], extra: structuredClone(message.extra ?? {}) };
@@ -594,10 +696,16 @@ async function showSwipe(messageId, to) {
         message.swipe_id = to;
         message.mes = message.swipes[to];
         info.send_date && (message.send_date = info.send_date);
-        message.extra = { ...structuredClone(info.extra ?? message.extra ?? {}), stqa_qr: mark };
+        // (A version with no data of its own kept: the message's, without the other version's translation)
+        const extra = structuredClone(info.extra ?? message.extra ?? {});
+        info.extra || VERSION_KEYS.forEach(key => delete extra[key]);
+        message.extra = { ...extra, stqa_qr: mark };
     });
+    if (!here()) {
+        return;
+    }
     await context.saveChat();
-    await context.eventSource.emit(context.eventTypes.MESSAGE_SWIPED, messageId);
+    await tellSwiped(messageId, message);
 }
 
 /** Shows version `to` again after a try that came to nothing (the try's own "..." version goes). */
@@ -619,7 +727,7 @@ async function backTo(messageId, to) {
 /** A new last version of the message, "..." until the QR has made it. */
 function addPlaceholder(message, mark) {
     const extra = { ...structuredClone(message.extra ?? {}), stqa_qr: mark };
-    ['display_text', 'original_text_for_translation', 'reasoning', 'reasoning_duration', 'reasoning_signature', 'token_count'].forEach(key => delete extra[key]);
+    VERSION_KEYS.forEach(key => delete extra[key]);
     message.swipes.push('...');
     message.swipe_info.push({ send_date: message.send_date, extra: structuredClone(extra) });
     message.swipe_id = message.swipes.length - 1;
@@ -754,13 +862,15 @@ async function regenerateQrMessage(messageId) {
     }
     if (crashed || (!made && !keptEmpty)) {
         await backTo(messageId, previous);
+        // (What the run posted and took back was saved with the "..." version on show)
+        await context.saveChat();
         return;
     }
     made && fillLast(message, made, mark);
     context.updateMessageBlock(messageId, message);
     showCount(messageId, message);
     await context.saveChat();
-    await context.eventSource.emit(context.eventTypes.MESSAGE_SWIPED, messageId);
+    await tellSwiped(messageId, message);
 }
 /**
  * A swipe on a QR message: on its last version a swipe right runs the QR again (ST's would write
@@ -842,7 +952,7 @@ export function refreshQrMessage() {
         document.querySelectorAll('#chat .mes.last_mes').forEach(other => other.classList.remove('last_mes'));
         element.classList.add('last_mes');
     }
-    element?.classList.toggle('stqa_qr_own', Boolean(message?.extra?.stqa_qr && swipedHere(message)));
+    element?.classList.toggle('stqa_qr_own', Boolean(isOn('qrSwipe') && message?.extra?.stqa_qr && swipedHere(message)));
     document.body.classList.toggle('stqa_qr_swipe_on', isOn('qrSwipe'));
 }
 
@@ -901,10 +1011,16 @@ export function initQrInput() {
                 countRequests();
                 watchGenResults();
             }
-            // This run's own record (another run may start and end meanwhile)
-            const current = { set: this, qr, options: { ...options }, answers: [], emptyAnswer: false, startedAt: Date.now(), foreign: false };
-            run = current;
+            // Another run of the user's still going (a second QR tapped; ST stops the first one's
+            // script, which may post a last message yet): neither can tell its messages from the other's
+            const outer = run;
+            outer && (outer.foreign = true);
             const started = context.chat.length;
+            // This run's own record (another run may start and end meanwhile). `foreign`: others'
+            // messages may come among the run's (so it takes none back); a reply ST is writing as
+            // the run starts will. `waiting`: see waitOf
+            const current = { set: this, qr, options: { ...options }, answers: [], emptyAnswer: false, startedAt: Date.now(), waiting: 0, foreign: Boolean(outer) || isGenerating() };
+            run = current;
             const replaying = Boolean(answers);
             if (replaying) {
                 replay = answers.map(answer => ({ ...answer }));
@@ -914,8 +1030,10 @@ export function initQrInput() {
             try {
                 result = await execute.call(this, qr, options);
             } finally {
+                current.ended = true;
                 lastRun = current;
-                run === current && (run = null);
+                // (The run it started over goes on being the one asked for answers)
+                run === current && (run = outer && !outer.ended ? outer : null);
                 replaying && (replay = null);
                 watchPopups(Boolean(run));
             }

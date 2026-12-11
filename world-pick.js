@@ -82,6 +82,24 @@ async function goTo(entry, close) {
         toastr.info('답변을 만드는 중에는 이동할 수 없습니다.', TITLE);
         return;
     }
+    // A chat noted here may be gone since (deleted on another device, or with this feature off):
+    // opened by its name, ST would make a new chat under it. Not known to be there: not gone to
+    if (entry.chat) {
+        const response = await fetch('/api/characters/chats', { method: 'POST', headers: context.getRequestHeaders(), body: JSON.stringify({ avatar_url: entry.avatar, simple: true }) });
+        const listed = response.ok ? await response.json() : null;
+        if (!Array.isArray(listed)) {
+            toastr.warning('채팅 목록을 읽지 못해 이동하지 않았습니다.', TITLE);
+            return;
+        }
+        if (!listed.some(item => String(item?.file_name ?? '').replace(/\.jsonl$/, '') === entry.chat)) {
+            toastr.warning('그 채팅은 지금 없습니다.', TITLE);
+            moveChatNote(entry.avatar, entry.chat, null);
+            return;
+        }
+        if (isGenerating()) {
+            return;
+        }
+    }
     close?.();
     closeWorldDrawer();
     if (String(context.characterId) !== String(index) || context.groupId) {
@@ -98,8 +116,8 @@ async function goTo(entry, close) {
     }
 }
 
-/** A world's linked characters as small round avatars (the first few, then +n). */
-function avatarRow(entries, close) {
+/** A world's linked characters as small round avatars (the first few, then +n). `onAsk`: one was tapped. */
+function avatarRow(entries, onAsk) {
     const row = document.createElement('div');
     row.className = 'stqa_world_avatars';
     const context = SillyTavern.getContext();
@@ -114,10 +132,12 @@ function avatarRow(entries, close) {
         item.append(image);
         // Bound to one chat (not the whole character): marked
         entry.chat && item.insertAdjacentHTML('beforeend', '<i class="fa-solid fa-comment"></i>');
+        // Not gone to at once (small, and right under the row's own name: tapped by mistake on a
+        // phone, the chat changed): asked under the row first
         item.addEventListener('click', (event) => {
             event.preventDefault();
             event.stopPropagation();
-            goTo(entry, close).catch(error => console.error(`[${MODULE}] Going to a linked character failed`, error));
+            onAsk(entry);
         });
         row.append(item);
     }
@@ -151,7 +171,9 @@ function worldsHere() {
 const currentWorld = () => {
     const select = document.querySelector(SELECT);
     const option = select?.selectedOptions[0];
-    return option && option.value !== '' ? option.textContent.trim() : '';
+    // By its place in ST's list (ST writes the name into the option as HTML: a name with < or &
+    // reads back as other text)
+    return option && option.value !== '' ? worldNames()[Number(option.value)] ?? option.textContent.trim() : '';
 };
 
 /** Picks a world in the editor the way its dropdown does ('' closes the editor). */
@@ -196,7 +218,8 @@ async function openPicker() {
     const { Popup, POPUP_TYPE } = SillyTavern.getContext();
     // The open chat may have been bound to a world since it was opened
     noteChatWorld();
-    const links = linksByWorld();
+    // (Not shown: not gathered)
+    const links = getSettings().worldLinksShown === false ? new Map() : linksByWorld();
     const current = currentWorld();
     const here = worldsHere();
     const open = SillyTavern.getContext();
@@ -229,6 +252,20 @@ async function openPicker() {
     let tab = 'all';
     let popup = null;
     const close = () => popup?.complete(null);
+    // ST's own dropdown can go back to no world (its x, its first option): with this window in
+    // its place, this is the way
+    if (current) {
+        const none = document.createElement('div');
+        none.className = 'stqa_world_none menu_button menu_button_icon fa-solid fa-circle-xmark';
+        none.title = '선택 해제';
+        none.addEventListener('click', () => {
+            pick('');
+            close();
+        });
+        root.querySelector('.stqa_world_top').append(none);
+    }
+    // The avatar tapped, waiting for a yes: { world, entry }
+    let asking = null;
     const render = () => {
         const term = search.value.trim().toLowerCase();
         const stars = new Set(favorites());
@@ -247,8 +284,32 @@ async function openPicker() {
             star.title = '즐겨찾기';
             // Names come from files: set as text
             row.querySelector('.stqa_world_name').textContent = name;
-            const entries = links.get(name);
-            entries?.length && row.querySelector('.stqa_world_text').append(avatarRow(entries, close));
+            const entries = getSettings().worldLinksShown === false ? null : links.get(name);
+            entries?.length && row.querySelector('.stqa_world_text').append(avatarRow(entries, (entry) => {
+                asking = asking?.world === name && asking.entry === entry ? null : { world: name, entry };
+                render();
+                // (The yes under a row at the foot of the list would be out of sight)
+                list.querySelector('.stqa_world_ask')?.scrollIntoView({ block: 'nearest' });
+            }));
+            if (asking?.world === name && entries?.includes(asking.entry)) {
+                // Where it leads (a phone shows no tooltip), and the yes
+                const { entry } = asking;
+                const ask = document.createElement('div');
+                ask.className = 'stqa_world_ask';
+                ask.innerHTML = '<span></span><div class="menu_button" data-go="yes"><i class="fa-solid fa-arrow-right"></i>가기</div><div class="menu_button" data-go="no">취소</div>';
+                ask.querySelector('span').textContent = entry.chat ? `${entry.name} · ${entry.chat}` : entry.name;
+                ask.addEventListener('click', (event) => {
+                    event.stopPropagation();
+                    const choice = event.target.closest('[data-go]')?.dataset.go;
+                    if (choice === 'yes') {
+                        goTo(entry, close).catch(error => console.error(`[${MODULE}] Going to a linked character failed`, error));
+                    } else if (choice === 'no') {
+                        asking = null;
+                        render();
+                    }
+                });
+                row.querySelector('.stqa_world_text').append(ask);
+            }
             star.addEventListener('click', (event) => {
                 event.stopPropagation();
                 const kept = favorites().filter(other => other !== name);

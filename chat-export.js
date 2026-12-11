@@ -86,8 +86,23 @@ function openCharacter() {
     return context.groupId ? null : context.characters[context.characterId];
 }
 
+let exporting = false;
+
 /** Every chat of the character (the open one by default) in one zip file, downloaded. */
 export async function exportAllChats(character = openCharacter()) {
+    // (A second tap while the chats are being read: not gathered and downloaded twice)
+    if (exporting) {
+        return;
+    }
+    exporting = true;
+    try {
+        await exportEvery(character);
+    } finally {
+        exporting = false;
+    }
+}
+
+async function exportEvery(character) {
     const context = SillyTavern.getContext();
     if (!character) {
         toastr.info('캐릭터 채팅에서만 쓸 수 있습니다.', TITLE);
@@ -96,7 +111,11 @@ export async function exportAllChats(character = openCharacter()) {
     const headers = context.getRequestHeaders();
     // (Only the names: each chat is read in full below)
     const listed = await fetch('/api/characters/chats', { method: 'POST', headers, body: JSON.stringify({ avatar_url: character.avatar, simple: true }) });
-    const list = listed.ok ? Object.values(await listed.json()) : [];
+    if (!listed.ok) {
+        toastr.error('채팅 목록을 읽지 못했습니다.', TITLE);
+        return;
+    }
+    const list = Object.values(await listed.json());
     const names = list.map(item => item?.file_name).filter(Boolean).map(name => String(name).replace(/\.jsonl$/, ''));
     if (!names.length) {
         toastr.info('내보낼 채팅이 없습니다.', TITLE);
@@ -160,13 +179,15 @@ async function readZip(buffer) {
         const local = view.getUint32(at + 42, true);
         const name = decoder.decode(bytes.subarray(at + 46, at + 46 + nameLength));
         at += 46 + nameLength + extraLength + commentLength;
-        if (!/\.jsonl$/i.test(name) || (method !== 0 && method !== 8)) {
+        // (A Mac's zip holds a "._name" beside each file, under __MACOSX: not chats)
+        const baseName = name.split(/[\\/]/).pop();
+        if (!/\.jsonl$/i.test(name) || (method !== 0 && method !== 8) || baseName.startsWith('._') || /(^|[\\/])__MACOSX[\\/]/.test(name)) {
             continue;
         }
         const start = local + 30 + view.getUint16(local + 26, true) + view.getUint16(local + 28, true);
         const raw = bytes.subarray(start, start + size);
         const data = method === 0 ? raw : new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
-        files.push({ name: name.split('/').pop(), text: decoder.decode(data) });
+        files.push({ name: baseName, text: decoder.decode(data) });
     }
     return files;
 }

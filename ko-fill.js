@@ -361,7 +361,7 @@ const KO = Object.freeze({
     'Duration': '길이',
     'Short (4 seconds)': '짧게 (4초)',
     'Medium (8 seconds)': '보통 (8초)',
-    'Long (16 seconds)': '길게 (12초)',
+    'Long (16 seconds)': '길게 (16초)',
     'Rename workflow': '워크플로 이름 바꾸기',
     'Enables prompt enhancing (passes prompts through an LLM to add detail).': '프롬프트 보강을 켭니다(LLM을 거쳐 내용을 덧붙입니다).',
     'You can find your API key in the Stability AI dashboard.': 'API 키는 Stability AI 대시보드에서 찾을 수 있습니다.',

@@ -57,14 +57,20 @@ const WHY = Object.freeze({
 /** The chat's persona and the chat's date. */
 async function chatFacts(context, character, fileName) {
     const response = await fetch('/api/chats/get', { method: 'POST', headers: context.getRequestHeaders(), body: JSON.stringify({ ch_name: character.name, file_name: fileName, avatar_url: character.avatar }) });
-    const lines = response.ok ? await response.json() : [];
+    // (Not read: no names are offered, rather than ones made from a guess at the chat)
+    if (!response.ok) {
+        throw new Error(`The chat could not be read (HTTP ${response.status})`);
+    }
+    const lines = await response.json();
     const header = Array.isArray(lines) ? lines[0] : null;
     const found = personaOf(context, character, Array.isArray(lines) ? lines : []);
     const persona = cleanName(found.name);
     const fromName = fileName.match(DATE_PART)?.[1];
     const created = header?.create_date ?? (Array.isArray(lines) ? lines[1]?.send_date : null);
     const time = parseStTime(created, true);
-    return { persona, why: found.why, date: fromName ?? stDate(Number.isFinite(time) ? time : Date.now()) };
+    // A branch: by what ST notes in it, or by its name (as ST or this extension names one)
+    const branch = Boolean(header?.chat_metadata?.main_chat) || /^Branch(?: #\d+)?(?: - |$)/.test(fileName) || / - Branch #\d+$/.test(fileName);
+    return { persona, why: found.why, date: fromName ?? stDate(Number.isFinite(time) ? time : Date.now()), branch };
 }
 
 /** The name, or the name with (2), (3)... when another chat has it already. */
@@ -76,7 +82,22 @@ function freeName(name, taken, current) {
     return result;
 }
 
+// The window is being made or is up (a second tap while the chat is read would put up another)
+let renaming = false;
+
 async function renameFromList(fileName) {
+    if (renaming) {
+        return;
+    }
+    renaming = true;
+    try {
+        await askAndRename(fileName);
+    } finally {
+        renaming = false;
+    }
+}
+
+async function askAndRename(fileName) {
     const context = SillyTavern.getContext();
     const { Popup, POPUP_TYPE } = context;
     const character = context.characters[context.characterId];
@@ -84,19 +105,25 @@ async function renameFromList(fileName) {
         toastr.info('캐릭터 채팅에서만 쓸 수 있습니다.', TITLE);
         return;
     }
-    const [{ persona, why, date }, listed] = await Promise.all([
+    const [{ persona, why, date, branch }, listed] = await Promise.all([
         chatFacts(context, character, fileName),
-        fetch('/api/characters/chats', { method: 'POST', headers: context.getRequestHeaders(), body: JSON.stringify({ avatar_url: character.avatar, simple: true }) }).then(response => (response.ok ? response.json() : {})),
+        fetch('/api/characters/chats', { method: 'POST', headers: context.getRequestHeaders(), body: JSON.stringify({ avatar_url: character.avatar, simple: true }) }).then((response) => {
+            if (!response.ok) {
+                throw new Error(`The chat names could not be read (HTTP ${response.status})`);
+            }
+            return response.json();
+        }),
     ]);
     // Compared without case: a file system may take two such names as one file
     const taken = new Set(Object.values(listed).map(item => String(item?.file_name ?? '').replace(/\.jsonl$/, '').toLowerCase()));
     const charName = cleanName(character.name);
     const choices = [
         ['페르소나 이름', persona],
-        ['페르소나 이름 + 날짜', `${persona} - ${date}`],
+        ['페르소나 이름 + 날짜', persona && `${persona} - ${date}`],
         ['캐릭터 이름', charName],
-        ['캐릭터 이름 + 날짜', `${charName} - ${date}`],
-    ].filter(([, name]) => name).map(([label, name]) => [label, freeName(name, taken, fileName)]);
+        ['캐릭터 이름 + 날짜', charName && `${charName} - ${date}`],
+    // (A branch keeps saying so in front, as its name did)
+    ].filter(([, name]) => name).map(([label, name]) => [label, freeName(branch ? `Branch - ${name}` : name, taken, fileName)]);
 
     const content = document.createElement('div');
     content.className = 'stqa_rename_pick';
@@ -183,7 +210,7 @@ export function applyChatName() {
 }
 
 export function initChatName() {
-    // The automatic renaming of v2.11.0 is gone
+    // The automatic renaming of an earlier version is gone: so is its setting
     delete getSettings().chatNamePersona;
     const list = document.getElementById(LIST_ID);
     if (list) {

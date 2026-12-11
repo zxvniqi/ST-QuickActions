@@ -1,6 +1,6 @@
 // Character list: a ★ (favorite) and a tag button on each character, so neither needs the
 // character opened. Tags are ST's own (same list, same filters).
-import { isOn } from './settings.js';
+import { MODULE, isOn } from './settings.js';
 // Whole modules, not names: one ST renames leaves the rest of this extension loading
 import * as tagsApi from '../../../tags.js';
 import * as filters from '../../../filters.js';
@@ -29,7 +29,7 @@ async function toggleFav(character) {
     try {
         await saveFav(character);
     } catch (error) {
-        console.error('[편의성 모음] Favorite failed', error);
+        console.error(`[${MODULE}] Favorite failed`, error);
         toastr.error('즐겨찾기를 바꾸지 못했습니다.', TITLE);
     } finally {
         favSaving.delete(character.avatar);

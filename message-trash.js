@@ -153,8 +153,12 @@ function chatOfKey(key) {
     return { kind: key[0], owner: rest.slice(0, cut), chat: rest.slice(cut + 1) };
 }
 
+// A name a trash file can have (the index is in the settings, which may come from anywhere:
+// no other file of the user's is asked for or deleted on its word)
+const TRASH_FILE = /^stqa-trash-[a-z0-9-]+\.json$/;
+
 /** Every file a chat's trash may be in: the one the index names (older ones were named by time) and its own. */
-const filesOf = key => [...new Set([getSettings().trashIndex?.[key]?.file, fileFor(key)].filter(Boolean))];
+const filesOf = key => [...new Set([getSettings().trashIndex?.[key]?.file, fileFor(key)].filter(name => TRASH_FILE.test(name ?? '')))];
 
 /** A trash file's items; null if it isn't there or is another chat's (a file says whose it is). */
 async function readFile(file, key) {
@@ -322,6 +326,13 @@ function writePending(list) {
     }
 }
 
+/** What the browser kept for this account and `gone` names is taken out (the trash it was for is being taken away). */
+const dropPending = (gone) => {
+    const list = readPending();
+    const left = list.filter(entry => (entry.user ?? 'default-user') !== userHandle() || !gone(entry));
+    left.length < list.length && writePending(left);
+};
+
 /** Puts `item` into a chat's trash, unless it is there already. */
 function addItem(key, chat, item) {
     return addToTrash(key, chat, items => items.some(other => other.id === item.id) || items.push(item))
@@ -457,7 +468,7 @@ function onSwipeDeleted(data) {
     const message = context.chat[Number(data?.messageId)];
     const before = message && swipeShadow.get(message);
     const swipeId = Number(data?.swipeId);
-    if (message && Array.isArray(message.swipes)) {
+    if (message && Array.isArray(message.swipes) && isOn('messageTrash')) {
         swipeShadow.set(message, swipesOf(message));
     }
     const chat = openChat();
@@ -560,7 +571,8 @@ function restoreSwipes(chat, item, swipes) {
     };
     delete message.stqaOwnSwipes;
     first.send_date && (message.send_date = first.send_date);
-    first.extra && (message.extra = copy(first.extra));
+    // (As ST gives a message its swipe's: the copy's own may be another swipe's translation)
+    message.extra = copy(first.extra ?? {});
     const found = item.anchor === null ? -1 : findAnchor(chat, item.anchor, item.index - 1);
     const at = item.anchor === null ? 0 : found === -1 ? Math.min(item.index, chat.length) : found + 1;
     chat.splice(at, 0, message);
@@ -921,6 +933,7 @@ async function openTrash() {
 /** Every chat's trash taken away (the feature switched off and the user said so). */
 function clearAll() {
     return queued(async () => {
+        dropPending(() => true);
         const settings = getSettings();
         for (const key of Object.keys(settings.trashIndex ?? {})) {
             // A file that won't go stays in the index (it would come back when its chat is opened)
@@ -969,6 +982,11 @@ export async function withOwnChatDeletes(task) {
 /** The trash of one chat taken away (`kind`: 'c' character, 'g' group), also when the index lost it. */
 export function forgetChat(kind, owner, name) {
     const key = `${kind}:${owner}:${stripExtension(name)}`;
+    dropPending(entry => entry.key === key);
+    // (Switched off and no trash of it known: the server is not asked to delete one)
+    if (!isOn('messageTrash') && !getSettings().trashIndex?.[key]) {
+        return Promise.resolve();
+    }
     return queued(() => writeTrash(key, []));
 }
 
@@ -991,6 +1009,10 @@ function onRenamed({ avatarId, groupId, oldFileName, newFileName } = {}) {
     }
     const oldKey = `${kind}:${owner}:${stripExtension(oldFileName)}`;
     const newKey = `${kind}:${owner}:${stripExtension(newFileName)}`;
+    // (Switched off and no trash of it known: the server is not asked for one)
+    if (!isOn('messageTrash') && !getSettings().trashIndex?.[oldKey]) {
+        return;
+    }
     // Moved into the file named after the new name (written first, the old one goes after)
     queued(async () => {
         const items = await readTrash(oldKey);
@@ -1067,6 +1089,10 @@ export function initMessageTrash() {
     eventSource.on(eventTypes.CHAT_CHANGED, showCount);
     // Leaving the page: what is being gathered goes now (as far as the page lets it)
     window.addEventListener('pagehide', () => batch && flush(true));
+    // (What the browser kept longer ago than any trash keeps: no account came back for it)
+    const kept = readPending();
+    const fresh = kept.filter(entry => entry.item?.deleted > Date.now() - 30 * DAY);
+    fresh.length < kept.length && writePending(fresh);
     isOn('messageTrash') && sendPending();
     eventSource.on(eventTypes.CHAT_DELETED, name => onChatDeleted('c', name));
     eventSource.on(eventTypes.GROUP_CHAT_DELETED, name => onChatDeleted('g', name));
@@ -1078,12 +1104,18 @@ export function initMessageTrash() {
         const item = document.createElement('a');
         item.id = OPTION_ID;
         item.innerHTML = '<i class="fa-lg fa-solid fa-trash-can-arrow-up"></i><span>휴지통</span>';
+        // (Tapped again before its window is up, which waits for the server: still one window)
+        let open = false;
         item.addEventListener('click', () => {
             // Close the Options menu the way its own button does
             if (document.getElementById('options')?.style.display !== 'none') {
                 document.getElementById('options_button')?.click();
             }
-            openTrash().catch(error => console.error(`[${MODULE}] Trash failed`, error));
+            if (open) {
+                return;
+            }
+            open = true;
+            openTrash().catch(error => console.error(`[${MODULE}] Trash failed`, error)).finally(() => (open = false));
         });
         menu.append(item);
     }

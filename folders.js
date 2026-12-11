@@ -159,7 +159,9 @@ function enableMemberDrag(area, container) {
     const folderAt = (spot, item, skip) => {
         const before = near(spot, 'previousElementSibling', skip);
         if (isHeader(before)) {
-            return before.dataset.folderId;
+            // (Under a folded folder's row its scripts are out of sight: set down there, a script
+            // stays out of the folder, where it can be seen)
+            return before.classList.contains(FOLDED_CLASS) ? null : before.dataset.folderId;
         }
         const folder = folderIdOf(before);
         return folder && (folder === folderIdOf(near(spot, 'nextElementSibling', skip)) || folder === folderIdOf(item)) ? folder : null;
@@ -219,6 +221,12 @@ function enableMemberDrag(area, container) {
             (members.at(-1) ?? dropped).after(item);
         } else {
             target = folderAt(item, item, [item]);
+            // Right under a folded folder's row: past its scripts (unseen there), not between the
+            // row and them
+            const above = item.previousElementSibling;
+            if (isHeader(above) && above.classList.contains(FOLDED_CLASS)) {
+                [...container.querySelectorAll(`:scope > [${MEMBER_ATTR}="${CSS.escape(above.dataset.folderId)}"]`)].filter(member => member !== item).at(-1)?.after(item);
+            }
         }
         if (target !== folderIdOf(item)) {
             const { key } = config.describe(item);
@@ -412,13 +420,6 @@ export function applyFolders(area) {
     }
 }
 
-// The order is never saved after the fact, only in the drop itself (enableMemberDrag). Another
-// extension may keep its own scripts where it wants them: putting a folder's scripts back together
-// and saving each time the list is drawn had the two saving over each other without end.
-function keepTogether(area) {
-    applyFolders(area);
-}
-
 /**
  * A regex script moved with ST's own ☰ while no chat is open: ST saves the order and loads the chat
  * again, which takes the start screen away (what is left looks like a chat with the assistant).
@@ -474,7 +475,11 @@ function watch(area) {
         // flashing open, the folder rows gone for a moment). And once more when the drawing has settled
         applyFolders(area);
         clearTimeout(timer);
-        timer = setTimeout(() => keepTogether(area), 50);
+        // (Drawn only: the order is never saved after the fact, only in the drop itself, see
+        // enableMemberDrag. Another extension may keep its own scripts where it wants them: putting
+        // a folder's scripts back together and saving each time the list is drawn had the two
+        // saving over each other without end)
+        timer = setTimeout(() => applyFolders(area), 50);
     });
     const attach = () => {
         for (const selector of config.containers) {

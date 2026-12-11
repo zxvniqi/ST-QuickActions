@@ -1,16 +1,18 @@
 // "채팅 단어 바꾸기" in the Options menu: one word or phrase replaced in every message of the
 // open chat (e.g. a year in a status panel, 2024 → 2205). Covers the other replies (swipes)
 // and translations shown in place of the original. Plain text, not a pattern; as a word of its
-// own only (between spaces) if asked, and in a range of messages if given. The places it
+// own only (not part of a longer word or number) if asked, and in a range of messages if given. The places it
 // would change are shown before anything is changed (each can be left out by unticking it), and a
 // change can be taken back until the page is reloaded (its notice, or the list in the window).
 import { MODULE, isOn } from './settings.js';
-import { isGenerating, atStartScreen } from './util.js';
+import { isGenerating, atStartScreen, syncShownSwipe } from './util.js';
 
 const OPTION_ID = 'stqa_option_replace';
 const TITLE = '편의성 모음';
 // Text shown around each place in the preview
 const AROUND = 18;
+// Rows of the preview made in one go
+const PREVIEW_BATCH = 300;
 
 // Changes made since the page was loaded, newest last: { chatId, word, replacement, count, changes }
 const done = [];
@@ -129,7 +131,8 @@ function previewOf(chat, word, options) {
  * to leave it out (`skipped`: the ids left out; `onPick` is told when one is ticked or unticked).
  */
 function drawPreview(list, places, replacement, skipped, onPick) {
-    list.replaceChildren(...places.map(({ id, index, name, label, before, after }) => {
+    const turn = (list.stqaDrawn = (list.stqaDrawn ?? 0) + 1);
+    const rowOf = ({ id, index, name, label, before, after }) => {
         const row = document.createElement('label');
         row.className = 'stqa_replace_row';
         row.innerHTML = '<input type="checkbox"><span class="stqa_replace_body"><span class="stqa_replace_where"></span><span class="stqa_replace_text"><span></span><del></del><ins></ins><span></span></span></span>';
@@ -149,7 +152,18 @@ function drawPreview(list, places, replacement, skipped, onPick) {
         parts[2].textContent = replacement;
         parts[3].textContent = after;
         return row;
-    }));
+    };
+    list.replaceChildren();
+    // A few hundred at a time (a common letter in a long chat is found tens of thousands of times:
+    // made all at once, the rows freeze a phone); a newer drawing ends this one
+    const add = (from) => {
+        if (list.stqaDrawn !== turn) {
+            return;
+        }
+        list.append(...places.slice(from, from + PREVIEW_BATCH).map(rowOf));
+        from + PREVIEW_BATCH < places.length && requestAnimationFrame(() => add(from + PREVIEW_BATCH));
+    };
+    add(0);
 }
 
 /**
@@ -207,6 +221,8 @@ async function undo(record) {
     let kept = 0;
     // The places taken back: [index, path, text]
     const places = [];
+    // Messages whose text or translation on show was taken back
+    const shownChanged = new Set();
     for (const { index, sentAt, path, before, after } of record.changes) {
         const message = context.chat[index];
         // The same message (its time may be another reply's now, after a swipe), still as the change left it
@@ -214,6 +230,7 @@ async function undo(record) {
         if (message && times.includes(sentAt) && getText(message, path) === after && setText(message, path, before)) {
             restored++;
             places.push([index, path, before]);
+            (path === 'mes' || path === 'extra.display_text') && shownChanged.add(message);
             // The swipe on show (another one may be on show than when the words were replaced):
             // the message's own text follows it, or ST would write the old text back over the swipe
             const shown = message.swipe_id ?? 0;
@@ -228,6 +245,9 @@ async function undo(record) {
             kept++;
         }
     }
+    // Their copy among the swipes follows (one made since the words were replaced still has the
+    // replaced text, and ST would bring it back); after all places, each compared as the change left it
+    shownChanged.forEach(message => syncShownSwipe(message));
     const at = done.indexOf(record);
     done.splice(at, 1);
     if (!restored) {
@@ -247,7 +267,15 @@ async function undo(record) {
     toastr.success(kept ? `되돌렸습니다. (그 뒤 바뀐 ${kept}곳은 그대로)` : '되돌렸습니다.', TITLE);
 }
 
-const runUndo = record => undo(record).catch(error => console.error(`[${MODULE}] Undoing failed`, error));
+// One at a time: each saves the chat and loads it again
+let undoing = false;
+const runUndo = (record) => {
+    if (undoing) {
+        return;
+    }
+    undoing = true;
+    undo(record).catch(error => console.error(`[${MODULE}] Undoing failed`, error)).finally(() => (undoing = false));
+};
 
 async function openReplace() {
     const context = SillyTavern.getContext();
@@ -365,7 +393,10 @@ async function openReplace() {
     popup = new Popup(content, POPUP_TYPE.CONFIRM, '', { okButton: '바꾸기', cancelButton: '취소' });
     const shown = popup.show();
     setTimeout(() => field('find').focus());
-    if (!await shown) {
+    const confirmed = await shown;
+    // (A search still waiting for the typing to pause: the window is closed)
+    clearTimeout(timer);
+    if (!confirmed) {
         return;
     }
     // Another chat opened, or a reply started, while the window was up: nothing is touched
@@ -407,15 +438,9 @@ async function openReplace() {
         if (!changed) {
             return;
         }
-        // The reply on show is kept twice (as the message and as its swipe): both say the same
-        const shown = message.swipe_id ?? 0;
-        if (Array.isArray(message.swipes) && typeof message.swipes[shown] === 'string') {
-            message.swipes[shown] = message.mes;
-        }
-        const info = message.swipe_info?.[shown]?.extra;
-        if (info && typeof info.display_text === 'string' && typeof message.extra?.display_text === 'string') {
-            info.display_text = message.extra.display_text;
-        }
+        // The reply on show is kept twice (as the message and as its swipe): both say the same,
+        // its translation too (ST's translator writes that on the message only)
+        syncShownSwipe(message);
     });
     const changes = [];
     for (const [place, after] of textsOf(chat)) {

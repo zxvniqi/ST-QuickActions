@@ -50,7 +50,8 @@ async function deleteMessageAt(messageId) {
         && !message.is_user
         && swipeCount > 1
         && messageId === chat.length - 1
-        && message.swipe_id !== undefined;
+        // (One of the swipes there are: ST refuses any other number)
+        && Number.isInteger(message.swipe_id) && message.swipe_id >= 0 && message.swipe_id < swipeCount;
 
     await context.deleteMessage(messageId, canDeleteSwipe ? message.swipe_id : undefined, askConfirmation);
 }

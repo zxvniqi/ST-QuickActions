@@ -560,6 +560,10 @@ function toastKorean(text) {
     if (found !== undefined) {
         return found;
     }
+    // Every pattern has English in it; a very long text (an API's error) is none of these notices
+    if (trimmed.length > 1000 || !/[A-Za-z]/.test(trimmed)) {
+        return text;
+    }
     for (const { regex, order, korean } of patterns) {
         const match = trimmed.match(regex);
         if (match) {

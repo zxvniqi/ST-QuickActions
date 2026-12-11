@@ -120,7 +120,7 @@ function saveLinks() {
     }, 500);
 }
 
-// Characters whose notes changed while every chat is being read (the read may be older for them)
+// Chats whose notes changed while every chat is being read (the read may be older for them): [character avatar, chat]
 let touchedWhileScanning = null;
 
 // persona id → character avatars whose chats are held to it (worked out again after a change)
@@ -148,7 +148,7 @@ function noteChat(avatar, file, persona) {
     if (!avatar || !chat || (links[avatar]?.[chat] ?? null) === (persona || null)) {
         return false;
     }
-    touchedWhileScanning?.add(avatar);
+    touchedWhileScanning?.push([avatar, chat]);
     if (persona) {
         (links[avatar] ??= {})[chat] = persona;
     } else {
@@ -202,7 +202,7 @@ function scanChatLinks() {
         return scanning;
     }
     scanTriedAt = Date.now();
-    touchedWhileScanning = new Set();
+    touchedWhileScanning = [];
     scanning = (async () => {
         const context = SillyTavern.getContext();
         const avatars = [...new Set((context.characters ?? []).map(character => character?.avatar).filter(Boolean))];
@@ -215,7 +215,8 @@ function scanChatLinks() {
         const failed = new Set();
         let next = 0;
         const worker = async () => {
-            while (next < avatars.length) {
+            // (Switched off meanwhile: no more is asked of the server)
+            while (next < avatars.length && isOn('personaTools')) {
                 const avatar = avatars[next++];
                 try {
                     const response = await fetch('/api/characters/chats', {
@@ -239,6 +240,11 @@ function scanChatLinks() {
             }
         };
         await Promise.all(Array.from({ length: SCAN_AT_ONCE }, worker));
+        // (Stopped halfway: what was known stays, read again once it is on)
+        if (!isOn('personaTools')) {
+            scanTriedAt = 0;
+            return;
+        }
         // Most of them unreadable (the server busy or away): what was known stays, tried again later
         if (failed.size > avatars.length / 2) {
             return;
@@ -247,9 +253,16 @@ function scanChatLinks() {
         for (const avatar of failed) {
             before[avatar] && (found[avatar] = before[avatar]);
         }
-        // Notes made while reading are newer than what was read
-        for (const avatar of touchedWhileScanning) {
-            before[avatar] ? (found[avatar] = before[avatar]) : delete found[avatar];
+        // Notes made while reading are newer than what was read (those chats only: the character's
+        // other chats are as read)
+        for (const [avatar, chat] of touchedWhileScanning) {
+            const persona = before[avatar]?.[chat];
+            if (persona) {
+                (found[avatar] ??= {})[chat] = persona;
+            } else if (found[avatar]) {
+                delete found[avatar][chat];
+                Object.keys(found[avatar]).length || delete found[avatar];
+            }
         }
         localLinks = { at: Date.now(), links: found };
         linksChanged();
@@ -311,11 +324,15 @@ function decorate() {
                 // (Only when it is not there: adding it again is a change the list's observer hears,
                 // and it would draw everything anew on every frame)
                 description.classList.contains('stqa_persona_memo') || description.classList.add('stqa_persona_memo');
+                // (ST greys its "no description" line: a memo in its place is not that)
+                description.classList.contains('text_muted') && description.classList.remove('text_muted');
             } else if (description.classList.contains('stqa_persona_memo')) {
-                // The memo went: ST's own text again (as it writes it)
+                // The memo went: ST's own text again (as it writes it: three lines at least, greyed when there is none)
                 const own = power.persona_descriptions?.[id]?.description;
-                description.textContent = own || list.getAttribute('no_desc_text') || '';
+                const text = own || list.getAttribute('no_desc_text') || '';
+                description.textContent = text.split('\n').length < 3 ? `${text}\n\xa0\n\xa0` : text;
                 description.classList.remove('stqa_persona_memo');
+                own || description.classList.add('text_muted');
             }
         }
         const connected = on ? connectionsOf(id) : [];
@@ -640,7 +657,11 @@ function hookFilter() {
         const term = String(document.getElementById('persona_search_bar')?.value ?? '').trim().toLowerCase();
         if (term) {
             const found = new Set(result);
-            result = [...result, ...data.filter(id => !found.has(id) && String(memos()[id] ?? '').toLowerCase().includes(term))];
+            const byMemo = data.filter(id => !found.has(id) && String(memos()[id] ?? '').toLowerCase().includes(term));
+            // Given a score (the last place): ST orders what a search found by score, and ones
+            // with none would leave that order to chance
+            byMemo.length && filter.cacheScores?.('persona_search', new Map(byMemo.map(id => [id, 1])));
+            result = [...result, ...byMemo];
         }
         if (shownFolder === HERE) {
             const here = new Set(connectedHere());
@@ -679,7 +700,8 @@ export function initPersonaTools() {
     // ST draws the rows anew on every page, search and selection
     let scheduled = false;
     const observer = new MutationObserver(() => {
-        if (scheduled) {
+        // (Off: the rows ST draws have nothing of ours to bring up to date)
+        if (scheduled || !isOn('personaTools')) {
             return;
         }
         scheduled = true;
@@ -701,6 +723,9 @@ export function initPersonaTools() {
     // The persona in use changes with the chat (connections, locks)
     // and the chip of the open chat's character with it
     eventSource.on(eventTypes.CHAT_CHANGED, () => setTimeout(() => {
+        if (!isOn('personaTools')) {
+            return;
+        }
         noteOpenChat();
         syncMemoBox();
         drawBar();

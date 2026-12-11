@@ -156,13 +156,17 @@ export function enableDragging(listElement, onReorder, lists = () => [listElemen
         };
         // Listen on the document (not pointer capture), so the drag keeps working wherever the
         // finger goes and with any input type
-        const onEnd = () => {
+        const onEnd = (endEvent) => {
             document.removeEventListener('pointermove', onMove);
             document.removeEventListener('pointerup', onEnd);
             document.removeEventListener('pointercancel', onEnd);
             if (dragging) {
                 row.classList.remove('stqa_dragging');
                 reorder();
+                return;
+            }
+            // (A touch the system took away is no tap)
+            if (endEvent.type === 'pointercancel') {
                 return;
             }
             // A tap on ≡: picks this row (or lets it go). The click that follows the tap is the

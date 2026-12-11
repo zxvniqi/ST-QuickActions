@@ -2,7 +2,7 @@
 // save step): drag ≡ to reorder (the order of the prompt list this extension opens), tick
 // prompts to delete them or put them in / take them out of a folder, and make / rename / remove
 // folders. Folder chips at the top narrow the list; "전체" shows everything.
-import { getSettings } from './settings.js';
+import { MODULE, getSettings } from './settings.js';
 import { escapeHtml } from './util.js';
 import { getFolders, saveFolders, listAreaItems } from './folders.js';
 import { enableDragging } from './layout-editor.js';
@@ -157,7 +157,7 @@ export async function openPresetManager() {
                 try {
                     (await manager.deletePreset(name)) ? deleted.push(name) : failed++;
                 } catch (error) {
-                    console.error(`[${TITLE}] Deleting a prompt failed`, error);
+                    console.error(`[${MODULE}] Deleting a prompt failed`, error);
                     failed++;
                 }
             }
@@ -385,5 +385,14 @@ export async function openPresetManager() {
         }
     };
     render();
-    await new Popup(content, POPUP_TYPE.TEXT, '', { okButton: '닫기', allowVerticalScrolling: true }).show();
+    // A prompt renamed while the window is up (a file put in its place from its row here, or that
+    // undone): listed under the name it has now
+    const { eventSource, eventTypes } = SillyTavern.getContext();
+    const onRenamed = () => render();
+    eventTypes.PRESET_RENAMED && eventSource.on(eventTypes.PRESET_RENAMED, onRenamed);
+    try {
+        await new Popup(content, POPUP_TYPE.TEXT, '', { okButton: '닫기', allowVerticalScrolling: true }).show();
+    } finally {
+        eventTypes.PRESET_RENAMED && eventSource.removeListener(eventTypes.PRESET_RENAMED, onRenamed);
+    }
 }

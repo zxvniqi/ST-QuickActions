@@ -196,6 +196,7 @@ body:not(.stqa_delete_on) .stqa_mes_delete {
     display: flex;
     flex-direction: column;
     gap: 8px;
+    height: min(680px, calc(100vh - 150px));
     height: min(680px, calc(100dvh - 150px));
     text-align: left;
 }
@@ -1547,7 +1548,7 @@ body:not(.stqa_to_bottom_on) .stqa_mes_to_bottom {
     color: var(--SmartThemeQuoteColor);
 }
 
-/* QR input popup: 삭제 / 복사 / 기록 at the top right of the input box */
+/* QR input popup: 삭제 / 복사 / 기록 (placed at the two ends of the OK / Cancel row further down) */
 .stqa_qr_tools {
     display: flex;
     justify-content: flex-end;
@@ -1572,6 +1573,14 @@ body:not(.stqa_to_bottom_on) .stqa_mes_to_bottom {
     align-items: center;
     border: 1px solid var(--SmartThemeBorderColor);
     border-radius: 8px;
+}
+
+/* Which list an answer is from (any QR's / this chat's own) */
+.stqa_qr_history_mark {
+    flex: none;
+    margin-left: 10px;
+    font-size: 0.8em;
+    opacity: 0.5;
 }
 
 .stqa_qr_history_text {
@@ -1926,8 +1935,7 @@ div.stqa_folder_header:not(.list-group-item) {
     transition: transform 0.15s;
 }
 
-.stqa_folder_header.stqa_folded .stqa_folder_caret,
-.stqa_folder.stqa_folded > .stqa_folder_header .stqa_folder_caret {
+.stqa_folder_header.stqa_folded .stqa_folder_caret {
     transform: rotate(-90deg);
 }
 
@@ -4346,6 +4354,7 @@ body.stqa_backup_view_on button.menu_button:has(> .fa-box-open) > .fa-chevron-up
    laid out for that width don't wrap) */
 @media (max-width: 1000px) {
     .popup:has(.stqa_ext_popup) {
+        width: calc(100vw - 8px) !important;
         width: calc(100dvw - 8px) !important;
         max-width: none !important;
         margin-inline: auto !important;
@@ -4594,6 +4603,67 @@ body.stqa_world_pick_on #world_editor_select + .select2 {
     opacity: 0.6;
 }
 
+/* An avatar was tapped: where it leads, and the yes, under the row's name */
+.stqa_world_ask {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin-top: 6px;
+    font-size: 0.9em;
+    cursor: default;
+}
+
+.stqa_world_ask span {
+    flex: 1 1 100%;
+    min-width: 0;
+    opacity: 0.8;
+    overflow-wrap: anywhere;
+}
+
+.stqa_world_ask .menu_button {
+    margin: 0;
+    width: auto;
+    padding: 3px 10px;
+    gap: 5px;
+}
+
+.stqa_world_ask .menu_button[data-go="yes"] {
+    border-color: var(--SmartThemeQuoteColor);
+    font-weight: 600;
+}
+
+/* 새 채팅 이름: the name box in ST's "Start new chat?" window (and the chat list window's own) */
+.stqa_new_name {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 8px 0 10px;
+    text-align: left;
+}
+
+.stqa_new_name_choices {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.stqa_new_name_choice {
+    padding: 5px 10px;
+    border: 1px solid color-mix(in srgb, var(--SmartThemeBorderColor) 70%, transparent);
+    border-radius: 6px;
+    cursor: pointer;
+}
+
+.stqa_new_name_choice small {
+    display: block;
+    opacity: 0.6;
+}
+
+.stqa_new_name_choice span {
+    overflow-wrap: anywhere;
+}
+
 /* Personas: the memo box by the name, connected characters by each name in the list, folder chips */
 #stqa_persona_memo {
     margin: 4px 0 8px;
@@ -4775,7 +4845,8 @@ i.stqa_persona_link {
     min-width: 0;
 }
 
-.stqa_world_top .stqa_world_sort {
+.stqa_world_top .stqa_world_sort,
+.stqa_world_top .stqa_world_none {
     flex: none;
     margin: 0;
 }
@@ -4817,7 +4888,9 @@ body:not(.stqa_chat_sort_on) .stqa_chat_sort.stqa_world_sort {
     flex: 1;
     width: 100%;
     min-height: 0;
-    height: calc(100dvh - 240px) !important;
+    /* (A screen too short for it, sideways or with the keyboard up: not squeezed to nothing) */
+    height: max(140px, calc(100vh - 240px)) !important;
+    height: max(140px, calc(100dvh - 240px)) !important;
     max-height: none !important;
     overflow-y: auto !important;
     resize: none;
@@ -5070,8 +5143,10 @@ body:not(.stqa_chat_sort_on) .stqa_chat_sort.stqa_world_sort {
     color: var(--stqa-ink);
     display: flex;
     flex-direction: column;
+    height: min(700px, calc(100vh - 150px));
     height: min(700px, calc(100dvh - 150px));
     /* (A short screen, or a keyboard up: smaller rather than out of the screen) */
+    min-height: min(320px, calc(100vh - 150px));
     min-height: min(320px, calc(100dvh - 150px));
     container-type: inline-size;
 }
@@ -6032,6 +6107,6 @@ body:not(.stqa_chat_sort_on) .stqa_chat_sort.stqa_world_sort {
 
 /* Chat list window: with the buttons added to its top row, a narrow screen left ST's search box a
    sliver. It keeps a width worth typing in, and goes to the next line when there is no room */
-#shadow_select_chat_popup .flex-container:has(> .stqa_chat_io, > .stqa_chat_sort) > #select_chat_search {
+#shadow_select_chat_popup .flex-container:has(> .stqa_chat_sort) > #select_chat_search {
     min-width: 110px;
 }

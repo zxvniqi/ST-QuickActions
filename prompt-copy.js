@@ -39,7 +39,8 @@ function addButtons() {
     markPicked();
     markFresh();
     // ··· holds 교체 too: there while either is on
-    const on = isOn('promptCopy') || isOn('promptReplace');
+    const menuOn = isOn('promptCopy');
+    const on = menuOn || isOn('promptReplace');
     // 가져오기, right after ✚ (the footer is drawn anew with the list)
     const footer = document.querySelector(`#${PREFIX}prompt_manager .${PREFIX}prompt_manager_footer`);
     const importButton = document.getElementById(IMPORT_ID);
@@ -56,21 +57,29 @@ function addButtons() {
     for (const row of list.querySelectorAll(`li.${PREFIX}prompt_manager_prompt[data-pm-identifier]`)) {
         const controls = row.querySelector('.prompt_manager_prompt_controls');
         const old = controls?.querySelector(`.${BUTTON_CLASS}`);
-        if (!controls || on === Boolean(old)) {
+        if (!controls || (!on && !old)) {
             continue;
         }
         if (!on) {
             old.remove();
             continue;
         }
-        const button = document.createElement('span');
-        button.className = `${BUTTON_CLASS} fa-solid fa-ellipsis fa-xs`;
-        button.title = '더 보기';
-        // Always in front of the pencil's place (ST keeps an empty slot there when there is no
-        // pencil), so it lines up from row to row
-        const slots = [...controls.children];
-        const edit = controls.querySelector('.prompt-manager-edit-action') ?? (slots.length >= 3 ? slots.at(-2) : null);
-        edit ? edit.before(button) : controls.prepend(button);
+        let button = old;
+        if (!button) {
+            button = document.createElement('span');
+            button.className = `${BUTTON_CLASS} fa-solid fa-ellipsis fa-xs`;
+            button.title = '더 보기';
+            // Always in front of the pencil's place (ST keeps an empty slot there when there is no
+            // pencil), so it lines up from row to row
+            const slots = [...controls.children];
+            const edit = controls.querySelector('.prompt-manager-edit-action') ?? (slots.length >= 3 ? slots.at(-2) : null);
+            edit ? edit.before(button) : controls.prepend(button);
+        }
+        // Only 교체 on: a marker's menu would be empty, so its button keeps its place unseen
+        const unseen = !menuOn && !copyable(manager().getPromptById(row.dataset.pmIdentifier)) ? 'hidden' : '';
+        if (button.style.visibility !== unseen) {
+            button.style.visibility = unseen;
+        }
     }
 }
 

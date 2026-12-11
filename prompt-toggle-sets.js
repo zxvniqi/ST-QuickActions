@@ -292,9 +292,10 @@ async function followLink() {
         });
         $(select).val(option.value).trigger('change');
         // The set is put on that prompt only once ST has it loaded: ST names the new prompt at
-        // once and loads its items after (other extensions may take a while), not forever
+        // once and loads its items after (other extensions may take a while), not forever. Loading
+        // that failed may have stopped halfway, the name new and the items still the old prompt's
         const applying = openai.getPresetApplicationPromise?.() ?? told;
-        const loaded = await Promise.race([Promise.resolve(applying).then(() => true, () => true), wait(15000).then(() => false)]);
+        const loaded = await Promise.race([Promise.resolve(applying).then(() => true, () => false), wait(15000).then(() => false)]);
         if (!loaded) {
             turn === followTurn && toastr.warning(`연결된 프롬프트 '${link.preset}'을(를) 다 불러오지 못해 빠른 전환을 적용하지 않았습니다.`, TITLE);
             return;

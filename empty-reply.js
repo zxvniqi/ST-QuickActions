@@ -120,9 +120,15 @@ async function check(current, streamFailed) {
     // first, the message before it would go in its place)
     // (Not in a group: there its regenerate takes nothing away and starts a new round)
     const remade = deleted && retry && swipes <= 1 && !context.groupId;
+    const shown = message.swipe_id ?? swipes - 1;
+    // A new swipe that failed before it got its place among the swipes: there is none at its
+    // number to delete (ST refuses the number, and takes the swipe back itself)
+    if (deleted && swipes > 1 && !(shown >= 0 && shown < swipes)) {
+        return;
+    }
     if (deleted && !remade) {
         await withoutTrash(() => (swipes > 1
-            ? context.deleteMessage(id, message.swipe_id ?? swipes - 1, false)
+            ? context.deleteMessage(id, shown, false)
             : context.deleteMessage(id, undefined, false, false)));
     }
     tellEmpty('다시 생성', retry ? next : 0, !groupOnly && (current.attempt || emptyRun.count > 1));
@@ -273,7 +279,8 @@ async function onEmptyError(current, kind) {
         // (Too many requests: asked again at once, it would only be turned away again)
         await sleep(kind.rest);
         const now = SillyTavern.getContext();
-        if (isGenerating() || now.getCurrentChatId() !== current.chatId || now.chat.at(-1) !== last) {
+        // (Switched off meanwhile: no more tries)
+        if (isGenerating() || !isOn('emptyReplyDelete') || !kind.on(getSettings()[kind.key]) || now.getCurrentChatId() !== current.chatId || now.chat.at(-1) !== last) {
             return;
         }
     }

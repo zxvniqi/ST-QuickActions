@@ -25,8 +25,9 @@ export function isGenerating() {
 
 /**
  * A message drawn again announced as updated, so screen renderers (Tavern Helper) draw their
- * panels again. ST's translator takes that for an edit and, in manual mode, drops the
- * translation: the text didn't change here, so it is put back.
+ * panels again. ST's translator takes that for an edit: in manual mode it drops the translation,
+ * in automatic mode it translates anew (over a translation corrected by hand). The text didn't
+ * change here, so the translation is put back as it was.
  */
 export async function announceUpdated(id) {
     const context = SillyTavern.getContext();
@@ -34,11 +35,40 @@ export async function announceUpdated(id) {
     const text = message?.mes;
     const translation = message?.extra?.display_text;
     await context.eventSource.emit(context.eventTypes.MESSAGE_UPDATED, id);
-    if (translation && context.chat[id] === message && message.mes === text && !message.extra?.display_text) {
+    if (translation && context.chat[id] === message && message.mes === text && message.extra?.display_text !== translation) {
         (message.extra ??= {}).display_text = translation;
+        syncShownSwipe(message);
         context.updateMessageBlock(id, message);
         await context.saveChat();
     }
+}
+
+/**
+ * A message changed in place (its text, its translation): the copy ST keeps of the reply on
+ * show, among the message's swipes, follows. ST takes the message from that copy again when it
+ * comes back to the reply without having left it by a swipe (a new reply stopped or failed, or
+ * another swipe deleted): left as it was, the change would be undone then.
+ */
+export function syncShownSwipe(message) {
+    if (!message || !Array.isArray(message.swipes)) {
+        return;
+    }
+    // (No reply marked as the one on show: the first is, as ST takes it)
+    const shown = typeof message.swipe_id === 'number' ? message.swipe_id : 0;
+    // (No such reply yet: one being written, which ST puts among the swipes itself)
+    if (typeof message.swipes[shown] !== 'string') {
+        return;
+    }
+    message.swipes[shown] = message.mes;
+    // No copy kept of the reply's other data (an old or imported chat): ST would make an empty
+    // one when it comes back to the reply, and take the message's from that
+    if (!Array.isArray(message.swipe_info)) {
+        message.swipe_info = message.swipes.map(() => ({ send_date: message.send_date, gen_started: undefined, gen_finished: undefined, extra: {} }));
+    }
+    if (!message.swipe_info[shown] || typeof message.swipe_info[shown] !== 'object') {
+        message.swipe_info[shown] = { send_date: message.send_date, gen_started: message.gen_started, gen_finished: message.gen_finished };
+    }
+    message.swipe_info[shown].extra = structuredClone(message.extra ?? {});
 }
 
 /** Text safe to put into HTML. */

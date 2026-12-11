@@ -24,6 +24,7 @@ import { initVertexProfileFix } from './vertex-profile-fix.js';
 import { initCharListTools, applyCharListTools } from './char-list-tools.js';
 import { initChatExport, applyChatExport } from './chat-export.js';
 import { initChatName, applyChatName } from './chat-name.js';
+import { initChatNewName } from './chat-new-name.js';
 import { initChatReplace, applyChatReplace } from './chat-replace.js';
 import { initChatSearch, applyChatSearch } from './chat-search.js';
 import { initChatSort, applyChatSort } from './chat-sort.js';
@@ -64,6 +65,8 @@ const FEATURES = Object.freeze({
     chatPicker: ['캐릭터 누르면 채팅 목록부터', '캐릭터 목록이나 즐겨찾기 줄에서 캐릭터를 누르면, 마지막 채팅 대신 채팅 목록부터 보여 줍니다.\n· 목록에서 채팅을 고르거나 이름 바꾸기·내보내기·삭제를 할 수 있습니다.\n· 위쪽 아이콘으로 채팅 전체를 zip으로 내보내거나 불러옵니다.\n· 채팅 하나 불러오기(ST의 채팅 가져오기)와 백업 보기도 위쪽 아이콘에 있습니다.\n· 해골 아이콘으로 캐릭터를 삭제합니다. 지금 열린 채팅은 닫힙니다.'],
     chatExportAll: ['채팅 전체 내보내기·불러오기', '채팅 목록 창(Chat History)의 "채팅 가져오기" 옆에 아이콘 두 개가 생깁니다.\n· zip 아이콘: 그 캐릭터의 채팅 전부를 zip 하나로 받습니다.\n· 폴더 아이콘: zip이나 .jsonl 여러 개를 원래 이름 그대로 불러옵니다.\n· 이름이 겹치면 뒤에 (2)를 붙이고, 원래 채팅은 건드리지 않습니다.'],
     chatSort: ['채팅 목록 정렬', 'ST 채팅 목록 창(Chat History)의 검색칸 옆과 편의성 모음 채팅 목록에 정렬 버튼이 생깁니다. 누르면 최근 대화순(ST 기본), 최신순, 오래된 순 중에서 고릅니다.\n· 최신순·오래된 순은 채팅을 만든 날짜로 정렬합니다. 날짜는 채팅 이름에서 읽고, 이름에 날짜가 없는 채팅만 처음 한 번 파일에서 읽어 이 기기에 기억해 둡니다(그 처음 한 번은 채팅이 많으면 조금 걸립니다).\n· 두 목록이 같은 정렬을 씁니다.'],
+    newChatName: ['새 채팅 이름 정하기', '새 채팅을 만들 때 이름을 정합니다.\n· "새 채팅 시작"을 누르면 뜨는 확인 창에 이름 칸이 생깁니다. 직접 쓰거나, 아래 줄을 누르면 그 이름이 들어갑니다.\n· 비워 두면 ST 기본 이름(캐릭터 - 날짜)으로 만들고, 취소하면 만들지 않습니다.\n· 같은 이름이 있으면 뒤에 (2)가 붙습니다.\n· 편의성 모음의 채팅 목록 창에서 새 채팅을 만들 때도 묻습니다.\n· 캐릭터를 처음 열 때 저절로 생기는 첫 채팅과 그룹 채팅에는 묻지 않습니다.'],
+    branchName: ['분기 이름에 원본 채팅 이름 넣기', '분기를 만들면 이름을 "Branch - 원본 채팅 이름 - 시간"으로 바꿉니다.\n· 원본 이름에 붙은 날짜는 빼고 넣습니다.\n· 분기에서 다시 분기를 만들어도 Branch가 겹쳐 붙지 않습니다.\n· 메시지의 분기 만들기 버튼으로 만든 것만 바꿉니다. 내용과 원본으로 돌아가기는 그대로입니다.\n· 그룹 채팅의 분기는 ST 이름 그대로입니다.'],
     chatQuickRename: ['채팅 이름을 페르소나·캐릭터 이름으로', '채팅 목록 창의 연필 옆에 사람 모양 버튼이 생깁니다.\n· 누르면 그 채팅 이름을 페르소나 이름, 페르소나 + 날짜, 캐릭터 이름, 캐릭터 + 날짜 중 골라 바로 바꿉니다.\n· 페르소나는 그 채팅에 고정한 것입니다. 없으면 그 채팅에서 마지막으로 쓴 것, 캐릭터에 연결한 것, 지금 것 순으로 쓰고, 어느 것인지 이름 옆에 표시합니다.\n· 날짜는 채팅을 만든 날입니다.'],
     rangeDelete: ['메시지 범위 삭제', '옵션 메뉴(입력창 왼쪽 ☰)에 "메시지 범위 삭제"가 생깁니다.\n· 첫 메시지와 끝 메시지를 누르면 그 사이만 체크됩니다(ST 기본은 끝까지).\n· 입력창 자리의 삭제 버튼으로 지우고, 취소로 나옵니다.'],
     rangeHide: ['메시지 범위 숨기기', '옵션 메뉴에 "메시지 범위 숨기기"가 생깁니다.\n· 범위 삭제처럼 첫·끝 메시지를 눌러 고른 뒤 숨깁니다.\n· 숨긴 메시지는 채팅에 남지만 AI에게 보내지 않고, 눈 버튼으로 다시 보이게 합니다.\n· 바로가기 버튼에서는 번호를 적어서 숨깁니다.'],
@@ -76,7 +79,7 @@ const FEATURES = Object.freeze({
     personaTools: ['페르소나 메모·연결 캐릭터·폴더', '페르소나 목록에서 원하는 페르소나를 찾기 쉽게 합니다.\n· 메모: 페르소나 이름 아래 칸에 적으면 목록에 설명 대신 보이고, 검색으로도 찾습니다.\n· 연결 캐릭터: 페르소나에 연결된 캐릭터와, 그 페르소나로 고정한 채팅의 캐릭터가 이름 옆에 작은 프로필 사진으로 보입니다.\n· 폴더: 목록 위 버튼으로 폴더를 만들고 페르소나를 넣습니다. 폴더를 누르면 그 폴더의 페르소나만 보입니다.\n· 채팅 중이면 그 캐릭터에 연결된 페르소나(채팅 고정 포함)만 보는 칩이 생깁니다.\n· 채팅 고정은 일주일에 한 번 모든 채팅을 읽어 알아 둡니다. 연 채팅은 바로 반영합니다.'],
     hdAvatars: ['프로필 사진 고화질', '채팅과 캐릭터 목록의 프로필 사진을 썸네일 대신 원본으로 보여 줍니다.\n· 목록 사진은 화면에 보일 때, 원본을 다 받은 뒤에 바꿉니다.\n· 큰 사진이 많아 느리면 이것부터 꺼 봅니다.'],
     qrBar: ['QR바 정리', '입력창 위 QR 버튼을 세트별로 한 줄씩 두고, 줄마다 옆으로 밀어서 넘깁니다.\n· 여는 방법은 아래에서 고릅니다: ▲▼ 버튼(마법봉 옆), 얇은 바(입력창 바로 위), 세트 이름.'],
-    qrHistory: ['QR 입력창 도구', 'QR 입력창의 버튼 줄 왼쪽에 지우기·복사, 오른쪽에 최근 입력 버튼이 생깁니다.\n· 최근 입력은 마지막 3개이고, 어느 QR에서 입력했든 함께 나옵니다.'],
+    qrHistory: ['QR 입력창 도구', 'QR 입력창의 버튼 줄 왼쪽에 지우기·복사, 오른쪽에 최근 입력 버튼이 생깁니다.\n· 최근 입력은 어느 채팅·QR에서 입력했든 나오는 것 3개와, 그 아래 지금 채팅에서 입력한 것 2개입니다. 개수는 아래에서 고릅니다.'],
     qrSwipe: ['QR 답변도 스와이프로 다시 만들기', 'QR이 만든 메시지(/gen → /sendas 등)의 마지막 스와이프에서 오른쪽으로 넘기면 같은 입력값으로 그 QR을 다시 실행합니다.\n· 결과는 새 스와이프로 들어갑니다.\n· 켠 뒤에 QR로 만든 메시지부터 적용됩니다.'],
     hideInputPlaceholder: ['입력창 안내 문구 숨기기', '입력창에 흐리게 보이는 "Type a message…" 문구를 숨깁니다.'],
     floatingPanel: ['바로가기 버튼', '자주 쓰는 버튼(최근 메시지 삭제, 맨 위·아래, 한 메시지 위·아래, 번호로 이동, 범위 숨기기, 이름 바꾸기)을 한곳에 모아 둡니다.\n· 최근 메시지 삭제는 마지막 답변에 스와이프가 여러 개면 그 스와이프만 지울지 고릅니다.\n· 한 메시지 위·아래는 화면 맨 위 메시지를 기준으로 하나씩 움직이고, 꾹 누르고 있으면 그 방향으로 천천히 스크롤됩니다.\n· 보이는 방식은 입력창 위에 펼치기(··· 로 열고 닫기), 늘 보이기, 떠 있는 버튼(··· 를 꾹 눌러 끌어 옮김) 중에서 고릅니다.\n· 칩을 눌러 보일 버튼을 고르고, 꾹 눌러 끌면 순서가 바뀝니다.\n· "메뉴 항목 추가"로 마법봉·옵션 메뉴·입력창 버튼과 확장 설정도 넣을 수 있습니다. 확장 설정은 누르면 그 설정만 창으로 뜹니다.'],
@@ -97,7 +100,7 @@ const FEATURES = Object.freeze({
     hideSettingHints: ['ST 설정 설명 글씨 숨기기', 'ST 설정 항목 아래의 흐린 설명 글씨를 모두 숨깁니다.'],
     errorLog: ['오류 알림 자세히 보기', '빨간 오류 알림에 돋보기 버튼이 생깁니다. 누르면 그 알림에 관한 오류가 창으로 뜨고 복사할 수 있습니다.\n· 이전 오류는 아래에 접혀 있습니다. 접힌 채로 복사하면 지금 오류만, 펼치면 모두 복사합니다.\n· 서버가 돌려준 오류(API 오류 문구 등), 화면 스크립트 오류, 오류 알림을 최근 30개까지 모읍니다.\n· 서버 플러그인(선택, 확장 폴더의 server-plugin)을 깔면 "서버 화면"에서 최근 서버 기록도 함께 봅니다.\n· 새로고침하면 사라집니다.'],
     vertexProfileFix: ['연결 프로필 버텍스(서비스 계정) 오류 픽스', '확장이 연결 프로필로 요청할 때(번역, 요약 등) 버텍스 AI 서비스 계정에서 나는 오류를 고칩니다.\n· 빠진 로그인 방식을 지금 버텍스 설정(서비스 계정, 프로젝트·지역)으로 채워 보냅니다.\n· 연결 프로필을 쓰는 다른 확장에도 적용됩니다.'],
-    worldPicker: ['월드인포 목록 창', '월드인포 편집 창의 선택 칸을 누르면 긴 목록 대신 창이 뜹니다.\n· 이름으로 찾고, ★ 를 누른 것은 즐겨찾기 탭에 모입니다.\n· 지금 열린 캐릭터와 채팅에 연결된 것, 지금 페르소나의 로어북, 모든 채팅에 켜 둔 것(전역)이 차례로 제목 아래 맨 위에 모이고, 나머지는 "그 밖" 아래에 나옵니다.\n· 이름 아래에 그 월드인포가 연결된 캐릭터가 작은 프로필 사진으로 보이고, 누르면 그 캐릭터로 갑니다.\n· 채팅에 연결한 월드인포는 말풍선 표시가 붙고, 누르면 그 채팅으로 갑니다(이 기능을 켠 뒤 열어 본 채팅만 표시합니다).\n· 찾기 칸 옆 정렬 버튼으로 기본 순, 최근 본 순 중에서 고릅니다.'],
+    worldPicker: ['월드인포 목록 창', '월드인포 편집 창의 선택 칸을 누르면 긴 목록 대신 창이 뜹니다.\n· 이름으로 찾고, ★ 를 누른 것은 즐겨찾기 탭에 모입니다.\n· 지금 열린 캐릭터와 채팅에 연결된 것, 지금 페르소나의 로어북, 모든 채팅에 켜 둔 것(전역)이 차례로 제목 아래 맨 위에 모이고, 나머지는 "그 밖" 아래에 나옵니다.\n· 이름 아래에 그 월드인포가 연결된 캐릭터가 작은 프로필 사진으로 보입니다. 사진을 누르면 아래에 이름과 "가기"·"취소"가 뜨고, "가기"를 누르면 그 캐릭터로 갑니다.\n· 채팅에 연결한 월드인포는 사진에 말풍선 표시가 붙고, "가기"를 누르면 그 채팅으로 갑니다(이 기능을 켠 뒤 열어 본 채팅만 표시합니다).\n· 사진은 아래 "연결된 캐릭터·채팅 보기"로 켜고 끕니다.\n· 찾기 칸 옆 정렬 버튼으로 기본 순, 최근 본 순 중에서 고릅니다.'],
     entryTranslate: ['프롬프트·월드인포·설명 번역해서 보기', '프롬프트, 월드인포, 캐릭터·페르소나 설명을 한국어로 번역해서 봅니다. 번역문은 읽기용이라 답변을 만들 때는 원문을 씁니다.\n· 목록 전체: 프롬프트 목록(✚ 옆 文A)과 월드인포(페이지 넘김 옆 文A, 월드인포를 고른 뒤 보임)에서 번역하고 지웁니다.\n· 하나씩: 편집 창·항목·캐릭터·페르소나 설명의 文A로 번역하고, ⇄ 로 원문과 번역을 바꿔 보고, 지우개로 지웁니다. 프롬프트 편집 창과 월드인포 항목은 文A·지우개를 누르면 이름만, 내용만, 전체 중에서 고릅니다.\n· 번역 중엔 버튼이 돌고, 다시 누르면 멈춥니다. 여러 곳을 동시에 번역할 수 있습니다.\n· 번역문을 보는 중에 크게 보기(⤢)를 누르면 번역문이 크게 보입니다.\n· 번역문을 보는 동안은 고칠 수 없으니, ⇄ 로 원문으로 돌린 뒤 고칩니다.\n· 번역문은 서버에 저장해, 같은 서버에 접속하는 다른 브라우저에서도 그대로 봅니다. 번역할 때는 그 글을 고른 번역 서비스(구글 또는 AI)로 보냅니다.\n· 다른 방식으로 다시 하려면 지우개로 먼저 지웁니다.\n· 목록 文A 메뉴의 "안 쓰는 번역 정리"는 원문이 바뀌었거나 없어져 남은 번역을 찾아 지웁니다.\n· 보는 방식: 번역문만 보거나, 줄마다 원문을 흐리게 같이 봅니다. 아래 또는 목록 文A 메뉴에서 바꿉니다.\n· 방식은 아래에서 고릅니다: 구글(기본) 또는 AI(API와 번역 프롬프트를 따로 지정).'],
 });
 
@@ -124,6 +127,9 @@ const CATEGORIES = Object.freeze([
         ]],
         ['채팅 목록 창', [
             { id: 'chatHistory', name: '채팅 목록 창 버튼', icon: 'fa-clock-rotate-left', summary: '채팅 목록 창(Chat History)에 버튼이 생깁니다.', parts: [['chatExportAll', '전체 내보내기·불러오기', 'fa-file-zipper'], ['chatSort', '정렬', 'fa-arrow-down-wide-short'], ['chatQuickRename', '이름 바꾸기', 'fa-user-pen'], ['backupView', '백업 보기', 'fa-box-archive']] },
+        ]],
+        ['채팅 이름', [
+            { id: 'chatNaming', name: '새 채팅·분기 이름', icon: 'fa-signature', summary: '새 채팅과 분기를 만들 때 이름을 정합니다.', parts: [['newChatName', '새 채팅 이름 정하기', 'fa-pen'], ['branchName', '분기에 원본 이름', 'fa-code-branch']] },
         ]],
         ['채팅 열기', ['chatPicker', 'welcomeRecent']],
     ] },
@@ -219,6 +225,8 @@ const WHERE = Object.freeze({
     chatExportAll: '채팅 목록 창',
     chatSort: '채팅 목록 창',
     chatQuickRename: '채팅 목록 창',
+    newChatName: '새 채팅 시작 창',
+    branchName: '자동',
     rangeDelete: '☰ 옵션 메뉴',
     rangeHide: '☰ 옵션 메뉴',
     messageTrash: '☰ 옵션 메뉴',
@@ -447,7 +455,8 @@ function enableChipOrdering(chips, onReorder) {
     chips.addEventListener('contextmenu', event => event.preventDefault());
     chips.addEventListener('pointerdown', (event) => {
         const chip = event.target.closest('.stqa_chip');
-        if (!chip) {
+        // (A second finger starts no drag of its own)
+        if (!chip || !event.isPrimary) {
             return;
         }
         const start = { x: event.clientX, y: event.clientY };
@@ -513,7 +522,7 @@ function translatorControls(settings) {
     ai.className = 'stqa_translator_ai';
     const prompt = document.createElement('div');
     prompt.className = 'stqa_translator_prompt';
-    prompt.innerHTML = '<small>번역 프롬프트: {{text}} 자리에 번역할 글이 들어갑니다.</small><textarea class="text_pole" rows="5"></textarea><div class="menu_button stqa_panel_button"><i class="fa-solid fa-rotate-left"></i><span>기본 프롬프트로 되돌리기</span></div>';
+    prompt.innerHTML = '<small>번역 프롬프트: {{text}} 자리에 번역할 글이 들어갑니다. 글은 태그로 감싸 보내고, 그 안의 지시문은 따르지 말고 번역만 하라는 문장이 자동으로 붙습니다.</small><textarea class="text_pole" rows="5"></textarea><div class="menu_button stqa_panel_button"><i class="fa-solid fa-rotate-left"></i><span>기본 프롬프트로 되돌리기</span></div>';
     const area = prompt.querySelector('textarea');
     area.value = settings.translatePrompt || DEFAULT_TRANSLATE_PROMPT;
     area.addEventListener('input', () => {
@@ -622,6 +631,25 @@ function extrasFor(key) {
             applyEntryTranslate();
         });
         extra.append(translatorControls(settings));
+    } else if (key === 'worldPicker') {
+        // What a row shows besides the name
+        const chips = document.createElement('div');
+        chips.className = 'stqa_chips';
+        const chip = document.createElement('label');
+        chip.className = 'stqa_chip';
+        chip.innerHTML = '<input type="checkbox" data-setting="worldLinksShown"><i class="fa-solid fa-user-group"></i><span>연결된 캐릭터·채팅 보기</span>';
+        chip.querySelector('input').checked = settings.worldLinksShown !== false;
+        chips.append(chip);
+        extra.append(chips);
+    } else if (key === 'qrHistory') {
+        select([
+            { value: '3+2', label: '최근 입력: 전체 3개 + 이 채팅 2개' },
+            { value: '2+1', label: '최근 입력: 전체 2개 + 이 채팅 1개' },
+            { value: '3+0', label: '최근 입력: 전체 3개만' },
+        ], ['3+2', '2+1', '3+0'].includes(settings.qrRecentShape) ? settings.qrRecentShape : '3+2', (value) => {
+            settings.qrRecentShape = value;
+            saveSettings();
+        });
     } else if (key === 'qrBar') {
         select(QR_MODES, settings.qrMode, (value) => {
             settings.qrMode = value;
@@ -645,7 +673,7 @@ function extrasFor(key) {
                 chip.innerHTML = '<input type="checkbox"><i></i><span></span>';
                 chip.querySelector('input').dataset.floatingButton = button;
                 chip.querySelector('input').checked = settings.floatingButtons?.[button] !== false;
-                chip.querySelector('i').className = /\bfa-(solid|regular|brands)\b/.test(icon) ? icon : `fa-solid ${icon}`;
+                chip.querySelector('i').className = /\bfa-(solid|regular|brands|light|thin|duotone)\b|\bfa[srb]\b/.test(icon) ? icon : `fa-solid ${icon}`;
                 chip.querySelector('span').textContent = label;
                 return chip;
             }));
@@ -1094,6 +1122,7 @@ function start(name, init) {
     start('initCharListTools', initCharListTools);
     start('initChatExport', initChatExport);
     start('initChatName', initChatName);
+    start('initChatNewName', initChatNewName);
     start('initChatReplace', initChatReplace);
     start('initChatSearch', initChatSearch);
     start('initChatSort', initChatSort);

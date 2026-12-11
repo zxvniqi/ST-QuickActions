@@ -44,6 +44,31 @@ function buildLoosePattern(text) {
     return new RegExp(parts.join('') + tail, 'g');
 }
 
+// A selection longer than this is found by its two ends: one pattern for all of it is more than
+// the browser builds (a few thousand letters, and it throws)
+const LOOSE_MAX = 800;
+const LOOSE_END = 200;
+
+/** A long selection (its letters) in the source: from where its start is found to where its end is, after that. */
+function locateByEnds(source, letters, occurrence) {
+    const heads = [...source.matchAll(buildLoosePattern(letters.slice(0, LOOSE_END).join('')))];
+    const head = heads[Math.min(occurrence, heads.length - 1)];
+    if (!head) {
+        return null;
+    }
+    const tail = buildLoosePattern(letters.slice(-LOOSE_END).join(''));
+    tail.lastIndex = head.index + head[0].length;
+    for (let match = tail.exec(source); match; match = tail.exec(source)) {
+        const end = match.index + match[0].length;
+        // (Not an earlier place that reads like its end: all of the selection fits before the real one)
+        if (end - head.index >= letters.length) {
+            return { start: head.index, end };
+        }
+        tail.lastIndex = match.index + 1;
+    }
+    return null;
+}
+
 /**
  * @param {string} source Raw message text
  * @param {string} selected Text as selected on screen
@@ -60,6 +85,10 @@ export function locateInSource(source, selected, occurrence) {
         return { start, end: start + selected.length };
     }
 
+    const letters = [...selected.trim().replace(/\s+/g, ' ')];
+    if (letters.length > LOOSE_MAX) {
+        return locateByEnds(source, letters, occurrence);
+    }
     const matches = [...source.matchAll(buildLoosePattern(selected))];
     if (matches.length === 0) {
         return null;
@@ -600,7 +629,8 @@ function joinAtCut(before, after) {
             after = after.slice(markerBefore.length);
             continue;
         }
-        const openTag = before.match(/<(\w+)\b[^>]*>$/);
+        // (The whole name: <my-tag> is closed by </my-tag>)
+        const openTag = before.match(/<([\w-]+)\b[^>]*>$/);
         if (openTag && after.startsWith(`</${openTag[1]}>`)) {
             before = before.slice(0, -openTag[0].length);
             after = after.slice(openTag[1].length + 3);

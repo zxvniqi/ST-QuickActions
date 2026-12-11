@@ -176,6 +176,9 @@ async function arrangeStList() {
 function onStListDrawn() {
     const list = document.getElementById(LIST_ID);
     stOrder = [...list.children].filter(row => row.querySelector('.select_chat_block[file_name]'));
+    // (A group's chats aren't sorted: no button that would do nothing)
+    const button = document.getElementById(SEARCH_ID)?.parentElement.querySelector('.stqa_chat_sort');
+    button && (button.style.display = SillyTavern.getContext().groupId ? 'none' : '');
     if (chatSortMode() !== 'recent') {
         arrangeStList().catch(error => console.error(`[${MODULE}] Chat sort failed`, error));
     }
@@ -189,9 +192,17 @@ function addStButton() {
     search.after(createSortButton(() => arrangeStList().catch(error => console.error(`[${MODULE}] Chat sort failed`, error))));
 }
 
+let wasOn = false;
+
 export function applyChatSort() {
-    document.body.classList.toggle('stqa_chat_sort_on', isOn('chatSort'));
-    isOn('chatSort') && addStButton();
+    const on = isOn('chatSort');
+    document.body.classList.toggle('stqa_chat_sort_on', on);
+    on && addStButton();
+    // Turned off: the rows go back to the order ST drew them in
+    if (wasOn && !on) {
+        arrangeStList().catch(error => console.error(`[${MODULE}] Chat sort failed`, error));
+    }
+    wasOn = on;
 }
 
 export function initChatSort() {

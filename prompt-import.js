@@ -456,7 +456,6 @@ export async function openImport() {
     let busy = false;
     // The copies each item was put in as, the latest last
     const putAs = new Map();
-    /** ↩ on an item put in: that copy is taken back out of this prompt. */
     /** Drawn now, saved behind: ST saves a moment later, and nothing here waits for that. */
     const saveBehind = (changed) => {
         saveAndDraw(changed).catch((error) => {
@@ -465,6 +464,7 @@ export async function openImport() {
         });
         fillSlots();
     };
+    /** ↩ on an item put in: that copy is taken back out of this prompt. */
     const takeOut = async (item) => {
         const copies = putAs.get(item.prompt);
         const put = copies?.at(-1);
@@ -610,7 +610,7 @@ export async function openReplace(identifier) {
         toastr.error('저장하지 못했습니다.', TITLE);
     });
     let undone = false;
-    const notice = toastr.success('되돌리려면 이 알림을 누르세요.', `'${before.name ?? ''}' 교체함`, {
+    const notice = toastr.success('이 알림을 누르면 되돌립니다.', `'${before.name ?? ''}' 교체함`, {
         timeOut: 10000,
         onclick: async () => {
             if (undone) {

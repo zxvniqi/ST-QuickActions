@@ -358,9 +358,10 @@ export function showForReal(elements) {
  */
 async function alignMessage(chat, message) {
     const run = ++settling;
+    const start = spotOf(chat);
     await preparePictures([message, message.nextElementSibling]);
     // A newer move, or the user scrolling meanwhile, takes over
-    if (run !== settling) {
+    if (run !== settling || scrolledByHand(chat, start)) {
         return;
     }
     const align = () => chat.scrollTo({ top: chat.scrollTop + message.getBoundingClientRect().top - chat.getBoundingClientRect().top, behavior: 'instant' });

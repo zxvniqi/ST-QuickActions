@@ -294,6 +294,9 @@ function enableIconNames(menu, itemSelector, setting) {
         press = null;
         const shown = tip;
         shown && setTimeout(() => tip === shown && hideTip(), WAND_TIP_MS);
+        // A press that ends without a click (phones send none after a long press) must not eat a
+        // later one: a click comes right after the finger lifts, or not at all
+        swallowClick && setTimeout(() => (swallowClick = false), 100);
     };
     menu.addEventListener('pointerdown', (event) => {
         const item = event.target.closest(itemSelector);
@@ -359,6 +362,8 @@ export function applyDisplayTweaks() {
         document.querySelectorAll(AVATAR_SCOPES).forEach(scan);
     } else {
         listQueue.length = 0;
+        // (Switched on again, the whole page is looked at anew)
+        listWatcher?.disconnect();
         restoreThumbnails();
     }
 }

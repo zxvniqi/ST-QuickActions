@@ -545,7 +545,7 @@ function applyCrossArea(area) {
 
 /**
  * Runs `measure` with every transition off (themes animate everything, sizes and margins too,
- * some with !important on classes: `:not(#…)` weighs as much as an id, so it still wins).
+ * some with !important on classes: the doubled id outweighs them).
  */
 function withoutTransitions(measure) {
     const style = document.createElement('style');
@@ -671,7 +671,7 @@ function rowKeys(row) {
     return unique(rowButtons(row).map(element => keyOf(element, true)).filter(Boolean));
 }
 
-/** Runs `measure` with this extension's message rules switched off. */
+/** Runs `measure` with this extension's layout rules (messages' and containers') switched off. */
 function withoutOwnRules(measure) {
     const style = document.getElementById(STYLE_ID);
     if (style) {
@@ -756,8 +756,9 @@ function watchFolding() {
             switchedOff() || applyMessageStyles({ force: true });
         }
     }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
-    // (The theme's stylesheet is put in after the choice: measured once it is)
-    $('#themes').on('change', () => setTimeout(() => switchedOff() || applyMessageStyles({ force: true }), 400));
+    // (The theme's stylesheet is put in after the choice: measured once it is; the input bar's
+    // spacing, kept in pixels where items changed sides, is the theme's too)
+    $('#themes').on('change', () => setTimeout(() => switchedOff() || reapplyAll(), 400));
 }
 
 function detectInlineBox() {
@@ -853,9 +854,11 @@ function watchRenderedMessages() {
     const containers = `${MESSAGE_ROW}, .${NESTED_BOX}`;
     let scheduled = false;
     new MutationObserver((records) => {
+        if (scheduled || switchedOff()) {
+            return;
+        }
         // New messages, or buttons added to a message's button rows
-        const relevant = records.some(record => record.addedNodes.length > 0 && (record.target === chat || record.target.matches?.(containers)));
-        if (scheduled || !relevant || switchedOff()) {
+        if (!records.some(record => record.addedNodes.length > 0 && (record.target === chat || record.target.matches?.(containers)))) {
             return;
         }
         scheduled = true;
@@ -1009,9 +1012,9 @@ async function loadLayoutFile() {
             settings.layoutSavedAt = fileAt;
             SillyTavern.getContext().saveSettingsDebounced();
             reapplyAll();
-        } else if (response.status === 404 || ownAt > fileAt) {
-            // No file yet, or the settings are the newer: the file follows them (now, so not
-            // once more by a change still waiting to be written)
+        } else if (response.status === 404 ? ownAt || Object.keys(settings.layout ?? {}).length : ownAt > fileAt) {
+            // No file yet (and something arranged), or the settings are the newer: the file
+            // follows them (now, so not once more by a change still waiting to be written)
             clearTimeout(fileTimer);
             await uploadLayoutFile(ownAt, settings.layout);
         }
