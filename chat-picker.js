@@ -321,7 +321,7 @@ async function showChatPicker(character, initialChats) {
     return result === POPUP_RESULT.CUSTOM1 ? { newChat: true } : choice;
 }
 
-async function openChatPicker(characterId) {
+export async function openChatPicker(characterId) {
     if (isPickerOpen) {
         return;
     }

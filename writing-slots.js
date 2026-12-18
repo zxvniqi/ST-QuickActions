@@ -124,6 +124,7 @@ export async function openWritingSlots(notes) {
         settings.sharedPaused = paused;
         publish();
         ctx().saveSettingsDebounced();
+        mountButtons(true);
         return;
     }
     if (isGenerating() || id !== ctx().getCurrentChatId() || ctx().chatMetadata !== chatMetadata ||
@@ -135,23 +136,60 @@ export async function openWritingSlots(notes) {
     if (chosen) loadNote(chosen);
     chatMetadata.stqa_notes = items;
     await ctx().saveMetadata();
+    mountButtons(true);
 }
 
-function mountButtons() {
+function mountButtons(refresh = false) {
     const targets = [
         ['sharedPrompts', 'completion_prompt_manager_list', '공통 프롬프트'],
         ['noteSlots', 'extension_floating_prompt', '작가노트 슬롯'],
     ];
     for (const [key, id, label] of targets) {
         const target = document.getElementById(id);
-        if (!target || !isOn(key) || document.getElementById('stqa_' + key)) continue;
+        const old = document.getElementById('stqa_' + key);
+        if (!target || !isOn(key) || (old && refresh !== true)) continue;
+        const bar = document.createElement('div');
+        bar.id = 'stqa_' + key;
+        bar.className = 'stqa_write_button';
+        const notes = key === 'noteSlots';
         const button = document.createElement('button');
         button.type = 'button';
-        button.id = 'stqa_' + key;
-        button.className = 'stqa_write_button menu_button menu_button_icon';
-        button.textContent = label;
-        button.onclick = () => openWritingSlots(key === 'noteSlots').catch(() => toastr.error('창을 열지 못했습니다.', title));
-        target.before(button);
+        button.innerHTML = notes ? '<i class="fa-solid fa-layer-group"></i> 슬롯' : '<i class="fa-solid fa-layer-group"></i> 공통 프롬프트';
+        button.title = label + ' 관리';
+        button.onclick = () => openWritingSlots(notes).catch(() => toastr.error('창을 열지 못했습니다.', title));
+        bar.append(button);
+        const settings = getSettings();
+        const items = notes ? ctx().chatMetadata?.stqa_notes ?? [] : settings.sharedItems;
+        const metadata = ctx().chatMetadata;
+        for (const item of items) {
+            const chip = document.createElement('button');
+            chip.type = 'button';
+            chip.textContent = item.name;
+            chip.title = item.text;
+            const active = notes ? Object.entries(currentNote()).every(([k, v]) => item[k] === v) : item.enabled && !settings.sharedPaused;
+            chip.setAttribute('aria-pressed', String(active));
+            chip.onclick = async () => {
+                if (!isOn(key)) return;
+                if (!notes) {
+                    if (settings.sharedPaused) return button.click();
+                    item.enabled = !item.enabled;
+                    publish();
+                    ctx().saveSettingsDebounced();
+                } else {
+                    if (isGenerating() || metadata !== ctx().chatMetadata || atStartScreen() || !ctx().getCurrentChatId()) return;
+                    const before = currentNote();
+                    if (before.text && !items.some(slot => Object.entries(before).every(([k, v]) => slot[k] === v))) {
+                        items.push({ ...before, name: '전환 전 노트' });
+                    }
+                    loadNote(item);
+                    await ctx().saveMetadata();
+                }
+                mountButtons(true);
+            };
+            bar.append(chip);
+        }
+        if (old) old.replaceWith(bar);
+        else target.before(bar);
     }
 }
 
@@ -166,14 +204,17 @@ export function applyWritingSlots() {
     const observer = new MutationObserver(mountButtons);
     const manager = document.getElementById('completion_prompt_manager');
     if (manager && isOn('sharedPrompts')) observer.observe(manager, { childList: true, subtree: true });
-    eventSource.on(eventTypes.APP_READY, mountButtons);
+    const refresh = () => mountButtons(true);
+    eventSource.on(eventTypes.CHAT_CHANGED, refresh);
+    eventSource.on(eventTypes.APP_READY, refresh);
     if (isOn('sharedPrompts')) {
         eventSource.on(eventTypes.CHAT_CHANGED, publish);
         eventSource.on(eventTypes.GENERATION_STARTED, publish);
     }
     cleanup = () => {
         observer.disconnect();
-        eventSource.removeListener(eventTypes.APP_READY, mountButtons);
+        eventSource.removeListener(eventTypes.CHAT_CHANGED, refresh);
+        eventSource.removeListener(eventTypes.APP_READY, refresh);
         eventSource.removeListener(eventTypes.CHAT_CHANGED, publish);
         eventSource.removeListener(eventTypes.GENERATION_STARTED, publish);
         cleanup = null;

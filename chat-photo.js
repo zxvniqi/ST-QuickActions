@@ -61,13 +61,13 @@ export function applyChatPhoto() {
             observer.disconnect();
             const bar = document.createElement('div');
             bar.className = 'stqa_photo_bar';
-            bar.innerHTML = '<button class="menu_button"><i class="fa-solid fa-image"></i> 이미지 선택</button><button class="menu_button">삭제</button>';
+            bar.innerHTML = '<button type="button" title="이 채팅의 사진 선택" aria-label="이 채팅의 사진 선택"><i class="fa-solid fa-image"></i></button><button type="button" title="채팅 사진 삭제 · 원본으로 복원" aria-label="채팅 사진 삭제 · 원본으로 복원"><i class="fa-solid fa-rotate-left"></i></button>';
             const [choose, clear] = bar.children;
             const input = document.createElement('input');
             input.type = 'file';
             input.accept = 'image/png,image/jpeg,image/webp,image/gif';
             function refresh() {
-                clear.disabled = !metadata[key];
+                clear.hidden = !metadata[key];
                 zoom.style.setProperty('--stqa-photo', container.style.getPropertyValue('--stqa-photo'));
                 zoom.classList.toggle('stqa_custom_zoom', container.classList.contains('stqa_photo'));
             }

@@ -14,14 +14,14 @@ const FLOAT_CLASS = 'stqa_char_tools_float';
 
 const characterOf = row => SillyTavern.getContext().characters[Number(row.getAttribute('data-chid'))];
 
-function isFav(character) {
+export function isFav(character) {
     return character.fav === true || character.fav === 'true';
 }
 
 // Characters whose ★ is being saved (a second tap meanwhile waits for nothing: it is ignored)
 const favSaving = new Set();
 
-async function toggleFav(character) {
+export async function toggleFav(character) {
     if (favSaving.has(character.avatar)) {
         return;
     }
@@ -73,7 +73,7 @@ async function saveFav(character) {
 }
 
 /** Tags for the characters (avatar files): tap a tag to give it to all of them, tap again to take it away. */
-async function openTagPopup(avatars) {
+export async function openTagPopup(avatars) {
     const { Popup, POPUP_TYPE } = SillyTavern.getContext();
     const content = document.createElement('div');
     content.className = 'stqa_tag_popup';
