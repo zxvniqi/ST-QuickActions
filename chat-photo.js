@@ -1,123 +1,245 @@
-import { isOn } from './settings.js';
+// A chat's own picture for its character: several kept per chat (slots), one of them shown, or the
+// card's own. Picked in ST's zoomed picture (a tap on the character's picture in a message): a row
+// of small pictures under the big one. The messages themselves are not touched: the picture is
+// drawn over the card's by CSS, so switching this off shows the card's again.
+import { MODULE, isOn } from './settings.js';
 import { atStartScreen, isGenerating } from './util.js';
 
-let dispose;
-const title = '편의성 모음';
+const TITLE = '편의성 모음';
+// In the chat's metadata: { list: [picture, …], on: index (-1: the card's own) }
+const KEY = 'stqa_chat_photos';
+// One picture, as it was kept before there were slots
+const OLD_KEY = 'stqa_chat_photo';
+const MAX_SLOTS = 8;
+const MAX_SIDE = 768;
+const BAR_CLASS = 'stqa_photo_bar';
 const ctx = () => SillyTavern.getContext();
-const valid = () => !atStartScreen() && !ctx().groupId && ctx().characterId != null && !!ctx().getCurrentChatId();
-const key = 'stqa_chat_photo';
+const valid = () => !atStartScreen() && !ctx().groupId && ctx().characterId != null && Boolean(ctx().getCurrentChatId());
+const isPicture = value => typeof value === 'string'
+    && (/^data:image\/(webp|png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(value) || /^\/?user\/files\/[\w.-]+$/.test(value));
 
-async function thumbnail(file) {
-    if (!/^image\/(jpeg|webp|png|gif)$/.test(file.type) || file.size > 20 * 1024 * 1024) throw Error();
+let dispose = null;
+
+function stateOf(metadata) {
+    const kept = metadata?.[KEY];
+    if (kept && Array.isArray(kept.list)) {
+        const list = kept.list.filter(isPicture);
+        return { list, on: Number.isInteger(kept.on) && kept.on >= 0 && kept.on < list.length ? kept.on : -1 };
+    }
+    return isPicture(metadata?.[OLD_KEY]) ? { list: [metadata[OLD_KEY]], on: 0 } : { list: [], on: -1 };
+}
+
+function keep(metadata, state) {
+    delete metadata[OLD_KEY];
+    if (state.list.length) {
+        metadata[KEY] = { list: state.list, on: state.on };
+    } else {
+        delete metadata[KEY];
+    }
+}
+
+/** The file made small (no side over 768) and put on the server; kept in the chat itself if the server won't take it. */
+async function pictureFrom(file) {
+    if (!/^image\/(jpeg|webp|png|gif)$/.test(file.type) || file.size > 20 * 1024 * 1024) {
+        throw new Error('Not a picture');
+    }
     const image = await createImageBitmap(file);
+    let data;
     try {
-        const factor = Math.min(1, 768 / Math.max(image.width, image.height));
+        const factor = Math.min(1, MAX_SIDE / Math.max(image.width, image.height));
         const canvas = document.createElement('canvas');
         canvas.width = Math.max(1, Math.round(image.width * factor));
         canvas.height = Math.max(1, Math.round(image.height * factor));
         canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
-        const data = canvas.toDataURL('image/webp', 0.84);
-        if (data.length > 600000) throw Error();
-        return data;
+        data = canvas.toDataURL('image/webp', 0.86);
     } finally {
         image.close();
     }
+    try {
+        const name = `stqa-photo-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}.webp`;
+        const response = await fetch('/api/files/upload', {
+            method: 'POST',
+            headers: ctx().getRequestHeaders(),
+            body: JSON.stringify({ name, data: data.slice(data.indexOf(',') + 1) }),
+        });
+        const path = response.ok ? (await response.json())?.path : null;
+        if (isPicture(path)) {
+            return path;
+        }
+    } catch (error) {
+        console.warn(`[${MODULE}] Chat picture kept in the chat (not uploaded)`, error);
+    }
+    if (data.length > 600000) {
+        throw new Error('Too big to keep in the chat');
+    }
+    return data;
 }
 
+const cssUrl = picture => `url("${picture.startsWith('data:') || picture.startsWith('/') ? picture : `/${picture}`}")`;
+
 export function applyChatPhoto() {
-    if (dispose && isOn('chatPhoto')) return;
+    if (dispose && isOn('chatPhoto')) {
+        return;
+    }
     dispose?.();
-    if (!isOn('chatPhoto')) return;
-    const container = document.getElementById('chat');
+    if (!isOn('chatPhoto')) {
+        return;
+    }
+    const style = document.createElement('style');
+    style.id = 'stqa_photo_style';
+    document.head.append(style);
     const { eventSource, eventTypes } = ctx();
-    let pending = false;
-    let observer;
+    let saving = false;
+    let watcher = null;
+
     function paint() {
-        const photo = valid() && ctx().chatMetadata[key];
-        container.style.removeProperty('--stqa-photo');
-        container.classList.remove('stqa_photo');
-        if (typeof photo === 'string' && /^data:image\/(webp|png);base64,[A-Za-z0-9+/=]+$/.test(photo)) {
-            container.style.setProperty('--stqa-photo', 'url("' + photo + '")');
-            container.classList.add('stqa_photo');
+        const state = valid() ? stateOf(ctx().chatMetadata) : { list: [], on: -1 };
+        const shown = state.list[state.on];
+        // Over the pictures of this character's messages only (by name: a hidden message is still its own)
+        const name = ctx().characters[ctx().characterId]?.name;
+        style.textContent = shown && name
+            ? `#chat .mes[is_user="false"][ch_name=${JSON.stringify(name)}] .avatar img { content: ${cssUrl(shown)}; }`
+            : '';
+        for (const zoom of document.querySelectorAll('.zoomed_avatar.stqa_photo_zoom')) {
+            zoom.classList.toggle('stqa_custom_zoom', Boolean(shown));
+            shown ? zoom.style.setProperty('--stqa-photo', cssUrl(shown)) : zoom.style.removeProperty('--stqa-photo');
         }
     }
-    function reset() {
-        observer?.disconnect();
-        document.querySelectorAll('.stqa_photo_bar').forEach(bar => {
-            bar.closest('.zoomed_avatar')?.style.removeProperty('--stqa-photo');
-            bar.closest('.zoomed_avatar')?.classList.remove('stqa_custom_zoom');
+
+    function clearBars() {
+        watcher?.disconnect();
+        for (const bar of document.querySelectorAll(`.${BAR_CLASS}`)) {
+            const zoom = bar.closest('.zoomed_avatar');
+            zoom?.classList.remove('stqa_photo_zoom', 'stqa_custom_zoom');
+            zoom?.style.removeProperty('--stqa-photo');
             bar.remove();
-        });
+        }
     }
-    function onAvatar(event) {
-        if (!event.target.closest('#chat .mes[is_user="false"] .avatar') || !valid()) return;
+
+    /** The row under the zoomed picture: the card's own, the chat's pictures, + and (for the one shown) a bin. */
+    function mount(zoom, original) {
         const metadata = ctx().chatMetadata;
-        const id = ctx().getCurrentChatId();
-        const same = () => valid() && ctx().chatMetadata === metadata && ctx().getCurrentChatId() === id && isOn('chatPhoto');
-        observer?.disconnect();
-        observer = new MutationObserver(records => {
-            const zoom = records.flatMap(r => [...r.addedNodes]).find(n => n.matches?.('.zoomed_avatar'));
-            if (!zoom || !same()) return;
-            observer.disconnect();
-            const bar = document.createElement('div');
-            bar.className = 'stqa_photo_bar';
-            bar.innerHTML = '<button type="button" title="이 채팅의 사진 선택" aria-label="이 채팅의 사진 선택"><i class="fa-solid fa-image"></i></button><button type="button" title="채팅 사진 삭제 · 원본으로 복원" aria-label="채팅 사진 삭제 · 원본으로 복원"><i class="fa-solid fa-rotate-left"></i></button>';
-            const [choose, clear] = bar.children;
-            const input = document.createElement('input');
-            input.type = 'file';
-            input.accept = 'image/png,image/jpeg,image/webp,image/gif';
-            function refresh() {
-                clear.hidden = !metadata[key];
-                zoom.style.setProperty('--stqa-photo', container.style.getPropertyValue('--stqa-photo'));
-                zoom.classList.toggle('stqa_custom_zoom', container.classList.contains('stqa_photo'));
+        const chatId = ctx().getCurrentChatId();
+        const same = () => isOn('chatPhoto') && valid() && ctx().chatMetadata === metadata && ctx().getCurrentChatId() === chatId;
+        const bar = document.createElement('div');
+        bar.className = BAR_CLASS;
+        const input = document.createElement('input');
+        input.type = 'file';
+        input.accept = 'image/png,image/jpeg,image/webp,image/gif';
+        zoom.classList.add('stqa_photo_zoom');
+
+        async function change(next, undoable) {
+            if (!same() || saving || isGenerating()) {
+                toastr.info(isGenerating() ? '답변 생성 중에는 바꿀 수 없습니다.' : '채팅이 바뀌었습니다.', TITLE);
+                return;
             }
-            async function change(value, undo = false) {
-                if (!same() || pending || isGenerating()) return toastr.warning('채팅과 생성 상태를 확인해 주세요.', title);
-                pending = true;
-                const before = metadata[key];
-                if (value) metadata[key] = value;
-                else delete metadata[key];
-                paint();
-                refresh();
-                try {
-                    await ctx().saveMetadata();
-                    if (same() && !undo) toastr.info('이 채팅의 사진 변경 · 누르면 되돌립니다.', title, {
-                        onclick: () => { if (metadata[key] === value) change(before, true); },
-                    });
-                } finally {
-                    pending = false;
-                }
+            saving = true;
+            const before = stateOf(metadata);
+            keep(metadata, next);
+            paint();
+            draw();
+            try {
+                await ctx().saveMetadata();
+                undoable && toastr.info('사진을 지웠습니다. 이 알림을 누르면 되돌립니다.', TITLE, {
+                    onclick: () => same() && change(before, false),
+                });
+            } finally {
+                saving = false;
             }
-            choose.onclick = () => input.click();
-            clear.onclick = () => change(undefined);
-            input.onchange = async () => {
-                if (!input.files.length) return;
-                try { await change(await thumbnail(input.files[0])); }
-                catch { toastr.error('사진을 적용하지 못했습니다. 다른 이미지를 선택하세요.', title); }
-                input.value = '';
+        }
+
+        function thumb(picture, index, state) {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'stqa_photo_slot';
+            button.title = index < 0 ? '원래 프사' : `사진 ${index + 1}`;
+            button.setAttribute('aria-pressed', String(state.on === index));
+            button.style.backgroundImage = index < 0 ? `url("${picture}")` : cssUrl(picture);
+            button.onclick = () => state.on !== index && change({ list: state.list, on: index }, false);
+            return button;
+        }
+
+        function draw() {
+            const state = stateOf(metadata);
+            const add = document.createElement('button');
+            add.type = 'button';
+            add.className = 'stqa_photo_tool fa-solid fa-plus';
+            add.title = '사진 추가';
+            add.hidden = state.list.length >= MAX_SLOTS;
+            add.onclick = () => input.click();
+            const remove = document.createElement('button');
+            remove.type = 'button';
+            remove.className = 'stqa_photo_tool fa-solid fa-trash';
+            remove.title = '이 사진 지우기';
+            remove.hidden = state.on < 0;
+            remove.onclick = () => {
+                const now = stateOf(metadata);
+                now.on >= 0 && change({ list: now.list.filter((_, index) => index !== now.on), on: -1 }, true);
             };
-            for (const type of ['click', 'touchend', 'mousedown']) bar.addEventListener(type, e => e.stopPropagation());
-            zoom.append(bar);
-            refresh();
-        });
-        observer.observe(document.body, { childList: true });
-        // ST appends the image in this click. Closing an existing image appends nothing.
-        const current = observer;
-        setTimeout(() => current.disconnect(), 250);
-    }
-    function sync() {
-        reset();
+            const slots = document.createElement('div');
+            slots.className = 'stqa_photo_slots';
+            slots.append(thumb(original, -1, state), ...state.list.map((picture, index) => thumb(picture, index, state)), add);
+            bar.replaceChildren(slots, remove);
+        }
+
+        input.onchange = async () => {
+            const [file] = input.files;
+            input.value = '';
+            if (!file) {
+                return;
+            }
+            try {
+                const picture = await pictureFrom(file);
+                const state = stateOf(metadata);
+                await change({ list: [...state.list, picture], on: state.list.length }, false);
+            } catch (error) {
+                console.error(`[${MODULE}] Chat picture failed`, error);
+                toastr.error('사진을 넣지 못했습니다.', TITLE);
+            }
+        };
+        // (A tap on the zoomed picture closes it: not the taps on this row)
+        for (const type of ['click', 'touchend', 'mousedown', 'touchstart']) {
+            bar.addEventListener(type, event => event.stopPropagation());
+        }
+        zoom.append(bar);
+        draw();
         paint();
     }
+
+    function onAvatar(event) {
+        const avatar = event.target.closest('#chat .mes[is_user="false"] .avatar');
+        const character = ctx().characters[ctx().characterId];
+        if (!avatar || !valid() || avatar.closest('.mes').getAttribute('ch_name') !== character?.name) {
+            return;
+        }
+        const original = ctx().getThumbnailUrl('avatar', ctx().characters[ctx().characterId]?.avatar);
+        watcher?.disconnect();
+        // ST adds the zoomed picture in this very click (a tap that closes one adds nothing)
+        const current = new MutationObserver((records) => {
+            const zoom = records.flatMap(record => [...record.addedNodes]).find(node => node.matches?.('.zoomed_avatar'));
+            if (zoom) {
+                current.disconnect();
+                mount(zoom, original);
+            }
+        });
+        watcher = current;
+        current.observe(document.body, { childList: true });
+        setTimeout(() => current.disconnect(), 300);
+    }
+
+    function onChat() {
+        clearBars();
+        paint();
+    }
+
     paint();
     document.addEventListener('click', onAvatar, true);
-    eventSource.on(eventTypes.CHAT_CHANGED, sync);
+    eventSource.on(eventTypes.CHAT_CHANGED, onChat);
     dispose = () => {
-        reset();
+        clearBars();
         document.removeEventListener('click', onAvatar, true);
-        eventSource.removeListener(eventTypes.CHAT_CHANGED, sync);
-        container.classList.remove('stqa_photo');
-        container.style.removeProperty('--stqa-photo');
+        eventSource.removeListener(eventTypes.CHAT_CHANGED, onChat);
+        style.remove();
         dispose = null;
     };
 }

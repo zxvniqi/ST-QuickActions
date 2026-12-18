@@ -3,7 +3,7 @@
 // the first and the last message of a range; only the messages between them are picked (ST's own
 // takes everything below the picked message). ST's own bar is reused, so it looks the way the
 // theme draws it; for hiding, its button says 숨기기 while picking.
-import { editVisibility } from './visibility.js';
+import { editVisibility, applyVisibility } from './visibility.js';
 import { MODULE, isOn } from './settings.js';
 import { atStartScreen } from './util.js';
 
@@ -51,6 +51,15 @@ const STEP_BUTTONS = Object.freeze([
     { key: 'bottom', icon: 'fa-angles-down', title: '맨 아래로', side: 1 },
 ]);
 
+// Another bar standing in for the input (hiding and showing messages): the buttons go over it
+let stepsAnchor = null;
+
+export function showStepsAbove(bar) {
+    stepsAnchor = bar;
+    document.getElementById(STEPS_ID)?.remove();
+    bar ? showSteps() : syncSteps();
+}
+
 function showSteps() {
     document.getElementById(STEPS_ID)?.remove();
     // A switch of their own (not the shortcuts')
@@ -77,7 +86,7 @@ function showSteps() {
     document.body.append(steps);
     // A row right above the bar standing in for the input. Measured: some themes make the page a box a fixed
     // button can't be put at the bottom of
-    const barTop = document.getElementById('dialogue_del_mes')?.getBoundingClientRect().top ?? window.innerHeight;
+    const barTop = (stepsAnchor ?? document.getElementById('dialogue_del_mes'))?.getBoundingClientRect().top ?? window.innerHeight;
     const origin = steps.getBoundingClientRect().top - steps.offsetTop;
     steps.style.top = `${Math.max(8, barTop - steps.offsetHeight - 12) - origin}px`;
 }
@@ -88,7 +97,7 @@ function showSteps() {
  */
 function syncSteps(again = false) {
     const bar = document.getElementById('dialogue_del_mes');
-    const shown = Boolean(bar) && getComputedStyle(bar).display !== 'none';
+    const shown = Boolean(stepsAnchor) || (Boolean(bar) && getComputedStyle(bar).display !== 'none');
     const steps = document.getElementById(STEPS_ID);
     if (shown && (!steps || again)) {
         showSteps();
@@ -259,12 +268,15 @@ export async function askAndHideRange() {
 }
 
 export function applyRangeDelete() {
+    applyVisibility();
     for (const [mode, { setting, option }] of Object.entries(MODES)) {
         const item = document.getElementById(option);
         if (item) {
             const editor = mode === 'hide' && isOn('visibilityEditor');
             item.hidden = !isOn(setting) && !editor;
-            if (mode === 'hide') item.querySelector('span').textContent = editor ? '메시지 숨김 관리' : MODES.hide.label;
+            if (mode === 'hide') {
+                item.querySelector('span').textContent = editor ? '메시지 숨기기·보이기' : MODES.hide.label;
+            }
         }
         if (active === mode && !isOn(setting)) {
             stop();

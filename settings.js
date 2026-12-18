@@ -9,8 +9,10 @@ const defaultSettings = Object.freeze({
     sharedPrompts: false,
     noteSlots: false,
     runnerReplace: false,
+    // 공통 프롬프트: { name, text, pos: 'd' (in chat, at depth) | 'f' (before the prompt), depth, role, on }
     sharedItems: [],
-    sharedPaused: false,
+    // 작가 노트 슬롯: { name, text, depth, interval, role, position }
+    noteSlotItems: [],
     layoutManager: true,
     qrBar: true,
     qrHistory: true,

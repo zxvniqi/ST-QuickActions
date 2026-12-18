@@ -1,129 +1,207 @@
+// The start screen as a character home: two tabs, the characters (found by name or tag, sorted,
+// as cards or as a list) and the recent chats. It stands in the chat's place while ST shows its
+// start screen; ST's own start screen stays in the page (hidden), and its recent chats are what
+// the second tab lists and opens.
 import { isOn } from './settings.js';
 import { atStartScreen } from './util.js';
 import { isFav, toggleFav, openTagPopup } from './char-list-tools.js';
 import { openChatPicker } from './chat-picker.js';
 
 const ctx = () => SillyTavern.getContext();
-const pageSize = 24;
+const TITLE = '편의성 모음';
+// Cards drawn at a time: more come as the end of the list scrolls into view
+const STEP = 30;
+// How the home was left (tab, order, cards or list): kept in this browser
+const VIEW_KEY = 'stqa_home_view';
+const ORDERS = Object.freeze([['recent', '최근순'], ['name', '이름순'], ['new', '추가순'], ['size', '대화량순'], ['random', '무작위']]);
+const MORE = Object.freeze([
+    ['character_import_button', 'fa-file-import', '파일 불러오기'],
+    ['external_import_button', 'fa-link', 'URL 가져오기'],
+    ['rm_button_create', 'fa-user-plus', '캐릭터 생성'],
+    ['rm_button_group_chats', 'fa-users', '그룹 만들기'],
+    ['bulkEditButton', 'fa-pen-to-square', '일괄 편집'],
+    ['rm_button_characters', 'fa-address-card', '전체 관리'],
+]);
 let cleanup;
 
-function action(icon, label, text = '') {
+function readView() {
+    try {
+        const view = JSON.parse(localStorage.getItem(VIEW_KEY) ?? '{}');
+        return {
+            tab: view.tab === 'recent' ? 'recent' : 'chars',
+            order: ORDERS.some(([id]) => id === view.order) ? view.order : 'recent',
+            list: view.list === true,
+        };
+    } catch {
+        return { tab: 'chars', order: 'recent', list: false };
+    }
+}
+
+function iconButton(icon, title, text = '') {
     const button = document.createElement('button');
     button.type = 'button';
-    button.title = label;
-    button.setAttribute('aria-label', label);
+    button.title = title;
+    button.setAttribute('aria-label', title);
     const glyph = document.createElement('i');
-    glyph.className = 'fa-solid ' + icon;
+    glyph.className = `fa-solid ${icon}`;
     button.append(glyph, text);
     return button;
 }
 
+/** One of ST's own character buttons pressed (the character panel opened first where it lives there). */
 function openNative(id) {
     const target = document.getElementById(id);
-    if (!target) return toastr.info('이 버전에서 사용할 수 없는 기능입니다.', '편의성 모음');
-    if (id !== 'external_import_button') {
+    if (!target) {
+        toastr.info('이 버전에서는 쓸 수 없습니다.', TITLE);
+        return;
+    }
+    if (!['external_import_button', 'character_import_button'].includes(id)) {
         const panel = document.getElementById('right-nav-panel');
-        if (!panel?.classList.contains('openDrawer')) document.getElementById('rightNavDrawerIcon')?.click();
+        panel?.classList.contains('openDrawer') || document.getElementById('rightNavDrawerIcon')?.click();
         document.getElementById('rm_button_characters')?.click();
     }
-    if (id !== 'rm_button_characters' && !(id === 'bulkEditButton' && document.querySelector('#rm_print_characters_block.bulk_edit_mode'))) target.click();
+    const bulkOn = id === 'bulkEditButton' && document.querySelector('#rm_print_characters_block.bulk_edit_mode');
+    id === 'rm_button_characters' || bulkOn || target.click();
 }
 
-function gallery(chat) {
+// The full picture in place of the thumbnail (프로필 사진 고화질 on): fetched once the card is on
+// screen, shown once it is decoded
+const fullPictures = new IntersectionObserver((entries) => {
+    for (const { isIntersecting, target } of entries) {
+        if (!isIntersecting) {
+            continue;
+        }
+        fullPictures.unobserve(target);
+        const full = target.dataset.full;
+        const picture = new Image();
+        picture.src = full;
+        picture.decode().then(() => target.isConnected && isOn('hdAvatars') && (target.src = full), () => {});
+    }
+}, { rootMargin: '300px' });
+
+function pictureOf(avatar, big) {
+    const img = new Image();
+    img.loading = 'lazy';
+    img.decoding = 'async';
+    img.alt = '';
+    img.src = ctx().getThumbnailUrl('avatar', avatar);
+    img.onerror = () => img.remove();
+    if (big && isOn('hdAvatars')) {
+        img.dataset.full = `/characters/${encodeURIComponent(avatar)}`;
+        fullPictures.observe(img);
+    }
+    return img;
+}
+
+function build(chat) {
+    const view = readView();
     const root = document.createElement('section');
     root.id = 'stqa_home';
     root.innerHTML = `
-        <div class="stqa_h_head"><strong>캐릭터 <small></small></strong>
-            <button type="button" class="stqa_h_import"><i class="fa-solid fa-file-import"></i> 봇 불러오기</button>
+        <div class="stqa_h_top">
+            <div class="stqa_h_tabs" role="tablist">
+                <button type="button" role="tab" data-tab="chars">캐릭터 <small></small></button>
+                <button type="button" role="tab" data-tab="recent">최근 채팅</button>
+            </div>
         </div>
         <div class="stqa_h_more" hidden></div>
-        <div class="stqa_h_search">
-            <label><i class="fa-solid fa-magnifying-glass"></i><input type="search" placeholder="이름, 태그 검색" aria-label="이름, 태그 검색"></label>
-            <select aria-label="캐릭터 정렬"><option value="recent">최근순</option><option value="name">이름순</option><option value="new">최신순</option><option value="size">대화량순</option><option value="random">무작위</option></select>
+        <div class="stqa_h_pane" data-pane="chars">
+            <div class="stqa_h_search">
+                <label><i class="fa-solid fa-magnifying-glass"></i><input type="search" placeholder="이름, 태그" aria-label="이름, 태그로 찾기"></label>
+                <select aria-label="정렬"></select>
+            </div>
+            <div class="stqa_h_filters"></div>
+            <div class="stqa_h_cards"></div>
+            <div class="stqa_h_end"></div>
         </div>
-        <div class="stqa_h_filters"></div>
-        <div class="stqa_h_recent"></div>
-        <div class="stqa_h_cards"></div>
-        <div class="stqa_h_pages"></div>`;
-    const find = s => root.querySelector(s);
+        <div class="stqa_h_pane" data-pane="recent"><div class="stqa_h_chats"></div></div>`;
+    const find = selector => root.querySelector(selector);
     const search = find('input');
-    const order = find('select');
+    const order = find('.stqa_h_search select');
     const cards = find('.stqa_h_cards');
     const filters = find('.stqa_h_filters');
-    const recent = find('.stqa_h_recent');
     const more = find('.stqa_h_more');
-    const pages = find('.stqa_h_pages');
-    const extra = action('fa-ellipsis', '캐릭터 관리 더보기');
-    find('.stqa_h_head').append(extra);
+    const end = find('.stqa_h_end');
+    const chats = find('.stqa_h_chats');
+    order.append(...ORDERS.map(([id, name]) => new Option(name, id)));
+    order.value = view.order;
+
+    const save = () => localStorage.setItem(VIEW_KEY, JSON.stringify(view));
+
+    // --- top: tabs, layout, more
+    const layout = iconButton('fa-list', '목록으로 보기');
+    const extra = iconButton('fa-ellipsis', '캐릭터 관리');
+    find('.stqa_h_top').append(layout, extra);
     extra.onclick = () => {
         more.hidden = !more.hidden;
         extra.setAttribute('aria-expanded', String(!more.hidden));
     };
-    for (const [id, icon, label] of [
-        ['rm_button_create', 'fa-user-plus', '캐릭터 생성'],
-        ['external_import_button', 'fa-link', 'URL 가져오기'],
-        ['rm_button_group_chats', 'fa-users', '그룹 만들기'],
-        ['bulkEditButton', 'fa-pen-to-square', '일괄 편집'],
-        ['rm_button_characters', 'fa-address-card', '전체 관리'],
-    ]) {
-        if (!document.getElementById(id)) continue;
-        const b = action(icon, label, label);
-        b.onclick = () => { extra.click(); openNative(id); };
-        more.append(b);
+    for (const [id, icon, label] of MORE) {
+        if (!document.getElementById(id)) {
+            continue;
+        }
+        const button = iconButton(icon, label, label);
+        button.onclick = () => {
+            extra.click();
+            openNative(id);
+        };
+        more.append(button);
     }
-    find('.stqa_h_import').onclick = () => document.getElementById('character_import_button')?.click();
-    const layout = action('fa-list', '목록 보기');
-    find('.stqa_h_search').append(layout);
-    let page = 0;
-    let mode = '전체';
-    let tag = '';
-    const ranks = new Map();
-    const tabs = ['전체', '즐겨찾기', '그룹'].map((name, i) => {
-        const b = action(['fa-border-all', 'fa-star', 'fa-user-group'][i], name, name);
-        b.onclick = () => { mode = name; tag = ''; update(); };
-        filters.append(b);
-        return b;
-    });
-    const tagMenu = document.createElement('select');
-    tagMenu.setAttribute('aria-label', '태그 필터');
-    filters.append(tagMenu);
-    tagMenu.onchange = () => { tag = tagMenu.value; update(); };
-    layout.onclick = () => {
-        const compact = cards.classList.toggle('stqa_h_list');
-        layout.firstChild.className = 'fa-solid ' + (compact ? 'fa-table-cells-large' : 'fa-list');
-        layout.title = compact ? '카드 보기' : '목록 보기';
+    function showLayout() {
+        cards.classList.toggle('stqa_h_list', view.list);
+        layout.firstChild.className = `fa-solid ${view.list ? 'fa-table-cells' : 'fa-list'}`;
+        layout.title = view.list ? '카드로 보기' : '목록으로 보기';
         layout.setAttribute('aria-label', layout.title);
+    }
+    layout.onclick = () => {
+        view.list = !view.list;
+        save();
+        showLayout();
+        update();
     };
-    function update() {
-        page = 0;
-        render();
+    function showTab() {
+        for (const tab of root.querySelectorAll('[data-tab]')) {
+            tab.setAttribute('aria-selected', String(tab.dataset.tab === view.tab));
+        }
+        for (const pane of root.querySelectorAll('[data-pane]')) {
+            pane.hidden = pane.dataset.pane !== view.tab;
+        }
+        layout.hidden = view.tab !== 'chars';
+        view.tab === 'recent' && drawRecent();
         root.scrollTop = 0;
     }
-    search.oninput = order.onchange = update;
-
-    function drawRecent() {
-        const all = action('fa-clock-rotate-left', '최근 채팅 전체 보기', '최근 채팅');
-        all.onclick = () => {
-            const visible = root.classList.toggle('stqa_h_history');
-            all.lastChild.textContent = visible ? '캐릭터로 돌아가기' : '최근 채팅';
-            all.setAttribute('aria-label', all.lastChild.textContent);
-            root.scrollTop = 0;
-        };
-        recent.replaceChildren(all);
-        for (const row of [...chat.querySelectorAll('.welcomePanel .recentChat')].slice(0, 6)) {
-            const img = row.querySelector('.avatar img');
-            if (!img) continue;
-            const b = document.createElement('button');
-            b.type = 'button';
-            b.title = row.querySelector('.chatName')?.textContent.trim() || '최근 채팅';
-            const copy = new Image();
-            copy.src = img.src;
-            copy.alt = b.title;
-            b.append(copy);
-            b.onclick = () => row.isConnected && row.click();
-            recent.append(b);
+    find('.stqa_h_tabs').onclick = (event) => {
+        const tab = event.target.closest('[data-tab]');
+        if (tab) {
+            view.tab = tab.dataset.tab;
+            save();
+            showTab();
         }
-    }
+    };
+
+    // --- characters
+    let mode = 'all';
+    let tag = '';
+    let entries = [];
+    let drawn = 0;
+    const ranks = new Map();
+    const modes = [['all', 'fa-border-all', '전체'], ['fav', 'fa-star', '즐겨찾기'], ['group', 'fa-user-group', '그룹']].map(([id, icon, name]) => {
+        const button = iconButton(icon, name, name);
+        button.onclick = () => {
+            mode = id;
+            tag = '';
+            update();
+        };
+        filters.append(button);
+        return [id, button];
+    });
+    const tagMenu = document.createElement('select');
+    tagMenu.setAttribute('aria-label', '태그로 거르기');
+    filters.append(tagMenu);
+    tagMenu.onchange = () => {
+        tag = tagMenu.value;
+        update();
+    };
 
     function card(entry) {
         const { item, group, labels } = entry;
@@ -131,116 +209,180 @@ function gallery(chat) {
         const open = document.createElement('button');
         open.type = 'button';
         open.className = 'stqa_h_open';
-        open.innerHTML = '<strong></strong><small></small>';
-        open.querySelector('strong').textContent = item.name;
-        open.querySelector('small').textContent = group ? item.members.length + '명' : labels.join(' · ');
         open.title = item.name;
+        const text = document.createElement('span');
+        text.innerHTML = '<strong></strong><small></small>';
+        text.firstChild.textContent = item.name;
+        text.lastChild.textContent = group ? `${item.members.length}명` : labels.join(' · ');
+        const frame = document.createElement('span');
+        frame.className = 'stqa_h_pic';
         const avatar = group ? item.members[0] : item.avatar;
-        if (avatar) {
-            const img = new Image();
-            img.loading = 'lazy';
-            img.alt = '';
-            img.src = ctx().getThumbnailUrl('avatar', avatar);
-            img.onerror = () => img.remove();
-            open.prepend(img);
-        }
+        avatar && frame.append(pictureOf(avatar, !view.list));
+        open.append(frame, text);
         open.onclick = async () => {
             const context = ctx();
-            if (group) return context.openGroupChat(item.id);
-            const id = context.characters.findIndex(c => c.avatar === item.avatar);
-            if (id < 0) return update();
-            if (isOn('chatPicker')) await openChatPicker(id);
-            else await context.selectCharacterById(id);
+            if (group) {
+                await context.openGroupChat(item.id);
+                return;
+            }
+            const id = context.characters.findIndex(character => character.avatar === item.avatar);
+            if (id < 0) {
+                update();
+            } else if (isOn('chatPicker')) {
+                await openChatPicker(id);
+            } else {
+                await context.selectCharacterById(id);
+            }
         };
         tile.append(open);
         if (!group) {
-            const star = action('fa-star', '즐겨찾기 · ' + item.name);
+            const star = iconButton('fa-star', '즐겨찾기');
             star.className = 'stqa_h_star';
             star.setAttribute('aria-pressed', String(isFav(item)));
             star.onclick = async () => {
                 star.disabled = true;
                 await toggleFav(item);
-                render();
+                star.disabled = false;
+                star.setAttribute('aria-pressed', String(isFav(item)));
+                mode === 'fav' && update();
             };
-            const edit = action('fa-tag', '태그 편집 · ' + item.name);
+            const edit = iconButton('fa-tag', '태그');
             edit.className = 'stqa_h_tag';
             edit.onclick = async () => {
                 await openTagPopup([item.avatar]);
-                render();
+                update();
             };
             tile.append(star, edit);
         }
         return tile;
     }
 
-    function render() {
+    function drawMore() {
+        if (drawn >= entries.length) {
+            return;
+        }
+        cards.append(...entries.slice(drawn, drawn + STEP).map(card));
+        drawn += STEP;
+    }
+    const pager = new IntersectionObserver(found => found.some(entry => entry.isIntersecting) && drawMore(), { root, rootMargin: '400px' });
+    pager.observe(end);
+
+    function update() {
         const { characters, groups = [], tagMap = {}, tags = [] } = ctx();
-        const names = new Map(tags.map(t => [String(t.id), t.name]));
-        tagMenu.replaceChildren(new Option('태그', ''), ...tags.map(t => new Option(t.name, t.id)));
+        const names = new Map(tags.map(one => [String(one.id), one.name]));
+        tagMenu.replaceChildren(new Option('태그', ''), ...tags.map(one => new Option(one.name, one.id)));
         tagMenu.value = tag;
+        modes.forEach(([id, button]) => button.setAttribute('aria-pressed', String(id === mode)));
         const query = search.value.trim().toLowerCase();
-        tabs.forEach(b => b.setAttribute('aria-pressed', String(b.textContent === mode)));
-        const group = mode === '그룹';
-        const entries = [];
+        const group = mode === 'group';
+        entries = [];
         for (const item of group ? groups : characters) {
-            if (mode === '즐겨찾기' && !isFav(item)) continue;
+            if (mode === 'fav' && !isFav(item)) {
+                continue;
+            }
             const uid = group ? item.id : item.avatar;
             const ids = (tagMap[uid] ?? []).map(String);
-            if (tag && !ids.includes(tag)) continue;
-            const labels = ids.map(k => names.get(k)).filter(Boolean);
-            if (query && ![item.name, ...labels].some(s => s.toLowerCase().includes(query))) continue;
-            if (order.value === 'random' && !ranks.has(uid)) ranks.set(uid, Math.random());
+            if (tag && !ids.includes(tag)) {
+                continue;
+            }
+            const labels = ids.map(id => names.get(id)).filter(Boolean);
+            if (query && ![item.name, ...labels].some(word => String(word).toLowerCase().includes(query))) {
+                continue;
+            }
+            view.order === 'random' && !ranks.has(uid) && ranks.set(uid, Math.random());
             entries.push({ group, item, labels, uid });
         }
         entries.sort((a, b) => {
-            if (order.value === 'name') return a.item.name.localeCompare(b.item.name, 'ko');
-            if (order.value === 'random') return ranks.get(a.uid) - ranks.get(b.uid);
-            if (order.value === 'new') return String(b.item.create_date ?? '').localeCompare(String(a.item.create_date ?? ''), 'en', { numeric: true });
-            const field = order.value === 'size' ? 'chat_size' : 'date_last_chat';
+            if (view.order === 'name') {
+                return a.item.name.localeCompare(b.item.name, 'ko');
+            }
+            if (view.order === 'random') {
+                return ranks.get(a.uid) - ranks.get(b.uid);
+            }
+            if (view.order === 'new') {
+                return String(b.item.create_date ?? '').localeCompare(String(a.item.create_date ?? ''), 'en', { numeric: true });
+            }
+            const field = view.order === 'size' ? 'chat_size' : 'date_last_chat';
             return Number(b.item[field] || 0) - Number(a.item[field] || 0);
         });
-        const last = Math.max(0, Math.ceil(entries.length / pageSize) - 1);
-        page = Math.min(page, last);
-        find('strong small').textContent = entries.length;
-        cards.replaceChildren(...entries.slice(page * pageSize, (page + 1) * pageSize).map(card));
-        if (!entries.length) cards.textContent = '조건에 맞는 항목이 없습니다.';
-        pages.replaceChildren();
-        if (last) {
-            const prev = action('fa-chevron-left', '이전 페이지');
-            const next = action('fa-chevron-right', '다음 페이지');
-            prev.disabled = page === 0;
-            next.disabled = page === last;
-            prev.onclick = () => { page--; render(); root.scrollTop = 0; };
-            next.onclick = () => { page++; render(); root.scrollTop = 0; };
-            pages.append(prev, (page + 1) + ' / ' + (last + 1), next);
-        }
+        find('[data-tab="chars"] small').textContent = characters.length;
+        drawn = 0;
+        cards.replaceChildren();
+        entries.length ? drawMore() : (cards.textContent = '없음');
+        root.scrollTop = 0;
     }
-    drawRecent();
-    render();
-    return { root, render, drawRecent };
+    search.oninput = update;
+    order.onchange = () => {
+        view.order = order.value;
+        save();
+        update();
+    };
+
+    // --- recent chats: ST's own rows, listed here; a tap is a tap on ST's row
+    function drawRecent() {
+        const rows = [...chat.querySelectorAll('.welcomePanel .recentChat')];
+        chats.replaceChildren(...rows.map((row) => {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'stqa_h_chat';
+            button.innerHTML = '<span class="stqa_h_pic"></span><span><strong></strong><small></small><em></em></span><time></time>';
+            const { avatar, group } = row.dataset;
+            const members = group ? ctx().groups?.find(one => String(one.id) === group)?.members : null;
+            const picture = avatar || members?.[0];
+            picture && button.firstChild.append(pictureOf(picture, false));
+            const [name, , chatName] = row.querySelector('.chatName')?.children ?? [];
+            button.querySelector('strong').textContent = name?.textContent.trim() ?? '';
+            button.querySelector('small').textContent = chatName?.textContent.trim() ?? row.dataset.file ?? '';
+            button.querySelector('em').textContent = row.querySelector('.chatMessage')?.textContent.trim().slice(0, 120) ?? '';
+            button.querySelector('time').textContent = row.querySelector('.chatDate')?.textContent.trim() ?? '';
+            button.onclick = () => row.isConnected && row.click();
+            return button;
+        }));
+        rows.length || (chats.textContent = '없음');
+    }
+
+    showLayout();
+    update();
+    showTab();
+    return { root, update, drawRecent: () => view.tab === 'recent' && drawRecent(), stop: () => pager.disconnect() };
 }
 
 export function applyCharacterHome() {
-    if (cleanup && isOn('characterHome')) return;
+    if (cleanup && isOn('characterHome')) {
+        return;
+    }
     cleanup?.();
     const chat = document.getElementById('chat');
-    if (!chat || !isOn('characterHome')) return;
-    let view;
-    let welcome;
+    if (!chat || !isOn('characterHome')) {
+        return;
+    }
+    let home = null;
+    let welcome = null;
+    // ST's recent chats are filled in a moment after its start screen is drawn
+    const recents = new MutationObserver(() => home?.drawRecent());
+    const drop = () => {
+        recents.disconnect();
+        home?.stop();
+        home?.root.remove();
+        home = welcome = null;
+    };
     const sync = () => {
         const panel = chat.querySelector(':scope > .welcomePanel');
         if (!panel || !atStartScreen()) {
-            view?.root.remove();
-            view = welcome = null;
+            drop();
             return;
         }
-        if (panel === welcome) return;
+        if (panel === welcome) {
+            return;
+        }
+        drop();
         welcome = panel;
-        view?.root.remove();
-        view = gallery(chat);
-        chat.before(view.root);
+        home = build(chat);
+        chat.before(home.root);
+        recents.observe(panel, { childList: true, subtree: true });
     };
-    const refresh = () => view?.render();
+    const refresh = () => home?.update();
+    // ST's start screen drawn anew
     const observer = new MutationObserver(sync);
     observer.observe(chat, { childList: true });
     const { eventSource, eventTypes } = ctx();
@@ -252,7 +394,7 @@ export function applyCharacterHome() {
         observer.disconnect();
         events.forEach(event => eventSource.removeListener(event, refresh));
         eventSource.removeListener(eventTypes.CHAT_CHANGED, sync);
-        view?.root.remove();
+        drop();
         cleanup = null;
     };
 }
