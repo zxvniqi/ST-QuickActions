@@ -36,6 +36,8 @@ const WAND_BUTTON = 'stqa_switch_wand';
 // The folder picker's choice that asks for a new folder's name
 const NEW_FOLDER = '\u0000new';
 // ST's own numbers: where an extension's prompt goes, and as whom
+// The prompt list that is not any one character's (ST's own number for it)
+const GLOBAL_ORDER = 100001;
 const IN_CHAT = 1;
 const BEFORE_PROMPT = 2;
 const ROLES = Object.freeze(['시스템', '사용자', 'AI']);
@@ -82,7 +84,11 @@ function textsOf(name) {
     const preset = current ? manager()?.serviceSettings : openai?.openai_settings?.[openai.openai_setting_names?.[name]];
     const prompts = Array.isArray(preset?.prompts) ? preset.prompts : [];
     const orders = Array.isArray(preset?.prompt_order) ? preset.prompt_order : [];
-    const order = current ? promptOrder() : orders.find(entry => Array.isArray(entry?.order) && entry.order.length)?.order ?? [];
+    // The list ST itself goes by: the one of the character it is on, else the one for everyone
+    // (a prompt may also carry an older list, which is not the order its items are sent in)
+    const listOf = id => orders.find(entry => entry?.character_id === id && Array.isArray(entry.order) && entry.order.length)?.order;
+    const order = current ? promptOrder()
+        : listOf(manager()?.activeCharacter?.id) ?? listOf(GLOBAL_ORDER) ?? orders.find(entry => Array.isArray(entry?.order) && entry.order.length)?.order ?? [];
     const rank = new Map(order.map((entry, index) => [entry.identifier, index]));
     return prompts.filter(prompt => prompt && !prompt.marker && String(prompt.content ?? '').trim())
         .map((prompt, index) => ({ id: prompt.identifier, name: prompt.name || prompt.identifier, text: String(prompt.content), at: rank.get(prompt.identifier) ?? 100000 + index }))
