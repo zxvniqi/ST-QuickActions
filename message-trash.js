@@ -3,7 +3,7 @@
 // were. Kept on the server (user files), one file per chat, so every device sees the same trash;
 // the settings hold only an index of those files.
 import { MODULE, getSettings, isOn } from './settings.js';
-import { isGenerating } from './util.js';
+import { isGenerating, screenText } from './util.js';
 
 const OPTION_ID = 'stqa_option_trash';
 const TITLE = '편의성 모음';
@@ -697,7 +697,7 @@ export function showFullText(title, text, message = null, { translation = null, 
     // panels) read as they are, instead of coming out as that screen's code
     const draw = (shown) => {
         box.className = 'stqa_raw_text';
-        box.textContent = String(shown ?? '');
+        box.textContent = screenText(shown, Boolean(message?.is_user));
     };
     let onTranslation = Boolean(translation) && translated;
     if (translation) {
@@ -866,8 +866,11 @@ async function openTrash() {
             const entries = swipes ? [...item.swipes].sort((a, b) => a.deleted - b.deleted) : [...item.messages].sort((a, b) => a.index - b.index);
             for (const entry of entries) {
                 const text = swipes ? entry.text : entry.message.mes;
+                // (The list shows it as the screen would: its translation if it has one, regexes applied)
+                const translation = (swipes ? entry.info?.extra?.display_text : entry.message.extra?.display_text) || null;
+                const shown = screenText(translation ?? text, !swipes && entry.message.is_user);
                 const title = swipes ? `#${item.index} ${item.name ?? ''} · 스와이프` : `#${entry.index} ${entry.message.name ?? ''}`;
-                const line = tick('stqa_trash_message', `${swipes ? `스와이프 ${entry.at + 1}` : title}: ${String(text ?? '').replace(/\s+/g, ' ').trim().slice(0, 100) || '(빈 메시지)'}`);
+                const line = tick('stqa_trash_message', `${swipes ? `스와이프 ${entry.at + 1}` : title}: ${shown.replace(/\s+/g, ' ').trim().slice(0, 100) || '(빈 메시지)'}`);
                 const box = line.querySelector('input');
                 own.push(box);
                 ticks.push([item, entry, box]);
@@ -879,7 +882,7 @@ async function openTrash() {
                 line.addEventListener('click', (event) => {
                     if (!picking) {
                         event.preventDefault();
-                        showFullText(title, text);
+                        showFullText(title, text, null, { translation, translated: Boolean(translation) });
                     }
                 });
                 block.append(line);

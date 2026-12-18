@@ -13,6 +13,9 @@ const TITLE = '편의성 모음';
 const STEP = 30;
 // How the home was left (tab, order, cards or list): kept in this browser
 const VIEW_KEY = 'stqa_home_view';
+// ST's own setting of how many recent chats its start screen keeps (in the account's storage)
+const RECENT_KEY = 'recentChatsSettings';
+const AMOUNTS = Object.freeze([10, 15, 20, 30, 50, 100]);
 const ORDERS = Object.freeze([['recent', '최근순'], ['name', '이름순'], ['new', '추가순'], ['size', '대화량순'], ['random', '무작위']]);
 const MORE = Object.freeze([
     ['character_import_button', 'fa-file-import', '파일 불러오기'],
@@ -108,13 +111,16 @@ function build(chat) {
         <div class="stqa_h_pane" data-pane="chars">
             <div class="stqa_h_search">
                 <label><i class="fa-solid fa-magnifying-glass"></i><input type="search" placeholder="이름, 태그" aria-label="이름, 태그로 찾기"></label>
-                <select aria-label="정렬"></select>
+                <label class="stqa_h_select"><i class="fa-solid fa-arrow-down-wide-short"></i><select aria-label="정렬"></select><i class="fa-solid fa-chevron-down"></i></label>
             </div>
             <div class="stqa_h_filters"></div>
             <div class="stqa_h_cards"></div>
             <div class="stqa_h_end"></div>
         </div>
-        <div class="stqa_h_pane" data-pane="recent"><div class="stqa_h_chats"></div></div>`;
+        <div class="stqa_h_pane" data-pane="recent">
+            <div class="stqa_h_recent_top"><label class="stqa_h_select"><i class="fa-solid fa-list-ol"></i><select aria-label="보일 개수"></select><i class="fa-solid fa-chevron-down"></i></label></div>
+            <div class="stqa_h_chats"></div>
+        </div>`;
     const find = selector => root.querySelector(selector);
     const search = find('input');
     const order = find('.stqa_h_search select');
@@ -197,7 +203,11 @@ function build(chat) {
     });
     const tagMenu = document.createElement('select');
     tagMenu.setAttribute('aria-label', '태그로 거르기');
-    filters.append(tagMenu);
+    const tagBox = document.createElement('label');
+    tagBox.className = 'stqa_h_select';
+    tagBox.innerHTML = '<i class="fa-solid fa-tag"></i><i class="fa-solid fa-chevron-down"></i>';
+    tagBox.firstChild.after(tagMenu);
+    filters.append(tagBox);
     tagMenu.onchange = () => {
         tag = tagMenu.value;
         update();
@@ -272,6 +282,7 @@ function build(chat) {
         const names = new Map(tags.map(one => [String(one.id), one.name]));
         tagMenu.replaceChildren(new Option('태그', ''), ...tags.map(one => new Option(one.name, one.id)));
         tagMenu.value = tag;
+        tagBox.classList.toggle('stqa_h_picked', Boolean(tag));
         modes.forEach(([id, button]) => button.setAttribute('aria-pressed', String(id === mode)));
         const query = search.value.trim().toLowerCase();
         const group = mode === 'group';
@@ -318,7 +329,32 @@ function build(chat) {
         update();
     };
 
-    // --- recent chats: ST's own rows, listed here; a tap is a tap on ST's row
+    // --- recent chats: ST's own rows, listed here; a tap is a tap on ST's row. How many: ST's own
+    // setting (its start screen keeps that many), changed here and its start screen drawn anew
+    const amount = find('.stqa_h_recent_top select');
+    const recentSettings = () => {
+        try {
+            return JSON.parse(ctx().accountStorage?.getItem(RECENT_KEY) ?? '{}') ?? {};
+        } catch {
+            return {};
+        }
+    };
+    const shownAmount = Math.max(1, parseInt(recentSettings().maxDisplayed) || 15);
+    amount.append(...[...new Set([...AMOUNTS, shownAmount])].sort((a, b) => a - b).map(number => new Option(`${number}개`, number)));
+    amount.value = shownAmount;
+    amount.onchange = async () => {
+        const kept = recentSettings();
+        const max = Number(amount.value);
+        ctx().accountStorage?.setItem(RECENT_KEY, JSON.stringify({ maxDisplayed: max, collapsedDisplayed: Math.min(max, parseInt(kept.collapsedDisplayed) || 3) }));
+        try {
+            const screen = await import('../../../welcome-screen.js');
+            atStartScreen() && await screen.openWelcomeScreen({ force: true, expand: true });
+        } catch (error) {
+            console.warn('[st_quick_actions] Start screen not drawn anew', error);
+            toastr.info('새로고침하면 바뀝니다.', TITLE);
+        }
+    };
+
     function drawRecent() {
         const rows = [...chat.querySelectorAll('.welcomePanel .recentChat')];
         chats.replaceChildren(...rows.map((row) => {

@@ -6,6 +6,7 @@ import { MODULE, getSettings, isOn, paintPalette } from './settings.js';
 import { isGenerating, atStartScreen } from './util.js';
 import { getStoredName, setOverride, setOverrideEnabled, setStatusRealName, setNameSwap } from './name-override.js';
 import { askAndHideRange } from './range-delete.js';
+import { openShared } from './writing-slots.js';
 import { findMenuItem, listItems } from './layout-manager.js';
 import { settingsOnPage, openExtensionLink, letterOf, iconFor, pickIcon, applyExtensionLinks, tabSelectFor, savePinnedTabs } from './extension-links.js';
 // Whole modules, not names: one ST renames leaves the rest of this extension loading
@@ -31,7 +32,11 @@ const FLOATING_BUTTONS = Object.freeze([
     { key: 'bottom', icon: 'fa-angles-down', label: '맨 아래로' },
     { key: 'hideRange', icon: 'fa-eye-slash', label: '메시지 범위 숨기기' },
     { key: 'names', icon: 'fa-id-badge', label: '이름 바꾸기' },
+    { key: 'sharedPrompts', icon: 'fa-layer-group', label: '공통 프롬프트' },
 ]);
+
+// Buttons that belong to a feature with a switch of its own: there only while it is on
+const FEATURE_BUTTONS = Object.freeze({ sharedPrompts: 'sharedPrompts' });
 
 /**
  * The buttons in the order set in the settings (long-press a chip there to move it). Buttons
@@ -566,6 +571,7 @@ const ACTIONS = {
     down: () => stepMessage(1),
     bottom: scrollToBottom,
     hideRange: askAndHideRange,
+    sharedPrompts: openShared,
 };
 
 // Shortcuts that delete or hide messages: ST's start messages are not a chat to do that to
@@ -836,7 +842,7 @@ export function applyFloatingSettings() {
     for (const { key, icon, label, letter } of ordered) {
         const button = [...panel.children].find(child => child.dataset.key === key) ?? createButton(key, icon, label, letter);
         // Buttons added in later versions start switched on
-        button.hidden = settings.floatingButtons?.[key] === false;
+        button.hidden = settings.floatingButtons?.[key] === false || (key in FEATURE_BUTTONS && !isOn(FEATURE_BUTTONS[key]));
         panel.append(button);
     }
     const layout = FLOATING_LAYOUTS.some(({ value }) => value === settings.floatingLayout) ? settings.floatingLayout : 'input';

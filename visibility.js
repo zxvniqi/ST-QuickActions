@@ -1,176 +1,155 @@
-// Hiding and showing messages, picked in the chat itself. While picking, a bar stands in for the
-// input: range (tap the first and the last message, then 숨기기 or 보이기) or one by one (a tap
-// flips that message at once). Hidden messages are dimmed and marked with an eye, and the bar
-// counts them. Hidden: ST keeps the message in the chat but leaves it out of the prompt.
-import { MODULE, isOn } from './settings.js';
-import { atStartScreen, isGenerating } from './util.js';
-import { showStepsAbove } from './range-delete.js';
+// The shortcut button's window for hiding messages, with showing them again and a list: numbers
+// from … to … hidden or shown, and every message listed (hidden ones marked), a tap on one
+// flipping it at once. Hidden: ST keeps the message in the chat but leaves it out of the prompt.
+// (The Options menu's "메시지 범위 숨기기" is another thing: picking in the chat itself.)
+import { MODULE } from './settings.js';
+import { atStartScreen, isGenerating, screenText } from './util.js';
 
 const TITLE = '편의성 모음';
-const MODE_CLASS = 'stqa_vis_mode';
-const PICKED_CLASS = 'stqa_vis_picked';
-const BAR_ID = 'stqa_vis_bar';
+// Rows drawn at a time: earlier ones come as the top of the list scrolls into view
+const STEP = 60;
+const FILTERS = Object.freeze([['all', '전체'], ['hidden', '숨김'], ['shown', '보임']]);
 
-// While picking: { mode: 'range' | 'one', first, range, bar, form, formDisplay, chatId }
-let picking = null;
-let busy = false;
-let watching = false;
-
-const idOf = element => {
-    const id = Number(element?.closest('#chat .mes')?.getAttribute('mesid'));
-    return Number.isInteger(id) ? id : null;
-};
-
-function draw() {
-    const { chat } = SillyTavern.getContext();
-    const { mode, first, range, bar } = picking;
-    for (const element of document.querySelectorAll('#chat .mes')) {
-        const id = idOf(element);
-        const picked = mode === 'range' && id !== null && (range ? id >= range[0] && id <= range[1] : id === first);
-        element.classList.toggle(PICKED_CLASS, picked);
-    }
-    bar.dataset.mode = mode;
-    for (const button of bar.querySelectorAll('[data-mode]')) {
-        button.setAttribute('aria-pressed', String(button.dataset.mode === mode));
-    }
-    bar.querySelector('.stqa_vis_count span').textContent = `${chat.filter(message => message.is_system).length} / ${chat.length}`;
-    const ready = mode === 'range' && first !== null;
-    for (const button of bar.querySelectorAll('[data-act="hide"], [data-act="show"]')) {
-        button.classList.toggle('disabled', !ready);
-    }
-}
-
-function stop() {
-    if (!picking) {
-        return;
-    }
-    const { bar, form, formDisplay } = picking;
-    picking = null;
-    document.removeEventListener('click', onClick, true);
-    document.body.classList.remove(MODE_CLASS);
-    document.querySelectorAll(`#chat .${PICKED_CLASS}`).forEach(element => element.classList.remove(PICKED_CLASS));
-    showStepsAbove(null);
-    bar.remove();
-    form.style.display = formDisplay;
-}
-
-/** Messages from one number to another hidden or shown (ST's own commands, which save the chat). */
-async function setHidden(from, to, hidden) {
+export async function openVisibility() {
     const context = SillyTavern.getContext();
-    if (isGenerating()) {
-        toastr.info('답변 생성 중에는 할 수 없습니다.', TITLE);
-        return false;
-    }
-    busy = true;
-    try {
-        await context.executeSlashCommandsWithOptions(`/${hidden ? 'hide' : 'unhide'} ${from}-${to}`);
-        return true;
-    } catch (error) {
-        console.error(`[${MODULE}] Hiding messages failed`, error);
-        toastr.error('바꾸지 못했습니다.', TITLE);
-        return false;
-    } finally {
-        busy = false;
-    }
-}
-
-async function onClick(event) {
-    if (!picking || event.target.closest('#stqa_range_steps')) {
-        return;
-    }
-    const act = event.target.closest(`#${BAR_ID} [data-act]`)?.dataset.act;
-    const mode = event.target.closest(`#${BAR_ID} [data-mode]`)?.dataset.mode;
-    const id = idOf(event.target);
-    if (!act && !mode && id === null) {
-        return;
-    }
-    event.preventDefault();
-    event.stopPropagation();
-    if (busy) {
-        return;
-    }
-    const { chat, getCurrentChatId } = SillyTavern.getContext();
-    if (getCurrentChatId() !== picking.chatId) {
-        stop();
-        return;
-    }
-    if (act === 'close') {
-        stop();
-    } else if (mode) {
-        Object.assign(picking, { mode, first: null, range: null });
-        draw();
-    } else if (act) {
-        if (picking.first === null) {
-            return;
-        }
-        const [from, to] = picking.range ?? [picking.first, picking.first];
-        const hidden = act === 'hide';
-        if (await setHidden(from, to, hidden) && picking) {
-            Object.assign(picking, { first: null, range: null });
-            draw();
-            toastr.info(`${to - from + 1}개를 ${hidden ? '숨겼습니다' : '다시 보이게 했습니다'}.`, TITLE);
-        }
-    } else if (picking.mode === 'one') {
-        await setHidden(id, id, !chat[id]?.is_system) && picking && draw();
-    } else {
-        // First tap: the start; second tap: the end; a tap after that starts over
-        if (picking.first === null || picking.range) {
-            Object.assign(picking, { first: id, range: null });
-        } else {
-            picking.range = [Math.min(picking.first, id), Math.max(picking.first, id)];
-        }
-        draw();
-    }
-}
-
-/** Picking started (or, already picking, ended). */
-export function editVisibility() {
-    if (picking) {
-        stop();
-        return;
-    }
-    const context = SillyTavern.getContext();
-    const form = document.getElementById('send_form');
-    if (!context.chat.length || atStartScreen() || !form) {
+    const { chat, Popup, POPUP_TYPE } = context;
+    if (!chat.length || atStartScreen()) {
         toastr.info('메시지가 없습니다.', TITLE);
         return;
     }
-    // ST's delete mode, this extension's range mode or its search standing in for the input: closed first
-    if (document.getElementById('dialogue_del_mes')?.style.display === 'block') {
-        document.getElementById('dialogue_del_mes_cancel')?.click();
-    }
-    document.querySelector('#stqa_search_bar [data-step="close"]')?.click();
-    const bar = document.createElement('div');
-    bar.id = BAR_ID;
-    bar.innerHTML = `
-        <div class="stqa_vis_seg">
-            <div class="fa-solid fa-arrows-up-down" data-mode="range" title="범위로 고르기"></div>
-            <div class="fa-solid fa-hand-pointer" data-mode="one" title="하나씩 바꾸기"></div>
+    const chatId = context.getCurrentChatId();
+    const last = chat.length - 1;
+    const root = document.createElement('div');
+    root.className = 'stqa_vis';
+    root.innerHTML = `
+        <div class="stqa_vis_head">
+            <span class="stqa_vis_count"><i class="fa-solid fa-eye-slash"></i> <b></b> / ${chat.length}</span>
+            <div class="stqa_vis_filter">${FILTERS.map(([id, name]) => `<div data-filter="${id}">${name}</div>`).join('')}</div>
         </div>
-        <div class="stqa_vis_count" title="숨긴 메시지 / 전체"><i class="fa-solid fa-eye-slash"></i> <span></span></div>
-        <div class="menu_button" data-act="hide">숨기기</div>
-        <div class="menu_button" data-act="show">보이기</div>
-        <div class="menu_button fa-solid fa-xmark" data-act="close" title="닫기"></div>`;
-    picking = {
-        mode: 'range', first: null, range: null, bar, form,
-        formDisplay: form.style.display === 'none' ? '' : form.style.display,
-        chatId: context.getCurrentChatId(),
-    };
-    form.style.display = 'none';
-    form.after(bar);
-    document.body.classList.add(MODE_CLASS);
-    draw();
-    showStepsAbove(bar);
-    // Added after the tap that opened this, so that tap doesn't pick a message
-    setTimeout(() => picking && document.addEventListener('click', onClick, true));
-    if (!watching) {
-        watching = true;
-        const { eventSource, eventTypes } = context;
-        eventSource.on(eventTypes.CHAT_CHANGED, stop);
-    }
-}
+        <div class="stqa_vis_range">
+            <input class="text_pole" type="number" inputmode="numeric" min="0" max="${last}" placeholder="0" data-end="from">
+            <span>~</span>
+            <input class="text_pole" type="number" inputmode="numeric" min="0" max="${last}" placeholder="${last}" data-end="to">
+            <div class="menu_button" data-act="hide">숨기기</div>
+            <div class="menu_button" data-act="show">보이기</div>
+        </div>
+        <div class="stqa_vis_list"><div class="stqa_vis_more"></div></div>`;
+    const list = root.querySelector('.stqa_vis_list');
+    const more = root.querySelector('.stqa_vis_more');
+    const from = root.querySelector('[data-end="from"]');
+    const to = root.querySelector('[data-end="to"]');
+    let filter = 'all';
+    let ids = [];
+    let drawn = 0;
+    let busy = false;
 
-/** Switched off while picking: picking ends. */
-export function applyVisibility() {
-    isOn('visibilityEditor') || stop();
+    const same = () => SillyTavern.getContext().getCurrentChatId() === chatId && SillyTavern.getContext().chat === chat;
+    const showCount = () => {
+        root.querySelector('.stqa_vis_count b').textContent = chat.filter(message => message.is_system).length;
+    };
+
+    function rowOf(id) {
+        const message = chat[id];
+        const row = document.createElement('div');
+        row.className = 'stqa_vis_row';
+        row.dataset.id = id;
+        row.innerHTML = '<b></b><div><span></span><p></p></div><i class="fa-solid"></i>';
+        row.querySelector('b').textContent = `#${id}`;
+        row.querySelector('span').textContent = message.name ?? '';
+        row.querySelector('p').textContent = screenText(message.extra?.display_text ?? message.mes, message.is_user).replace(/\s+/g, ' ').slice(0, 160) || '(빈 메시지)';
+        paint(row);
+        return row;
+    }
+
+    function paint(row) {
+        const hidden = Boolean(chat[Number(row.dataset.id)]?.is_system);
+        row.classList.toggle('stqa_vis_hidden', hidden);
+        row.querySelector('i').className = `fa-solid ${hidden ? 'fa-eye-slash' : 'fa-eye'}`;
+    }
+
+    /** Earlier rows added above those drawn (the list stays where it is). */
+    function drawMore() {
+        if (drawn >= ids.length) {
+            return;
+        }
+        const end = ids.length - drawn;
+        const rows = ids.slice(Math.max(0, end - STEP), end).map(rowOf);
+        const before = list.scrollHeight;
+        more.after(...rows);
+        drawn += rows.length;
+        list.scrollTop += list.scrollHeight - before;
+    }
+
+    function redraw() {
+        for (const button of root.querySelectorAll('[data-filter]')) {
+            button.classList.toggle('stqa_vis_on', button.dataset.filter === filter);
+        }
+        ids = chat.map((_, id) => id).filter(id => filter === 'all' || Boolean(chat[id].is_system) === (filter === 'hidden'));
+        drawn = 0;
+        list.replaceChildren(more);
+        if (!ids.length) {
+            list.append('없음');
+        }
+        drawMore();
+        list.scrollTop = list.scrollHeight;
+        showCount();
+    }
+
+    /** Messages from one number to another hidden or shown (ST's own commands, which save the chat). */
+    async function setHidden(start, end, hidden) {
+        if (busy) {
+            return false;
+        }
+        if (!same()) {
+            toastr.info('채팅이 바뀌었습니다.', TITLE);
+            return false;
+        }
+        if (isGenerating()) {
+            toastr.info('답변 생성 중에는 할 수 없습니다.', TITLE);
+            return false;
+        }
+        busy = true;
+        try {
+            await SillyTavern.getContext().executeSlashCommandsWithOptions(`/${hidden ? 'hide' : 'unhide'} ${start}-${end}`);
+            return true;
+        } catch (error) {
+            console.error(`[${MODULE}] Hiding messages failed`, error);
+            toastr.error('바꾸지 못했습니다.', TITLE);
+            return false;
+        } finally {
+            busy = false;
+            list.querySelectorAll('.stqa_vis_row').forEach(paint);
+            showCount();
+        }
+    }
+
+    root.addEventListener('click', async (event) => {
+        const chosen = event.target.closest('[data-filter]')?.dataset.filter;
+        const act = event.target.closest('[data-act]')?.dataset.act;
+        const row = event.target.closest('.stqa_vis_row');
+        if (chosen) {
+            filter = chosen;
+            redraw();
+        } else if (act) {
+            const numbers = [from.value.trim() === '' ? 0 : Number(from.value), to.value.trim() === '' ? last : Number(to.value)];
+            if (!numbers.every(number => Number.isInteger(number) && number >= 0 && number <= last)) {
+                toastr.info(`0 ~ ${last} 사이 번호로 적어 주세요.`, TITLE);
+                return;
+            }
+            const [start, end] = [Math.min(...numbers), Math.max(...numbers)];
+            if (await setHidden(start, end, act === 'hide')) {
+                toastr.info(`#${start} ~ #${end}를 ${act === 'hide' ? '숨겼습니다' : '다시 보이게 했습니다'}.`, TITLE);
+            }
+        } else if (row) {
+            const id = Number(row.dataset.id);
+            await setHidden(id, id, !chat[id].is_system);
+        }
+    });
+    new IntersectionObserver(found => found.some(entry => entry.isIntersecting) && drawMore(), { root: list, rootMargin: '200px' }).observe(more);
+    const popup = new Popup(root, POPUP_TYPE.TEXT, '', { okButton: '닫기', allowVerticalScrolling: false });
+    const shown = popup.show();
+    redraw();
+    // (Laid out by now: the list starts at the latest messages)
+    requestAnimationFrame(() => (list.scrollTop = list.scrollHeight));
+    await shown;
 }

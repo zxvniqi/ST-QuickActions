@@ -1,16 +1,27 @@
 // Two things for prompts that are not part of any one prompt preset.
-// 공통 프롬프트: pieces of text sent whichever prompt is in use, each switched on or off on its own.
-//   An icon at the top of the prompt manager (with the number switched on) opens their list.
-// 작가 노트 슬롯: author's notes kept by name. Chips above the chat's note: a tap puts that slot in
-//   the chat's note (text, position, depth, frequency, role), + keeps the note as a new slot, a
-//   long press overwrites, renames or deletes. Two arrows by ST's default note copy the chat's note
-//   to the default and back.
+// 공통 프롬프트: one window, opened from the shortcut buttons (and from an icon at the top of the
+//   prompt manager), to switch things on and off while chatting:
+//   · pieces of text of its own, sent whichever prompt is in use (written here, or copied from an
+//     item of the prompt in use);
+//   · items of the prompt in use picked to be at hand there (a language toggle, say): their own
+//     switches, the same as in the prompt manager.
+// 작가 노트 슬롯: author's notes kept by name, in a row over the chat's note: pick one to put it in
+//   the chat's note; 저장 writes the note back to it, 새 슬롯 keeps the note as a new one. Under
+//   ST's default note, two buttons copy the chat's note to the default and the default to the chat.
 import { MODULE, getSettings, isOn } from './settings.js';
-import { atStartScreen, isGenerating, escapeHtml } from './util.js';
+import { atStartScreen, isGenerating } from './util.js';
 
 const ctx = () => SillyTavern.getContext();
 const TITLE = '편의성 모음';
 const save = () => ctx().saveSettingsDebounced();
+
+// ST's prompt manager (Chat Completion): the items of the prompt in use
+let openai = null;
+try {
+    openai = await import('../../../openai.js');
+} catch (error) {
+    console.warn(`[${MODULE}] Prompt manager not available; prompt items can't be picked`, error);
+}
 
 // ---------------------------------------------------------------- 공통 프롬프트
 
@@ -21,6 +32,23 @@ const IN_CHAT = 1;
 const BEFORE_PROMPT = 2;
 const ROLES = Object.freeze(['시스템', '사용자', 'AI']);
 let published = 0;
+
+const manager = () => openai?.promptManager ?? null;
+const presetName = () => document.getElementById('settings_preset_openai')?.selectedOptions[0]?.textContent.trim() ?? '';
+
+function promptOrder() {
+    const pm = manager();
+    return pm?.activeCharacter ? pm.getPromptOrderForCharacter(pm.activeCharacter) ?? [] : [];
+}
+
+/** The items of the prompt in use: [{ id, name, text, on, entry }] (those ST fills in itself have no text). */
+function presetItems() {
+    const pm = manager();
+    return promptOrder().map((entry) => {
+        const prompt = pm.getPromptById(entry.identifier);
+        return prompt ? { id: entry.identifier, name: prompt.name ?? entry.identifier, text: prompt.marker ? '' : String(prompt.content ?? ''), on: entry.enabled, entry } : null;
+    }).filter(Boolean);
+}
 
 /** The list as kept, in today's shape (the first version kept only name, text and enabled). */
 function sharedItems() {
@@ -47,6 +75,22 @@ function sharedItems() {
         });
     }
     return list;
+}
+
+/** The items picked for a prompt (by its name): their ids. */
+function pinsOf(preset) {
+    const settings = getSettings();
+    if (!settings.sharedPins || typeof settings.sharedPins !== 'object' || Array.isArray(settings.sharedPins)) {
+        settings.sharedPins = {};
+    }
+    return Array.isArray(settings.sharedPins[preset]) ? settings.sharedPins[preset] : [];
+}
+
+function setPins(preset, ids) {
+    pinsOf(preset);
+    const all = getSettings().sharedPins;
+    ids.length ? (all[preset] = ids) : delete all[preset];
+    save();
 }
 
 /** What is switched on handed to ST (and what no longer is, taken back). */
@@ -76,6 +120,65 @@ function sharedChanged() {
     publish();
     save();
     showSharedCount();
+}
+
+/** An item of the prompt in use switched, as in the prompt manager (one redraw, saved alongside). */
+async function switchPresetItem(item) {
+    const pm = manager();
+    if (isGenerating()) {
+        toastr.info('답변 생성 중에는 바꿀 수 없습니다.', TITLE);
+        return;
+    }
+    item.entry.enabled = !item.entry.enabled;
+    const counts = pm.tokenHandler?.getCounts?.();
+    if (counts) {
+        counts[item.id] = null;
+    }
+    pm.render();
+    await pm.saveServiceSettings();
+}
+
+/**
+ * The items of the prompt in use, to pick from. `picked`: ids ticked already (several are picked,
+ * each tap ticking or unticking); without it one tap picks an item and closes. Returns the item
+ * picked (one) or nothing.
+ */
+async function pickPresetItem(title, picked = null) {
+    const { Popup, POPUP_TYPE } = ctx();
+    const items = presetItems().filter(item => picked || item.text.trim());
+    const root = document.createElement('div');
+    root.className = 'stqa_shared stqa_shared_pick';
+    root.innerHTML = '<h3></h3><input class="text_pole" type="search" placeholder="찾기"><div class="stqa_shared_list"></div>';
+    root.querySelector('h3').textContent = title;
+    const list = root.querySelector('.stqa_shared_list');
+    const search = root.querySelector('input');
+    let chosen = null;
+    let popup = null;
+    function draw() {
+        const query = search.value.trim().toLowerCase();
+        list.replaceChildren(...items.filter(item => !query || item.name.toLowerCase().includes(query)).map((item) => {
+            const row = document.createElement('div');
+            row.className = 'stqa_shared_row';
+            row.innerHTML = `<i class="fa-solid ${picked?.has(item.id) ? 'fa-square-check' : picked ? 'fa-square' : 'fa-plus'}"></i><span></span>`;
+            row.querySelector('span').textContent = item.name;
+            row.addEventListener('click', () => {
+                if (picked) {
+                    picked.has(item.id) ? picked.delete(item.id) : picked.add(item.id);
+                    draw();
+                } else {
+                    chosen = item;
+                    popup.completeAffirmative();
+                }
+            });
+            return row;
+        }));
+        items.length || list.append('없음');
+    }
+    search.addEventListener('input', draw);
+    draw();
+    popup = new Popup(root, POPUP_TYPE.TEXT, '', { okButton: picked ? '확인' : '취소' });
+    await popup.show();
+    return chosen;
 }
 
 async function editShared(index) {
@@ -135,40 +238,82 @@ async function editShared(index) {
     }
 }
 
-async function openShared() {
+export async function openShared() {
+    if (!isOn('sharedPrompts')) {
+        return;
+    }
     const { Popup, POPUP_TYPE } = ctx();
     const root = document.createElement('div');
     root.className = 'stqa_shared';
-    root.innerHTML = '<h3>공통 프롬프트</h3><div class="stqa_shared_list"></div><div class="menu_button menu_button_icon fa-solid fa-plus stqa_shared_add" title="새로 만들기"></div>';
-    const list = root.querySelector('.stqa_shared_list');
+    root.innerHTML = `
+        <h3>공통 프롬프트</h3>
+        <div class="stqa_shared_list" data-list="shared"></div>
+        <div class="stqa_shared_tools">
+            <div class="menu_button menu_button_icon" data-act="new"><i class="fa-solid fa-plus"></i><span>새로 쓰기</span></div>
+            <div class="menu_button menu_button_icon" data-act="copy"><i class="fa-solid fa-file-import"></i><span>프롬프트에서 가져오기</span></div>
+        </div>
+        <div class="stqa_shared_preset">
+            <h4><i class="fa-solid fa-thumbtack"></i> <span></span></h4>
+            <div class="stqa_shared_list" data-list="pins"></div>
+            <div class="stqa_shared_tools">
+                <div class="menu_button menu_button_icon" data-act="pin"><i class="fa-solid fa-list-check"></i><span>항목 고르기</span></div>
+            </div>
+        </div>`;
+    const [shared, pins] = ['shared', 'pins'].map(name => root.querySelector(`[data-list="${name}"]`));
+    const switchIcon = on => `<i class="fa-solid ${on ? 'fa-toggle-on' : 'fa-toggle-off'}" data-act="toggle"></i>`;
     function draw() {
-        list.replaceChildren(...sharedItems().map((item, index) => {
+        shared.replaceChildren(...sharedItems().map((item, index) => {
             const row = document.createElement('div');
-            row.className = 'stqa_shared_row';
-            row.innerHTML = `
-                <i class="fa-solid ${item.on ? 'fa-toggle-on' : 'fa-toggle-off'}" data-act="toggle"></i>
-                <span>${escapeHtml(item.name)}</span>
-                <small>${item.pos === 'f' ? '앞' : `@${item.depth}`}</small>
-                <div class="menu_button menu_button_icon fa-solid fa-pencil" data-act="edit" title="고치기"></div>`;
-            row.classList.toggle('stqa_shared_off', !item.on);
+            row.className = `stqa_shared_row${item.on ? '' : ' stqa_shared_off'}`;
             row.dataset.index = index;
+            row.innerHTML = `${switchIcon(item.on)}<span></span><div class="menu_button menu_button_icon fa-solid fa-pencil" data-act="edit" title="고치기"></div>`;
+            row.querySelector('span').textContent = item.name;
+            return row;
+        }));
+        const preset = presetName();
+        const all = manager() ? presetItems() : [];
+        root.querySelector('.stqa_shared_preset').hidden = !all.length;
+        root.querySelector('[data-act="copy"]').hidden = !all.length;
+        root.querySelector('h4 span').textContent = preset;
+        const pinned = pinsOf(preset);
+        pins.replaceChildren(...all.filter(item => pinned.includes(item.id)).map((item) => {
+            const row = document.createElement('div');
+            row.className = `stqa_shared_row${item.on ? '' : ' stqa_shared_off'}`;
+            row.dataset.id = item.id;
+            row.innerHTML = `${switchIcon(item.on)}<span></span>`;
+            row.querySelector('span').textContent = item.name;
             return row;
         }));
     }
-    list.addEventListener('click', async (event) => {
+    root.addEventListener('click', async (event) => {
         const act = event.target.closest('[data-act]')?.dataset.act;
-        const index = Number(event.target.closest('.stqa_shared_row')?.dataset.index);
-        if (act === 'toggle') {
-            const item = sharedItems()[index];
+        const row = event.target.closest('.stqa_shared_row');
+        if (!act) {
+            return;
+        }
+        if (act === 'toggle' && row?.dataset.index !== undefined) {
+            const item = sharedItems()[Number(row.dataset.index)];
             item.on = !item.on;
             sharedChanged();
+        } else if (act === 'toggle' && row) {
+            const item = presetItems().find(one => one.id === row.dataset.id);
+            item && await switchPresetItem(item);
         } else if (act === 'edit') {
-            await editShared(index);
+            await editShared(Number(row.dataset.index));
+        } else if (act === 'new') {
+            await editShared(sharedItems().length);
+        } else if (act === 'copy') {
+            const item = await pickPresetItem('가져올 항목');
+            if (item) {
+                sharedItems().push({ name: item.name, text: item.text, pos: 'd', depth: 4, role: 0, on: true });
+                sharedChanged();
+            }
+        } else if (act === 'pin') {
+            const preset = presetName();
+            const picked = new Set(pinsOf(preset));
+            await pickPresetItem('여기서 켜고 끌 항목', picked);
+            presetName() === preset && setPins(preset, [...picked]);
         }
-        draw();
-    });
-    root.querySelector('.stqa_shared_add').addEventListener('click', async () => {
-        await editShared(sharedItems().length);
         draw();
     });
     draw();
@@ -203,16 +348,18 @@ function mountShared() {
 // ---------------------------------------------------------------- 작가 노트 슬롯
 
 const SLOTS_ID = 'stqa_note_slots';
-const SLOT_MENU = 'stqa_note_menu';
-const COPY_CLASS = 'stqa_note_copy';
-const LONG_PRESS = 500;
+const COPY_ID = 'stqa_note_copy';
 // ST's own controls: the chat's note and the default note, field by field
 const CHAT_NOTE = Object.freeze({ text: '#extension_floating_prompt', depth: '#extension_floating_depth', interval: '#extension_floating_interval', role: '#extension_floating_role', position: 'extension_floating_position' });
 const DEFAULT_NOTE = Object.freeze({ text: '#extension_floating_default', depth: '#extension_default_depth', interval: '#extension_default_interval', role: '#extension_default_role', position: 'extension_default_position' });
+// The slot picked last (what 저장 and 삭제 are for), while the note is not any slot as it is
+let pickedSlot = -1;
 
 function noteSlots() {
     const settings = getSettings();
-    settings.noteSlotItems = (Array.isArray(settings.noteSlotItems) ? settings.noteSlotItems : []).filter(slot => slot && typeof slot.text === 'string');
+    if (!Array.isArray(settings.noteSlotItems)) {
+        settings.noteSlotItems = [];
+    }
     return settings.noteSlotItems;
 }
 
@@ -258,12 +405,24 @@ function writeNote(fields, note) {
 const sameNote = (a, b) => ['text', 'depth', 'interval', 'role', 'position'].every(key => String(a?.[key] ?? '') === String(b?.[key] ?? ''));
 const chatOpen = () => !atStartScreen() && Boolean(ctx().getCurrentChatId());
 
-function canChange() {
+function canChange(needsChat) {
     if (isGenerating()) {
         toastr.info('답변 생성 중에는 바꿀 수 없습니다.', TITLE);
         return false;
     }
+    if (needsChat && !chatOpen()) {
+        toastr.info('열린 채팅이 없습니다.', TITLE);
+        return false;
+    }
     return true;
+}
+
+/** The slot the note is now (as it is), else the one picked last. */
+function currentSlot() {
+    const slots = noteSlots();
+    const now = readNote(CHAT_NOTE);
+    const match = slots.findIndex(slot => sameNote(slot, now));
+    return match >= 0 ? match : (pickedSlot < slots.length ? pickedSlot : -1);
 }
 
 function drawSlots() {
@@ -271,97 +430,32 @@ function drawSlots() {
     if (!bar) {
         return;
     }
-    const now = readNote(CHAT_NOTE);
-    bar.replaceChildren(...noteSlots().map((slot, index) => {
-        const chip = document.createElement('div');
-        chip.className = 'stqa_note_slot';
-        chip.textContent = slot.name;
-        chip.dataset.index = index;
-        chip.classList.toggle('stqa_note_on', sameNote(slot, now));
-        return chip;
-    }));
-    const add = document.createElement('div');
-    add.className = 'stqa_note_slot fa-solid fa-plus';
-    add.title = '지금 노트를 슬롯으로 저장';
-    add.dataset.index = 'add';
-    bar.append(add);
-}
-
-function closeSlotMenu() {
-    document.getElementById(SLOT_MENU)?.remove();
-}
-
-function openSlotMenu(chip, index) {
-    closeSlotMenu();
-    const menu = document.createElement('div');
-    menu.id = SLOT_MENU;
-    menu.innerHTML = `
-        <div class="menu_button menu_button_icon fa-solid fa-floppy-disk" data-act="save" title="지금 노트로 덮어쓰기"></div>
-        <div class="menu_button menu_button_icon fa-solid fa-pen" data-act="name" title="이름 바꾸기"></div>
-        <div class="menu_button menu_button_icon fa-solid fa-trash" data-act="delete" title="삭제"></div>`;
-    menu.addEventListener('click', async (event) => {
-        const act = event.target.closest('[data-act]')?.dataset.act;
-        const slots = noteSlots();
-        const slot = slots[index];
-        closeSlotMenu();
-        if (!act || !slot) {
-            return;
-        }
-        if (act === 'save') {
-            const now = readNote(CHAT_NOTE);
-            if (now) {
-                Object.assign(slot, now);
-                toastr.info('슬롯에 저장했습니다.', TITLE);
-            }
-        } else if (act === 'name') {
-            const name = await ctx().Popup.show.input('슬롯 이름', '', slot.name);
-            name?.trim() && (slot.name = name.trim());
-        } else {
-            slots.splice(index, 1);
-            toastr.info('슬롯을 지웠습니다. 이 알림을 누르면 되돌립니다.', TITLE, {
-                onclick: () => {
-                    noteSlots().splice(index, 0, slot);
-                    save();
-                    drawSlots();
-                },
-            });
-        }
-        save();
-        drawSlots();
-    });
-    document.body.append(menu);
-    const box = chip.getBoundingClientRect();
-    menu.style.left = `${Math.max(6, Math.min(box.left, window.innerWidth - menu.offsetWidth - 6))}px`;
-    menu.style.top = `${Math.min(box.bottom + 4, window.innerHeight - menu.offsetHeight - 6)}px`;
-}
-
-async function onSlotTap(chip) {
     const slots = noteSlots();
-    if (chip.dataset.index === 'add') {
-        const now = readNote(CHAT_NOTE);
-        const name = now && await ctx().Popup.show.input('슬롯 이름', '');
-        if (name?.trim()) {
-            slots.push({ name: name.trim(), ...now });
-            save();
-            drawSlots();
-        }
-        return;
-    }
-    const slot = slots[Number(chip.dataset.index)];
+    const select = bar.querySelector('select');
+    const current = currentSlot();
+    const changed = current >= 0 && !sameNote(slots[current], readNote(CHAT_NOTE));
+    select.replaceChildren(new Option(slots.length ? '슬롯 고르기' : '슬롯 없음', ''), ...slots.map((slot, index) => new Option(index === current && changed ? `${slot.name} (고침)` : slot.name, index)));
+    select.value = current >= 0 ? String(current) : '';
+    bar.querySelector('[data-act="save"]').classList.toggle('disabled', !changed);
+    bar.querySelector('[data-act="delete"]').classList.toggle('disabled', current < 0);
+}
+
+function loadSlot(index) {
+    const slot = noteSlots()[index];
     const before = readNote(CHAT_NOTE);
-    if (!slot || !before || !canChange()) {
-        return;
-    }
-    if (!chatOpen()) {
-        toastr.info('열린 채팅이 없습니다.', TITLE);
+    if (!slot || !before || !canChange(true)) {
+        drawSlots();
         return;
     }
     const chatId = ctx().getCurrentChatId();
+    const was = pickedSlot;
+    pickedSlot = index;
     writeNote(CHAT_NOTE, slot);
     drawSlots();
-    toastr.info('슬롯을 불러왔습니다. 이 알림을 누르면 되돌립니다.', TITLE, {
+    toastr.info(`'${slot.name}'을(를) 넣었습니다. 이 알림을 누르면 되돌립니다.`, TITLE, {
         onclick: () => {
             if (ctx().getCurrentChatId() === chatId) {
+                pickedSlot = was;
                 writeNote(CHAT_NOTE, before);
                 drawSlots();
             }
@@ -369,22 +463,49 @@ async function onSlotTap(chip) {
     });
 }
 
+async function slotAction(act) {
+    const slots = noteSlots();
+    const now = readNote(CHAT_NOTE);
+    const current = currentSlot();
+    if (!now) {
+        return;
+    }
+    if (act === 'new') {
+        const name = await ctx().Popup.show.input('새 슬롯 이름', '');
+        if (name?.trim()) {
+            slots.push({ name: name.trim(), ...now });
+            pickedSlot = slots.length - 1;
+        }
+    } else if (act === 'save' && slots[current]) {
+        Object.assign(slots[current], now);
+        toastr.info(`'${slots[current].name}'에 저장했습니다.`, TITLE);
+    } else if (act === 'delete' && slots[current]) {
+        const [gone] = slots.splice(current, 1);
+        pickedSlot = -1;
+        toastr.info(`'${gone.name}'을(를) 지웠습니다. 이 알림을 누르면 되돌립니다.`, TITLE, {
+            onclick: () => {
+                noteSlots().splice(current, 0, gone);
+                save();
+                drawSlots();
+            },
+        });
+    }
+    save();
+    drawSlots();
+}
+
 /** The chat's note copied over the default one, or the default over the chat's (undone from the notice). */
 function copyNote(toDefault) {
     const [from, to] = toDefault ? [CHAT_NOTE, DEFAULT_NOTE] : [DEFAULT_NOTE, CHAT_NOTE];
     const note = readNote(from);
     const before = readNote(to);
-    if (!note || !before || !canChange()) {
-        return;
-    }
-    if (!toDefault && !chatOpen()) {
-        toastr.info('열린 채팅이 없습니다.', TITLE);
+    if (!note || !before || !canChange(!toDefault)) {
         return;
     }
     const chatId = ctx().getCurrentChatId();
     writeNote(to, note);
     drawSlots();
-    toastr.info(`${toDefault ? '기본 노트로 옮겼습니다' : '채팅 노트로 가져왔습니다'}. 이 알림을 누르면 되돌립니다.`, TITLE, {
+    toastr.info(`${toDefault ? '기본 노트로 저장했습니다' : '채팅 노트에 넣었습니다'}. 이 알림을 누르면 되돌립니다.`, TITLE, {
         onclick: () => {
             if (toDefault || ctx().getCurrentChatId() === chatId) {
                 writeNote(to, before);
@@ -399,63 +520,40 @@ function mountNotes() {
     const on = isOn('noteSlots') && Boolean(text);
     if (!on) {
         document.getElementById(SLOTS_ID)?.remove();
-        document.querySelectorAll(`.${COPY_CLASS}`).forEach(button => button.remove());
-        closeSlotMenu();
+        document.getElementById(COPY_ID)?.remove();
         return;
     }
     if (!document.getElementById(SLOTS_ID)) {
         const bar = document.createElement('div');
         bar.id = SLOTS_ID;
-        let timer = 0;
-        let pressed = false;
-        const press = (chip) => {
-            pressed = true;
-            openSlotMenu(chip, Number(chip.dataset.index));
-        };
-        bar.addEventListener('pointerdown', (event) => {
-            const chip = event.target.closest('.stqa_note_slot');
-            pressed = false;
-            clearTimeout(timer);
-            if (chip && chip.dataset.index !== 'add') {
-                timer = setTimeout(() => press(chip), LONG_PRESS);
-            }
-        });
-        for (const type of ['pointerup', 'pointerleave', 'pointercancel', 'scroll']) {
-            bar.addEventListener(type, () => clearTimeout(timer));
-        }
-        bar.addEventListener('contextmenu', (event) => {
-            const chip = event.target.closest('.stqa_note_slot');
-            if (chip && chip.dataset.index !== 'add') {
-                event.preventDefault();
-                clearTimeout(timer);
-                press(chip);
-            }
+        bar.innerHTML = `
+            <select class="text_pole"></select>
+            <div class="menu_button" data-act="save" title="고친 노트를 이 슬롯에 저장">저장</div>
+            <div class="menu_button" data-act="new" title="지금 노트를 새 슬롯으로">새 슬롯</div>
+            <div class="menu_button fa-solid fa-trash" data-act="delete" title="이 슬롯 지우기"></div>`;
+        bar.querySelector('select').addEventListener('change', (event) => {
+            event.target.value === '' ? (pickedSlot = -1, drawSlots()) : loadSlot(Number(event.target.value));
         });
         bar.addEventListener('click', (event) => {
-            const chip = event.target.closest('.stqa_note_slot');
-            if (pressed) {
-                pressed = false;
-                return;
-            }
-            closeSlotMenu();
-            chip && onSlotTap(chip).catch(error => console.error(`[${MODULE}] Note slot failed`, error));
+            const act = event.target.closest('[data-act]')?.dataset.act;
+            act && slotAction(act).catch(error => console.error(`[${MODULE}] Note slot failed`, error));
         });
         text.before(bar);
         text.addEventListener('input', drawSlots);
     }
     drawSlots();
-    const header = document.querySelector(DEFAULT_NOTE.text)?.closest('.inline-drawer')?.querySelector('.inline-drawer-header');
-    if (header && !header.querySelector(`.${COPY_CLASS}`)) {
-        for (const [toDefault, icon, title] of [[true, 'fa-arrow-down', '채팅 노트를 기본 노트로'], [false, 'fa-arrow-up', '기본 노트를 채팅 노트로']]) {
-            const button = document.createElement('div');
-            button.className = `menu_button menu_button_icon fa-solid ${icon} ${COPY_CLASS}`;
-            button.title = title;
-            button.addEventListener('click', (event) => {
-                event.stopPropagation();
-                copyNote(toDefault);
-            });
-            header.querySelector('.inline-drawer-icon')?.before(button);
-        }
+    const defaultText = document.querySelector(DEFAULT_NOTE.text);
+    if (defaultText && !document.getElementById(COPY_ID)) {
+        const row = document.createElement('div');
+        row.id = COPY_ID;
+        row.innerHTML = `
+            <div class="menu_button" data-to="default">지금 채팅 노트를 기본으로</div>
+            <div class="menu_button" data-to="chat">기본 노트를 이 채팅에</div>`;
+        row.addEventListener('click', (event) => {
+            const to = event.target.closest('[data-to]')?.dataset.to;
+            to && copyNote(to === 'default');
+        });
+        defaultText.before(row);
     }
 }
 
@@ -473,11 +571,11 @@ export function applyWritingSlots() {
     }
     const { eventSource, eventTypes } = ctx();
     const observer = new MutationObserver(mountShared);
-    const manager = document.getElementById('completion_prompt_manager');
-    manager && isOn('sharedPrompts') && observer.observe(manager, { childList: true, subtree: true });
+    const managerBox = document.getElementById('completion_prompt_manager');
+    managerBox && isOn('sharedPrompts') && observer.observe(managerBox, { childList: true, subtree: true });
     const onChat = () => {
         publish();
-        closeSlotMenu();
+        pickedSlot = -1;
         // (ST fills the note's controls for the chat first)
         setTimeout(mountNotes);
     };
@@ -485,17 +583,14 @@ export function applyWritingSlots() {
         mountShared();
         mountNotes();
     };
-    const onOutside = event => event.target.closest(`#${SLOT_MENU}, #${SLOTS_ID}`) || closeSlotMenu();
     eventSource.on(eventTypes.CHAT_CHANGED, onChat);
     eventSource.on(eventTypes.APP_READY, onReady);
     eventSource.on(eventTypes.GENERATION_STARTED, publish);
-    document.addEventListener('pointerdown', onOutside, true);
     cleanup = () => {
         observer.disconnect();
         eventSource.removeListener(eventTypes.CHAT_CHANGED, onChat);
         eventSource.removeListener(eventTypes.APP_READY, onReady);
         eventSource.removeListener(eventTypes.GENERATION_STARTED, publish);
-        document.removeEventListener('pointerdown', onOutside, true);
         cleanup = null;
     };
 }

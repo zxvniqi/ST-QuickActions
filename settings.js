@@ -11,6 +11,8 @@ const defaultSettings = Object.freeze({
     runnerReplace: false,
     // 공통 프롬프트: { name, text, pos: 'd' (in chat, at depth) | 'f' (before the prompt), depth, role, on }
     sharedItems: [],
+    // Items of a prompt picked to be switched from the shared prompts' window: { prompt name: [item id] }
+    sharedPins: {},
     // 작가 노트 슬롯: { name, text, depth, interval, role, position }
     noteSlotItems: [],
     layoutManager: true,

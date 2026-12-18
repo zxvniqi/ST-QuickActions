@@ -2,7 +2,7 @@
 // its swipes. Tap one to show it in the chat, or pick several and delete them at once (ST's own
 // swipe deletion, so they go to the trash like any other).
 import { MODULE, isOn } from './settings.js';
-import { isGenerating } from './util.js';
+import { isGenerating, screenText } from './util.js';
 // Whole modules, not names: one ST renames leaves the rest of this extension loading
 import * as script from '../../../../script.js';
 import { showFullText } from './message-trash.js';
@@ -126,7 +126,7 @@ async function openList(messageId) {
                 <div class="stqa_swipe_card_text"></div>`;
             card.querySelector('.stqa_swipe_number').textContent = `${index + 1} / ${total}`;
             const translation = translationOf(index);
-            const shown = translated && translation ? translation : text;
+            const shown = screenText(translated && translation ? translation : text);
             card.querySelector('.stqa_swipe_size').textContent = `${String(shown ?? '').length.toLocaleString()}자`;
             card.querySelector('.stqa_swipe_card_text').textContent = String(shown ?? '').replace(/\s+/g, ' ').trim().slice(0, 400) || '(빈 스와이프)';
             const box = card.querySelector('input');

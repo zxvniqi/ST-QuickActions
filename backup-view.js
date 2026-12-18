@@ -3,6 +3,7 @@
 // they were saved instead of their file name. A backup shows as a chat, with the name of the chat
 // it is from; restoring makes a new chat (the open one untouched), as ST's own restore does.
 import { MODULE, isOn } from './settings.js';
+import { screenText } from './util.js';
 // Whole modules, not names: one ST renames leaves the rest of this extension loading
 import * as script from '../../../../script.js';
 import * as groupChats from '../../../group-chats.js';
@@ -406,13 +407,28 @@ async function viewBackup(file, closeList, names, restore) {
         chatLine.remove();
     }
     const list = content.querySelector('.stqa_backup_messages');
+    const texts = new Map();
+    const inView = new IntersectionObserver((entries) => {
+        for (const { isIntersecting, target } of entries) {
+            if (isIntersecting) {
+                inView.unobserve(target);
+                texts.get(target)?.();
+                texts.delete(target);
+            }
+        }
+    }, { root: list, rootMargin: '600px' });
     messages.forEach((message, index) => {
         const bubble = document.createElement('div');
         bubble.className = `stqa_backup_message${message.is_user ? ' stqa_backup_user' : ''}`;
         bubble.innerHTML = '<div class="stqa_backup_name"><b></b></div><div class="stqa_raw_text"></div>';
         bubble.querySelector('b').textContent = `#${index} ${message.name ?? ''}`;
-        // As written, as text (tags regexes turn into screens read as they are)
-        bubble.querySelector('.stqa_raw_text').textContent = String(message.mes ?? '');
+        // As the screen shows it, as text: the translation if there is one, regexes applied (worked
+        // out when the message comes into view: a backup may hold thousands)
+        const body = bubble.querySelector('.stqa_raw_text');
+        const written = String(message.extra?.display_text ?? message.mes ?? '');
+        body.textContent = written.slice(0, 600);
+        texts.set(bubble, () => (body.textContent = screenText(written, message.is_user)));
+        inView.observe(bubble);
         // Long messages are folded; a tap opens one
         bubble.addEventListener('click', () => bubble.classList.toggle('stqa_backup_open'));
         list.append(bubble);

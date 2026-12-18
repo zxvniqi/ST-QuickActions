@@ -1,5 +1,13 @@
 // Small helpers several features share.
 
+// ST's regex scripts (what turns a message into what the screen shows)
+let regexEngine = null;
+try {
+    regexEngine = await import('../../regex/engine.js');
+} catch {
+    // Without it previews show the text as written
+}
+
 // What ST puts in the chat on its start screen: the assistant's greeting and a row of buttons
 const START_MESSAGES = Object.freeze(['assistant_message', 'welcome_prompt']);
 
@@ -74,4 +82,28 @@ export function syncShownSwipe(message) {
 /** Text safe to put into HTML. */
 export function escapeHtml(text) {
     return String(text ?? '').replace(/[&<>"']/g, char => `&#${char.charCodeAt(0)};`);
+}
+
+/**
+ * A message's text as the screen shows it, as plain text (for previews): ST's regex scripts for
+ * the screen applied (what they hide is gone, what they turn into a panel is that panel's words),
+ * tags taken off. Nothing is kept: worked out each time.
+ */
+export function screenText(text, isUser = false) {
+    let shown = String(text ?? '');
+    try {
+        const placement = regexEngine?.regex_placement;
+        if (placement && regexEngine.getRegexedString) {
+            shown = regexEngine.getRegexedString(shown, isUser ? placement.USER_INPUT : placement.AI_OUTPUT, { isMarkdown: true });
+        }
+    } catch {
+        // As written
+    }
+    if (/<[a-z!/]/i.test(shown)) {
+        const html = shown.replace(/<br\s*\/?>/gi, '\n').replace(/<\/(p|div|li|tr|h[1-6]|details|summary|section|table)>/gi, '$&\n');
+        const page = new DOMParser().parseFromString(html, 'text/html');
+        page.querySelectorAll('style, script, template').forEach(element => element.remove());
+        shown = page.body.textContent ?? shown;
+    }
+    return shown.replace(/\n{3,}/g, '\n\n').trim();
 }
