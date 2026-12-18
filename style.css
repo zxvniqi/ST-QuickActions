@@ -6977,8 +6977,7 @@ body:not(.stqa_chat_sort_on) .stqa_chat_sort.stqa_world_sort {
 }
 
 #stqa_home .stqa_h_top > button[aria-pressed=true] {
-    color: var(--SmartThemeBlurTintColor);
-    background: var(--SmartThemeBodyColor);
+    box-shadow: inset 0 0 0 2px var(--SmartThemeBodyColor);
 }
 
 #stqa_home .stqa_h_ticked .stqa_h_pic {
