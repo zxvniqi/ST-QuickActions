@@ -1,11 +1,12 @@
 // 프롬프트 스위치: a panel over the input, opened and closed by one button (in the shortcut buttons,
 // by the input or in the wand menu, as set), to switch prompt pieces on and off while chatting.
 // Two parts, each under its own heading with its own buttons:
-//   · 늘 함께 보내는 글: pieces of text of its own, sent whichever prompt is in use (written here,
-//     or copied from the items of any saved prompt);
+//   · 공통: pieces of text of its own, sent whichever prompt is in use (written here, or copied
+//     from the items of any saved prompt);
 //   · 지금 프롬프트의 항목: items of the prompt in use picked to be at hand there (a language
 //     toggle, say): their own switches, the same as in the prompt manager.
-// Either kind can be put in a folder (picked in its pencil window).
+// A tap on a row switches it (the switch is at the right). A long press edits a text, or takes a
+// picked item off. 묶기: rows ticked and given one name are shown under it as a bundle that folds.
 import { MODULE, getSettings, isOn } from './settings.js';
 import { isGenerating } from './util.js';
 
@@ -33,17 +34,17 @@ const PANEL_ID = 'stqa_switch_panel';
 const MANAGER_BUTTON = 'stqa_shared_open';
 const INPUT_BUTTON = 'stqa_switch_input';
 const WAND_BUTTON = 'stqa_switch_wand';
-// The folder picker's choice that asks for a new folder's name
-const NEW_FOLDER = '\u0000new';
-// ST's own numbers: where an extension's prompt goes, and as whom
+const LONG_PRESS = 500;
 // The prompt list that is not any one character's (ST's own number for it)
 const GLOBAL_ORDER = 100001;
+// ST's own numbers: where an extension's prompt goes, and as whom
 const IN_CHAT = 1;
 const BEFORE_PROMPT = 2;
 const ROLES = Object.freeze(['시스템', '사용자', 'AI']);
 let published = 0;
+// Rows being ticked to bundle: { part: 'text' | 'pin', keys: Set } (null: not bundling)
+let bundling = null;
 
-const escape = text => String(text ?? '').replace(/[&<>"']/g, char => `&#${char.charCodeAt(0)};`);
 const manager = () => openai?.promptManager ?? null;
 const presetName = () => document.getElementById('settings_preset_openai')?.selectedOptions[0]?.textContent.trim() ?? '';
 const place = () => (SWITCH_PLACES.some(({ value }) => value === getSettings().sharedPlace) ? getSettings().sharedPlace : 'shortcut');
@@ -143,8 +144,6 @@ function setPins(preset, pins) {
     save();
 }
 
-const foldersInUse = () => [...new Set([...sharedItems().map(item => item.group), ...Object.keys(getSettings().sharedPins ?? {}).flatMap(preset => pinsOf(preset).map(pin => pin.group))].filter(Boolean))];
-
 function folded() {
     const settings = getSettings();
     if (!Array.isArray(settings.sharedFolded)) {
@@ -197,71 +196,42 @@ async function switchPresetItem(item) {
 
 // ---------------------------------------------------------------- windows
 
-/** The folder picker: none, one of those in use, or a new one (its name asked for beside). */
-function folderField(value = '') {
-    const names = foldersInUse();
-    value && !names.includes(value) && names.push(value);
-    return `<label class="stqa_switch_folder"><span><i class="fa-solid fa-folder"></i> 폴더</span>
-        <select class="text_pole" data-field="group">
-            <option value="">없음</option>
-            ${names.map(name => `<option value="${escape(name)}"${name === value ? ' selected' : ''}>${escape(name)}</option>`).join('')}
-            <option value="${NEW_FOLDER}">+ 새 폴더</option>
-        </select>
-        <input class="text_pole" data-field="newGroup" placeholder="새 폴더 이름" maxlength="40" hidden></label>`;
-}
-
-function wireFolder(root) {
-    const select = root.querySelector('[data-field="group"]');
-    const fresh = root.querySelector('[data-field="newGroup"]');
-    select?.addEventListener('change', () => {
-        fresh.hidden = select.value !== NEW_FOLDER;
-        fresh.hidden || fresh.focus();
-    });
-}
-
-function folderOf(root) {
-    const select = root.querySelector('[data-field="group"]');
-    return !select ? '' : select.value === NEW_FOLDER ? root.querySelector('[data-field="newGroup"]').value.trim() : select.value;
-}
-
 /**
  * Items ticked in a list. `presets`: the saved prompts to pick from (several: a prompt is picked
- * first). `ticked`: ids ticked to start with. Returns { preset, ids, items, group } or null (cancelled).
+ * first). `ticked`: ids ticked to start with. Returns { preset, ids, items } or null (cancelled).
  */
-async function pickItems({ title, hint, ok, presets, ticked = [], listOf, withFolder = false }) {
+async function pickItems({ title, hint, ok, presets, ticked = [], listOf }) {
     const { Popup, POPUP_TYPE, POPUP_RESULT } = ctx();
     const root = document.createElement('div');
     root.className = 'stqa_switch_pick';
     root.innerHTML = `
         <h3></h3>
         <div class="stqa_switch_hint"></div>
-        <label class="stqa_switch_folder" data-box="preset"><span><i class="fa-solid fa-file-lines"></i> 프롬프트</span><select class="text_pole" data-field="preset"></select></label>
+        <label class="stqa_switch_from"><span><i class="fa-solid fa-file-lines"></i> 프롬프트</span><select class="text_pole" data-field="preset"></select></label>
         <input class="text_pole" type="search" placeholder="찾기">
         <div class="stqa_switch_count"></div>
-        <div class="stqa_switch_list"></div>
-        ${withFolder ? folderField() : ''}`;
+        <div class="stqa_switch_list"></div>`;
     root.querySelector('h3').textContent = title;
     root.querySelector('.stqa_switch_hint').textContent = hint;
     const select = root.querySelector('[data-field="preset"]');
     const search = root.querySelector('input[type="search"]');
     const list = root.querySelector('.stqa_switch_list');
     select.append(...presets.map(name => new Option(name, name)));
-    root.querySelector('[data-box="preset"]').hidden = presets.length < 2;
-    wireFolder(root);
+    root.querySelector('.stqa_switch_from').hidden = presets.length < 2;
     const picked = new Set(ticked);
     let items = [];
-    function draw() {
+    function drawList() {
         const query = search.value.trim().toLowerCase();
         const shown = items.filter(item => !query || item.name.toLowerCase().includes(query));
         root.querySelector('.stqa_switch_count').textContent = `${items.length}개 중 ${items.filter(item => picked.has(item.id)).length}개 고름`;
         list.replaceChildren(...shown.map((item) => {
             const row = document.createElement('div');
             row.className = 'stqa_switch_row';
-            row.innerHTML = `<i class="fa-solid ${picked.has(item.id) ? 'fa-square-check' : 'fa-square'}"></i><span></span>`;
+            row.innerHTML = `<span></span><i class="fa-solid ${picked.has(item.id) ? 'fa-square-check' : 'fa-square'}"></i>`;
             row.querySelector('span').textContent = item.name;
             row.addEventListener('click', () => {
                 picked.has(item.id) ? picked.delete(item.id) : picked.add(item.id);
-                draw();
+                drawList();
             });
             return row;
         }));
@@ -269,19 +239,19 @@ async function pickItems({ title, hint, ok, presets, ticked = [], listOf, withFo
     }
     function load() {
         items = listOf(select.value);
-        draw();
+        drawList();
     }
     select.addEventListener('change', () => {
         picked.clear();
         load();
     });
-    search.addEventListener('input', draw);
+    search.addEventListener('input', drawList);
     load();
     const result = await new Popup(root, POPUP_TYPE.CONFIRM, '', { okButton: ok, cancelButton: '취소' }).show();
     if (result !== POPUP_RESULT.AFFIRMATIVE) {
         return null;
     }
-    return { preset: select.value, ids: items.filter(item => picked.has(item.id)).map(item => item.id), items, group: folderOf(root) };
+    return { preset: select.value, ids: items.filter(item => picked.has(item.id)).map(item => item.id), items };
 }
 
 async function editText(index) {
@@ -292,15 +262,14 @@ async function editText(index) {
     const form = document.createElement('div');
     form.className = 'stqa_shared_edit';
     form.innerHTML = `
-        <h3>${fresh ? '함께 보낼 글 쓰기' : '함께 보낼 글 고치기'}</h3>
+        <h3>${fresh ? '공통 글 쓰기' : '공통 글 고치기'}</h3>
         <input class="text_pole" data-field="name" placeholder="이름" maxlength="80">
         <textarea class="text_pole" rows="8" placeholder="내용"></textarea>
         <div class="stqa_shared_where">
             <select class="text_pole" data-field="pos"><option value="d">채팅 안 깊이</option><option value="f">프롬프트 맨 앞</option></select>
             <input class="text_pole" type="number" inputmode="numeric" min="0" max="999" data-field="depth">
             <select class="text_pole" data-field="role">${ROLES.map((name, role) => `<option value="${role}">${name}</option>`).join('')}</select>
-        </div>
-        ${folderField(item.group)}`;
+        </div>`;
     const text = form.querySelector('textarea');
     const [name, pos, depth, role] = ['name', 'pos', 'depth', 'role'].map(field => form.querySelector(`[data-field="${field}"]`));
     name.value = item.name;
@@ -311,7 +280,6 @@ async function editText(index) {
     const showDepth = () => { depth.hidden = pos.value !== 'd'; };
     pos.addEventListener('change', showDepth);
     showDepth();
-    wireFolder(form);
     const result = await new Popup(form, POPUP_TYPE.CONFIRM, '', {
         okButton: '저장', cancelButton: '취소',
         customButtons: fresh ? [] : [{ text: '삭제', result: POPUP_RESULT.CUSTOM1, classes: ['stqa_shared_delete'] }],
@@ -336,37 +304,24 @@ async function editText(index) {
             pos: pos.value === 'f' ? 'f' : 'd',
             depth: Number.isInteger(number) && number >= 0 ? number : 4,
             role: Number(role.value),
-            group: folderOf(form),
+            group: item.group,
             on: item.on,
         };
         changed();
     }
 }
 
-/** A picked item's folder, or the item taken off the panel (it stays in its prompt). */
-async function editPin(preset, id, name) {
-    const { Popup, POPUP_TYPE, POPUP_RESULT } = ctx();
-    const pins = pinsOf(preset);
-    const pin = pins.find(one => one.id === id);
-    if (!pin) {
-        return;
-    }
-    const form = document.createElement('div');
-    form.className = 'stqa_shared_edit';
-    form.innerHTML = `<h3></h3>${folderField(pin.group)}`;
-    form.querySelector('h3').textContent = name;
-    wireFolder(form);
-    const result = await new Popup(form, POPUP_TYPE.CONFIRM, '', {
-        okButton: '저장', cancelButton: '취소',
-        customButtons: [{ text: '목록에서 빼기', result: POPUP_RESULT.CUSTOM1, classes: ['stqa_shared_delete'] }],
-    }).show();
-    if (result === POPUP_RESULT.CUSTOM1) {
-        setPins(preset, pins.filter(one => one.id !== id));
-    } else if (result === POPUP_RESULT.AFFIRMATIVE) {
-        pin.group = folderOf(form);
-        save();
-    }
+/** A picked item taken off the panel (it stays in its prompt), undone from the notice. */
+function removePin(preset, id, name) {
+    const before = pinsOf(preset).map(pin => ({ ...pin }));
+    setPins(preset, before.filter(pin => pin.id !== id));
     draw();
+    toastr.success(`'${name}'을(를) 목록에서 뺐습니다. 이 알림을 누르면 되돌립니다.`, TITLE, {
+        onclick: () => {
+            setPins(preset, before);
+            draw();
+        },
+    });
 }
 
 /** Texts copied from the items of any saved prompt (switched off to start with). */
@@ -377,15 +332,15 @@ async function copyTexts() {
         return;
     }
     const picked = await pickItems({
-        title: '프롬프트에서 글 복사',
-        hint: '고른 항목의 글을 "늘 함께 보내는 글"에 복사합니다. 원래 프롬프트는 바뀌지 않습니다.',
-        ok: '복사', presets, listOf: textsOf, withFolder: true,
+        title: '프롬프트에서 복사',
+        hint: '고른 항목의 글을 "공통"에 복사합니다. 원래 프롬프트는 바뀌지 않습니다.',
+        ok: '복사', presets, listOf: textsOf,
     });
     if (!picked?.ids.length || !isOn('sharedPrompts')) {
         return;
     }
     const taken = picked.items.filter(item => picked.ids.includes(item.id));
-    sharedItems().push(...taken.map(item => ({ name: item.name, text: item.text, pos: 'd', depth: 4, role: 0, group: picked.group, on: false })));
+    sharedItems().push(...taken.map(item => ({ name: item.name, text: item.text, pos: 'd', depth: 4, role: 0, group: '', on: false })));
     changed();
     toastr.info(`${taken.length}개를 복사했습니다. 꺼진 채로 들어옵니다.`, TITLE);
 }
@@ -407,8 +362,55 @@ async function pickPins() {
     if (!picked || presetName() !== preset) {
         return;
     }
-    // (Those picked before keep their folders)
+    // (Those picked before keep their bundles)
     setPins(preset, picked.ids.map(id => before.find(pin => pin.id === id) ?? { id, group: '' }));
+    draw();
+}
+
+// ---------------------------------------------------------------- bundles
+
+/** The rows of a part as they are kept: [{ key, get group, set group }]. */
+function keptRows(part) {
+    return part === 'text'
+        ? sharedItems().map((item, index) => ({ key: String(index), item }))
+        : pinsOf(presetName()).map(pin => ({ key: pin.id, item: pin }));
+}
+
+/** The ticked rows given one bundle name ('': taken out of their bundles). */
+function bundle(name) {
+    const { part, keys } = bundling;
+    for (const row of keptRows(part)) {
+        keys.has(row.key) && (row.item.group = name);
+    }
+    bundling = null;
+    save();
+    draw();
+}
+
+async function askBundle() {
+    const { part, keys } = bundling;
+    if (!keys.size) {
+        toastr.info('묶을 줄을 눌러 고릅니다.', TITLE);
+        return;
+    }
+    const used = [...new Set(keptRows(part).filter(row => keys.has(row.key)).map(row => row.item.group).filter(Boolean))];
+    const name = await ctx().Popup.show.input('묶음 이름', '', used.length === 1 ? used[0] : '');
+    if (name?.trim() && bundling) {
+        bundle(name.trim().slice(0, 40));
+    }
+}
+
+/** A bundle renamed (no name: its rows taken out of it). */
+async function renameBundle(part, group) {
+    const name = await ctx().Popup.show.input('묶음 이름', '비우면 묶음을 풉니다.', group);
+    if (name === null || name === undefined || name === false) {
+        return;
+    }
+    const wanted = String(name).trim().slice(0, 40);
+    for (const row of keptRows(part)) {
+        row.item.group === group && (row.item.group = wanted);
+    }
+    save();
     draw();
 }
 
@@ -416,7 +418,7 @@ async function pickPins() {
 
 const panel = () => document.getElementById(PANEL_ID);
 
-/** One part's rows, by folder (those in no folder first). */
+/** One part's rows, by bundle (those in none first). */
 function drawRows(box, rows, part) {
     const groups = new Map([['', []]]);
     for (const row of rows) {
@@ -424,17 +426,19 @@ function drawRows(box, rows, part) {
         groups.get(row.group).push(row);
     }
     const closed = folded();
+    const ticking = bundling?.part === part;
     for (const [group, list] of groups) {
         if (!list.length) {
             continue;
         }
         const key = `${part}:${group}`;
-        const shut = Boolean(group) && closed.includes(key);
+        // (While ticking, every bundle is open: its rows are there to be ticked)
+        const shut = Boolean(group) && closed.includes(key) && !ticking;
         if (group) {
             const head = document.createElement('div');
             head.className = 'stqa_switch_group';
             head.dataset.group = key;
-            head.innerHTML = `<i class="fa-solid ${shut ? 'fa-folder' : 'fa-folder-open'}"></i><span></span><small></small><i class="fa-solid ${shut ? 'fa-chevron-right' : 'fa-chevron-down'}"></i>`;
+            head.innerHTML = `<i class="fa-solid ${shut ? 'fa-chevron-right' : 'fa-chevron-down'}"></i><span></span><small></small>`;
             head.querySelector('span').textContent = group;
             head.querySelector('small').textContent = `${list.filter(row => row.on).length} / ${list.length}`;
             box.append(head);
@@ -444,10 +448,11 @@ function drawRows(box, rows, part) {
         }
         for (const row of list) {
             const line = document.createElement('div');
-            line.className = `stqa_switch_row${row.on ? '' : ' stqa_switch_off'}${group ? ' stqa_switch_in' : ''}`;
+            const ticked = ticking && bundling.keys.has(String(row.key));
+            line.className = `stqa_switch_row${row.on ? '' : ' stqa_switch_off'}${group ? ' stqa_switch_in' : ''}${ticked ? ' stqa_switch_ticked' : ''}`;
             line.dataset.kind = part;
             line.dataset.key = row.key;
-            line.innerHTML = `<i class="fa-solid ${row.on ? 'fa-toggle-on' : 'fa-toggle-off'}"></i><span></span><div class="menu_button menu_button_icon fa-solid fa-pencil" data-act="edit" title="${part === 'text' ? '고치기' : '폴더 · 빼기'}"></div>`;
+            line.innerHTML = `${ticking ? `<i class="fa-solid ${ticked ? 'fa-square-check' : 'fa-square'} stqa_switch_tick"></i>` : ''}<span></span><i class="fa-solid ${row.on ? 'fa-toggle-on' : 'fa-toggle-off'}"></i>`;
             line.querySelector('span').textContent = row.name;
             box.append(line);
         }
@@ -455,7 +460,7 @@ function drawRows(box, rows, part) {
     if (!rows.length) {
         const none = document.createElement('div');
         none.className = 'stqa_switch_none';
-        none.textContent = part === 'text' ? '없음 · "글 쓰기"나 "프롬프트에서 복사"로 넣습니다.' : '없음 · "항목 고르기"로 넣습니다.';
+        none.textContent = '없음';
         box.append(none);
     }
 }
@@ -469,39 +474,82 @@ function draw() {
     const preset = presetName();
     const current = manager() ? currentItems() : [];
     const top = body.scrollTop;
-    const [texts, pins] = ['text', 'pin'].map(part => root.querySelector(`[data-part="${part}"] .stqa_switch_rows`));
-    texts.replaceChildren();
-    pins.replaceChildren();
-    drawRows(texts, sharedItems().map((item, index) => ({ key: index, name: item.name, on: item.on, group: item.group })), 'text');
-    drawRows(pins, pinsOf(preset).map((pin) => {
-        const item = current.find(one => one.id === pin.id);
-        return item ? { key: pin.id, name: item.name, on: item.on, group: pin.group } : null;
-    }).filter(Boolean), 'pin');
+    const rows = {
+        text: sharedItems().map((item, index) => ({ key: index, name: item.name, on: item.on, group: item.group })),
+        pin: pinsOf(preset).map((pin) => {
+            const item = current.find(one => one.id === pin.id);
+            return item ? { key: pin.id, name: item.name, on: item.on, group: pin.group } : null;
+        }).filter(Boolean),
+    };
+    for (const part of ['text', 'pin']) {
+        const box = root.querySelector(`[data-part="${part}"]`);
+        const list = box.querySelector('.stqa_switch_rows');
+        const ticking = bundling?.part === part;
+        list.replaceChildren();
+        drawRows(list, rows[part], part);
+        // The part's own buttons, or (ticking rows to bundle) those of bundling
+        box.querySelector('.stqa_switch_tools').hidden = ticking;
+        box.querySelector('.stqa_switch_bundling').hidden = !ticking;
+        box.querySelector('[data-act="bundle"]').hidden = rows[part].length < 2;
+        if (ticking) {
+            box.querySelector('[data-act="bundle-ok"] span').textContent = `묶기 ${bundling.keys.size}`;
+        }
+    }
     root.querySelector('[data-part="pin"] .stqa_switch_title small').textContent = preset;
     root.querySelector('[data-part="pin"]').hidden = !current.length;
     root.querySelector('[data-act="copy"]').hidden = !manager();
     body.scrollTop = top;
 }
 
+/** A row or a bundle's heading pressed long: a text edited, a picked item taken off, a bundle renamed. */
+async function onLongPress(target) {
+    const group = target.closest('.stqa_switch_group');
+    const row = target.closest('.stqa_switch_row');
+    if (bundling) {
+        return;
+    }
+    if (group) {
+        const [part, ...rest] = group.dataset.group.split(':');
+        await renameBundle(part, rest.join(':'));
+    } else if (row?.dataset.kind === 'text') {
+        await editText(Number(row.dataset.key));
+    } else if (row) {
+        removePin(presetName(), row.dataset.key, row.querySelector('span').textContent);
+    }
+}
+
 async function onPanelClick(event) {
     const act = event.target.closest('[data-act]')?.dataset.act;
+    const part = event.target.closest('[data-part]')?.dataset.part;
     const group = event.target.closest('.stqa_switch_group')?.dataset.group;
     const row = event.target.closest('.stqa_switch_row');
-    if (act === 'close') {
-        closePanel();
-    } else if (act === 'new') {
+    if (act === 'new') {
         await editText(sharedItems().length);
     } else if (act === 'copy') {
         await copyTexts();
     } else if (act === 'pin') {
         await pickPins();
+    } else if (act === 'bundle') {
+        bundling = { part, keys: new Set() };
+        draw();
+    } else if (act === 'bundle-ok') {
+        await askBundle();
+    } else if (act === 'bundle-off') {
+        bundle('');
+    } else if (act === 'bundle-cancel') {
+        bundling = null;
+        draw();
+    } else if (row && bundling) {
+        if (bundling.part === row.dataset.kind) {
+            const key = row.dataset.key;
+            bundling.keys.has(key) ? bundling.keys.delete(key) : bundling.keys.add(key);
+            draw();
+        }
     } else if (group) {
         const closed = folded();
         closed.includes(group) ? closed.splice(closed.indexOf(group), 1) : closed.push(group);
         save();
         draw();
-    } else if (row && act === 'edit') {
-        row.dataset.kind === 'text' ? await editText(Number(row.dataset.key)) : await editPin(presetName(), row.dataset.key, row.querySelector('span').textContent);
     } else if (row && row.dataset.kind === 'text') {
         const item = sharedItems()[Number(row.dataset.key)];
         item.on = !item.on;
@@ -520,6 +568,7 @@ async function onPanelClick(event) {
 }
 
 function closePanel() {
+    bundling = null;
     panel()?.remove();
     showOpen();
 }
@@ -531,6 +580,13 @@ function showOpen() {
     }
     document.querySelector('[data-key="sharedPrompts"]')?.classList.toggle('stqa_switch_open', open);
 }
+
+const BUNDLING = `
+    <div class="stqa_switch_bundling" hidden>
+        <div class="menu_button menu_button_icon" data-act="bundle-ok"><i class="fa-solid fa-object-group"></i><span>묶기</span></div>
+        <div class="menu_button menu_button_icon" data-act="bundle-off"><i class="fa-solid fa-object-ungroup"></i><span>풀기</span></div>
+        <div class="menu_button menu_button_icon" data-act="bundle-cancel"><span>취소</span></div>
+    </div>`;
 
 /** The panel opened over the input, or closed if it is open (its button pressed again). */
 export function openShared() {
@@ -545,25 +601,72 @@ export function openShared() {
     const root = document.createElement('div');
     root.id = PANEL_ID;
     root.innerHTML = `
-        <div class="stqa_switch_head"><b>${NAME}</b><div class="menu_button menu_button_icon fa-solid fa-xmark" data-act="close" title="닫기"></div></div>
         <div class="stqa_switch_body">
             <div class="stqa_switch_part" data-part="text">
                 <div class="stqa_switch_title">
-                    <div><b>늘 함께 보내는 글</b><small>어느 프롬프트를 쓰든</small></div>
-                    <div class="menu_button menu_button_icon" data-act="new"><i class="fa-solid fa-pen"></i><span>글 쓰기</span></div>
-                    <div class="menu_button menu_button_icon" data-act="copy"><i class="fa-solid fa-copy"></i><span>프롬프트에서 복사</span></div>
+                    <div><b>공통</b></div>
+                    <div class="stqa_switch_tools">
+                        <div class="menu_button menu_button_icon" data-act="new"><i class="fa-solid fa-pen"></i><span>글 쓰기</span></div>
+                        <div class="menu_button menu_button_icon" data-act="copy"><i class="fa-solid fa-copy"></i><span>프롬프트에서 복사</span></div>
+                        <div class="menu_button menu_button_icon" data-act="bundle"><i class="fa-solid fa-object-group"></i><span>묶기</span></div>
+                    </div>
+                    ${BUNDLING}
                 </div>
                 <div class="stqa_switch_rows"></div>
             </div>
             <div class="stqa_switch_part" data-part="pin">
                 <div class="stqa_switch_title">
-                    <div><b>지금 프롬프트의 항목</b><small></small></div>
-                    <div class="menu_button menu_button_icon" data-act="pin"><i class="fa-solid fa-list-check"></i><span>항목 고르기</span></div>
+                    <div><b>지금 프롬프트</b><small></small></div>
+                    <div class="stqa_switch_tools">
+                        <div class="menu_button menu_button_icon" data-act="pin"><i class="fa-solid fa-list-check"></i><span>항목 고르기</span></div>
+                        <div class="menu_button menu_button_icon" data-act="bundle"><i class="fa-solid fa-object-group"></i><span>묶기</span></div>
+                    </div>
+                    ${BUNDLING}
                 </div>
                 <div class="stqa_switch_rows"></div>
             </div>
         </div>`;
-    root.addEventListener('click', event => onPanelClick(event).catch(error => console.error(`[${MODULE}] ${NAME} failed`, error)));
+    const failed = error => console.error(`[${MODULE}] ${NAME} failed`, error);
+    // A long press (a right click on a computer) on a row or a bundle's heading; the tap that ends it is not a tap
+    let timer = 0;
+    let pressed = false;
+    let start = null;
+    const longPress = (target) => {
+        pressed = true;
+        onLongPress(target).catch(failed);
+    };
+    root.addEventListener('pointerdown', (event) => {
+        const target = event.target.closest('.stqa_switch_row, .stqa_switch_group');
+        pressed = false;
+        clearTimeout(timer);
+        if (target) {
+            start = [event.clientX, event.clientY];
+            timer = setTimeout(longPress, LONG_PRESS, target);
+        }
+    });
+    root.addEventListener('pointermove', (event) => {
+        if (start && Math.hypot(event.clientX - start[0], event.clientY - start[1]) > 10) {
+            clearTimeout(timer);
+        }
+    });
+    for (const type of ['pointerup', 'pointerleave', 'pointercancel']) {
+        root.addEventListener(type, () => clearTimeout(timer));
+    }
+    root.addEventListener('contextmenu', (event) => {
+        const target = event.target.closest('.stqa_switch_row, .stqa_switch_group');
+        if (target) {
+            event.preventDefault();
+            clearTimeout(timer);
+            pressed || longPress(target);
+        }
+    });
+    root.addEventListener('click', (event) => {
+        if (pressed) {
+            pressed = false;
+            return;
+        }
+        onPanelClick(event).catch(failed);
+    });
     form.before(root);
     draw();
     showOpen();
@@ -652,7 +755,10 @@ export function applyPromptSwitch() {
         mountManagerButton();
         mountPlaceButtons();
     };
-    const onPreset = () => draw();
+    const onPreset = () => {
+        bundling = null;
+        draw();
+    };
     const events = [[eventTypes.CHAT_CHANGED, onChat], [eventTypes.APP_READY, onReady], [eventTypes.GENERATION_STARTED, publish], [eventTypes.OAI_PRESET_CHANGED_AFTER, onPreset]].filter(([event]) => event);
     events.forEach(([event, handler]) => eventSource.on(event, handler));
     cleanup = () => {

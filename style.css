@@ -7598,3 +7598,237 @@ body:not(.stqa_chat_sort_on) .stqa_chat_sort.stqa_world_sort {
     width: fit-content;
     margin: 0;
 }
+
+/* ---- Character home: one small button at the picture's corner, unfolding into star, tag and edit */
+#stqa_home .stqa_h_shot {
+    position: relative;
+}
+
+#stqa_home .stqa_h_more_button {
+    position: absolute;
+    right: 4px;
+    bottom: 4px;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    font-size: .68em;
+    color: #fff;
+    background: rgba(0, 0, 0, .42);
+}
+
+#stqa_home .stqa_h_shot .stqa_h_tools {
+    display: none;
+    position: absolute;
+    right: 4px;
+    bottom: 4px;
+    gap: 2px;
+    margin: 0;
+    padding: 3px;
+    border-radius: 18px;
+    background: rgba(0, 0, 0, .74);
+}
+
+#stqa_home .stqa_h_tooling .stqa_h_tools {
+    display: flex;
+}
+
+#stqa_home .stqa_h_tooling .stqa_h_more_button,
+#stqa_home.stqa_h_picking .stqa_h_more_button,
+#stqa_home.stqa_h_picking .stqa_h_shot .stqa_h_tools {
+    display: none;
+}
+
+#stqa_home .stqa_h_shot .stqa_h_tools button {
+    position: static;
+    display: block;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    font-size: .8em;
+    color: #fff;
+    background: none;
+    opacity: 1;
+}
+
+#stqa_home .stqa_h_shot .stqa_h_tools .stqa_h_star[aria-pressed=true] {
+    color: #ffd76a;
+    background: none;
+}
+
+#stqa_home .stqa_h_list article {
+    position: relative;
+}
+
+#stqa_home .stqa_h_list .stqa_h_shot {
+    position: static;
+    flex: none;
+}
+
+#stqa_home .stqa_h_list .stqa_h_more_button {
+    display: none;
+}
+
+#stqa_home .stqa_h_list .stqa_h_shot .stqa_h_tools {
+    display: flex;
+    right: 0;
+    bottom: auto;
+    top: 50%;
+    padding: 0;
+    background: none;
+    transform: translateY(-50%);
+}
+
+#stqa_home.stqa_h_picking .stqa_h_list .stqa_h_shot .stqa_h_tools {
+    display: none;
+}
+
+#stqa_home .stqa_h_list .stqa_h_shot .stqa_h_tools button {
+    width: 36px;
+    height: 44px;
+    border-radius: 8px;
+    font-size: .95em;
+    color: inherit;
+    opacity: .45;
+}
+
+#stqa_home .stqa_h_list .stqa_h_shot .stqa_h_tools .stqa_h_star[aria-pressed=true] {
+    color: var(--SmartThemeQuoteColor);
+    opacity: 1;
+}
+
+#stqa_home .stqa_h_list .stqa_h_foot {
+    padding-right: 112px;
+}
+
+/* ---- Hiding window: two tabs */
+.stqa_vis_tabs {
+    display: flex;
+    border-bottom: 1px solid var(--SmartThemeBorderColor);
+}
+
+.stqa_vis_tabs > div {
+    flex: 1;
+    padding: 9px 0;
+    border-bottom: 2px solid transparent;
+    text-align: center;
+    font-weight: 600;
+    opacity: .5;
+    cursor: pointer;
+}
+
+.stqa_vis_tabs > .stqa_vis_on {
+    border-bottom-color: var(--SmartThemeBodyColor);
+    opacity: 1;
+}
+
+.stqa_vis > .stqa_vis_count {
+    flex: none;
+    text-align: center;
+}
+
+.stqa_vis_pane {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-height: 0;
+}
+
+.stqa_vis_pane[hidden] {
+    display: none;
+}
+
+.stqa_vis_acts {
+    display: flex;
+    gap: 8px;
+}
+
+.stqa_vis_acts .menu_button {
+    flex: 1;
+    height: 40px;
+    margin: 0;
+}
+
+.stqa_vis_pane .stqa_vis_filter {
+    align-self: center;
+}
+
+.stqa_vis_pane .stqa_vis_list {
+    height: 46vh;
+    height: 46dvh;
+}
+
+/* ---- Prompt switch: the switch at the right, a part's buttons in its heading, bundles */
+#stqa_switch_panel .stqa_switch_row > span {
+    padding-left: 6px;
+}
+
+#stqa_switch_panel .stqa_switch_row > i:last-child,
+.stqa_switch_list .stqa_switch_row > i:last-child {
+    flex: none;
+    width: 44px;
+    font-size: 1.5em;
+    text-align: center;
+}
+
+.stqa_switch_list .stqa_switch_row > i:last-child {
+    font-size: 1.15em;
+}
+
+.stqa_switch_row > i:is(.fa-toggle-on, .fa-square-check) {
+    color: var(--SmartThemeQuoteColor);
+}
+
+.stqa_switch_row > .stqa_switch_tick {
+    flex: none;
+    width: 30px;
+    font-size: 1.1em;
+    text-align: center;
+}
+
+.stqa_switch_ticked {
+    background: color-mix(in srgb, var(--SmartThemeQuoteColor) 14%, transparent);
+}
+
+.stqa_switch_tools,
+.stqa_switch_bundling {
+    flex: none;
+    display: flex;
+    gap: 4px;
+}
+
+.stqa_switch_tools[hidden],
+.stqa_switch_bundling[hidden] {
+    display: none;
+}
+
+.stqa_switch_title > div:first-child {
+    flex-direction: row;
+    align-items: baseline;
+    gap: 6px;
+}
+
+.stqa_switch_group {
+    font-weight: 600;
+}
+
+.stqa_switch_group > i:first-child {
+    width: 18px;
+    font-size: .8em;
+}
+
+.stqa_switch_from {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.stqa_switch_from > span {
+    flex: none;
+    white-space: nowrap;
+}
+
+.stqa_switch_from select {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+}

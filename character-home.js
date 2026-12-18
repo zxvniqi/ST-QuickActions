@@ -354,8 +354,12 @@ function build(chat) {
         frame.className = 'stqa_h_pic';
         const avatar = group ? item.members[0] : item.avatar;
         avatar && frame.append(pictureOf(avatar, !view.list));
-        // The picture is the card; under it the name, and (a character's) star and tag buttons
+        // The picture is the card, the name under it; at the picture's corner one small button
+        // that unfolds, where it is, into star, tag and edit (a list row shows the three as they are)
         open.append(frame);
+        const shot = document.createElement('div');
+        shot.className = 'stqa_h_shot';
+        shot.append(open);
         const foot = document.createElement('div');
         foot.className = 'stqa_h_foot';
         text.className = 'stqa_h_name';
@@ -393,7 +397,7 @@ function build(chat) {
                 await context.selectCharacterById(id);
             }
         };
-        tile.append(open, foot);
+        tile.append(shot, foot);
         if (!group) {
             const star = iconButton('fa-star', '즐겨찾기');
             star.className = 'stqa_h_star';
@@ -411,13 +415,34 @@ function build(chat) {
                 await openTagPopup([item.avatar]);
                 update(true);
             };
+            const change = iconButton('fa-user-pen', '캐릭터 편집');
+            change.className = 'stqa_h_edit';
+            change.onclick = async () => {
+                const id = ctx().characters.findIndex(character => character.avatar === item.avatar);
+                if (id >= 0) {
+                    await ctx().selectCharacterById(id);
+                    openEditorPanel();
+                }
+            };
             const tools = document.createElement('div');
             tools.className = 'stqa_h_tools';
-            tools.append(star, edit);
-            foot.append(tools);
+            tools.append(star, edit, change);
+            const more = iconButton('fa-pen', '즐겨찾기 · 태그 · 편집');
+            more.className = 'stqa_h_more_button';
+            more.onclick = () => {
+                cards.querySelectorAll('.stqa_h_tooling').forEach(other => other.classList.remove('stqa_h_tooling'));
+                tile.classList.add('stqa_h_tooling');
+            };
+            shot.append(more, tools);
         }
         return tile;
     }
+
+    // (A tap anywhere else folds a card's buttons back into its one)
+    root.addEventListener('click', (event) => {
+        event.target.closest('.stqa_h_more_button, .stqa_h_tools')
+            || cards.querySelectorAll('.stqa_h_tooling').forEach(tile => tile.classList.remove('stqa_h_tooling'));
+    });
 
     function drawMore() {
         if (drawn >= entries.length) {
