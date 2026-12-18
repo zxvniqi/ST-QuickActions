@@ -106,7 +106,8 @@ export function screenText(text, isUser = false, brief = false) {
         page.querySelectorAll('style, script, template').forEach(element => element.remove());
         shown = page.body.textContent ?? shown;
     }
-    shown = shown.replace(/\n{3,}/g, '\n\n').trim();
+    // (Lines left with nothing but spaces, where a panel's tags were)
+    shown = shown.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
     if (brief) {
         const plain = shown.replace(/```[\s\S]*?(```|$)/g, ' ').trim();
         return plain || shown;

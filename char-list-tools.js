@@ -98,7 +98,10 @@ function tagsChanged() {
 function paintTagChip(chip, tag) {
     chip.style.setProperty('--stqa_tag_color', tag.color || 'var(--SmartThemeBorderColor)');
     chip.style.setProperty('--stqa_tag_fill', tag.color || 'var(--SmartThemeBodyColor)');
-    chip.style.setProperty('--stqa_tag_text', tag.color2 || (tag.color ? '#fff' : 'var(--SmartThemeBlurTintColor)'));
+    // (No text colour of its own: dark on a light fill, light on a dark one)
+    const fill = hexOf(tag.color);
+    const light = fill && (parseInt(fill.slice(1, 3), 16) * 299 + parseInt(fill.slice(3, 5), 16) * 587 + parseInt(fill.slice(5, 7), 16) * 114) / 1000 > 150;
+    chip.style.setProperty('--stqa_tag_text', tag.color2 || (fill ? (light ? '#222' : '#fff') : 'var(--SmartThemeBlurTintColor)'));
 }
 
 /** One tag's name and colours changed, or the tag deleted (taken off every character). True: something changed. */
