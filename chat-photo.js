@@ -90,7 +90,7 @@ export function applyChatPhoto() {
     document.head.append(style);
     const { eventSource, eventTypes } = ctx();
     let saving = false;
-    let watcher = null;
+    let looking = 0;
 
     function paint() {
         const state = valid() ? stateOf(ctx().chatMetadata) : { list: [], on: -1 };
@@ -107,7 +107,7 @@ export function applyChatPhoto() {
     }
 
     function clearBars() {
-        watcher?.disconnect();
+        looking++;
         for (const bar of document.querySelectorAll(`.${BAR_CLASS}`)) {
             const zoom = bar.closest('.zoomed_avatar');
             zoom?.classList.remove('stqa_photo_zoom', 'stqa_custom_zoom');
@@ -213,18 +213,22 @@ export function applyChatPhoto() {
             return;
         }
         const original = ctx().getThumbnailUrl('avatar', ctx().characters[ctx().characterId]?.avatar);
-        watcher?.disconnect();
-        // ST adds the zoomed picture in this very click (a tap that closes one adds nothing)
-        const current = new MutationObserver((records) => {
-            const zoom = records.flatMap(record => [...record.addedNodes]).find(node => node.matches?.('.zoomed_avatar'));
-            if (zoom) {
-                current.disconnect();
-                mount(zoom, original);
+        // ST adds the zoomed picture in this very click (a tap that closes one adds nothing). Looked
+        // for a few times: another extension may hold back what a watcher of the page is told
+        const turn = ++looking;
+        const before = new Set(document.querySelectorAll('body > .zoomed_avatar'));
+        const look = (tries) => {
+            if (turn !== looking || !dispose) {
+                return;
             }
-        });
-        watcher = current;
-        current.observe(document.body, { childList: true });
-        setTimeout(() => current.disconnect(), 300);
+            const zoom = [...document.querySelectorAll('body > .zoomed_avatar')].find(one => !before.has(one));
+            if (zoom) {
+                zoom.querySelector(`.${BAR_CLASS}`) || mount(zoom, original);
+            } else if (tries) {
+                setTimeout(look, 80, tries - 1);
+            }
+        };
+        setTimeout(look, 0, 8);
     }
 
     function onChat() {

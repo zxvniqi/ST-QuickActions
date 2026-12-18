@@ -6482,8 +6482,13 @@ body:not(.stqa_chat_sort_on) .stqa_chat_sort.stqa_world_sort {
     content: var(--stqa-photo);
 }
 
+.zoomed_avatar.stqa_photo_zoom {
+    flex-direction: column;
+}
+
 .stqa_photo_bar {
     display: flex;
+    flex: none;
     align-items: center;
     gap: 8px;
     width: 100%;
@@ -6614,18 +6619,24 @@ body.stqa_vis_mode #chat .mes[is_system="true"]::after {
 }
 
 body.stqa_vis_mode #chat .mes.stqa_vis_picked {
-    box-shadow: inset 4px 0 var(--SmartThemeQuoteColor);
-    background-color: color-mix(in srgb, var(--SmartThemeQuoteColor) 16%, transparent);
+    box-shadow: inset 5px 0 var(--SmartThemeQuoteColor), inset -5px 0 var(--SmartThemeQuoteColor);
+    background-color: color-mix(in srgb, var(--SmartThemeQuoteColor) 30%, transparent);
 }
 
 /* ---- Shared prompts: the icon in the prompt manager and its list */
+.completion_prompt_manager_header_advanced:has(> #stqa_shared_open) {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 10px;
+}
+
 #stqa_shared_open {
     position: relative;
-    display: inline-flex;
+    flex: none;
     width: 32px;
     height: 28px;
-    margin: 0 0 0 8px;
-    vertical-align: middle;
+    margin: 0;
 }
 
 #stqa_shared_open b {
@@ -6713,7 +6724,8 @@ body.stqa_vis_mode #chat .mes.stqa_vis_picked {
     height: 32px;
 }
 
-.stqa_shared_add {
+.stqa_shared > .stqa_shared_add {
+    width: 34px;
     margin-top: 10px;
 }
 
