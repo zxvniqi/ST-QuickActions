@@ -69,18 +69,27 @@ function openEditorPanel() {
     panel?.classList.contains('openDrawer') || document.getElementById('rightNavDrawerIcon')?.click();
 }
 
-/**
- * A character's editor. ST edits the character it is on, so the character is picked first (its chat
- * opens behind), then ST's character panel is brought up over it: asked for a few times, as ST
- * closes its panels while it opens a chat.
- */
-async function editCharacter(avatar) {
+// What the home's own editor shows of a card: [field, label, rows, kept only in the card's "data"]
+const EDIT_FIELDS = Object.freeze([
+    ['description', '설명', 8],
+    ['first_mes', '첫 메시지', 8],
+    ['personality', '성격 요약', 3],
+    ['scenario', '시나리오', 3],
+    ['mes_example', '예시 대화', 5],
+    ['creator_notes', '제작자 노트', 3, true],
+    ['system_prompt', '시스템 프롬프트', 3, true],
+    ['post_history_instructions', '마무리 지시', 3, true],
+]);
+
+/** ST's own editor for a character: the character is picked (its chat opens), then its panel brought up. */
+async function openNativeEditor(avatar) {
     const context = ctx();
     const id = context.characters.findIndex(character => character.avatar === avatar);
     if (id < 0) {
         return;
     }
     await context.selectCharacterById(id);
+    // (Asked for a few times: ST closes its panels while it opens a chat)
     for (const wait of [0, 250, 600, 1200]) {
         await new Promise(resolve => setTimeout(resolve, wait));
         if (ctx().characters[ctx().characterId]?.avatar !== avatar) {
@@ -88,6 +97,79 @@ async function editCharacter(avatar) {
         }
         openEditorPanel();
     }
+}
+
+/**
+ * A character's texts edited in a window of the home's own, without opening the character (so no
+ * chat is opened): the card is read from the server, and what was changed is written into it. The
+ * rest (picture, name, greetings, lorebook…) is ST's editor's, one button away.
+ */
+async function editCharacter(avatar) {
+    const context = ctx();
+    const { Popup, POPUP_TYPE, POPUP_RESULT } = context;
+    // (The character that is open is edited in ST's own form: two editors would overwrite each other)
+    if (context.characters[context.characterId]?.avatar === avatar) {
+        openEditorPanel();
+        return;
+    }
+    const headers = context.getRequestHeaders();
+    const response = await fetch('/api/characters/get', { method: 'POST', headers, body: JSON.stringify({ avatar_url: avatar }) }).catch(() => null);
+    const card = response?.ok ? await response.json().catch(() => null) : null;
+    if (!card) {
+        toastr.error('캐릭터를 읽지 못했습니다.', TITLE);
+        return;
+    }
+    const read = (key, dataOnly) => String((dataOnly ? card.data?.[key] : card[key] ?? card.data?.[key]) ?? '');
+    const form = document.createElement('div');
+    form.className = 'stqa_h_editor';
+    form.innerHTML = '<h3></h3>';
+    form.querySelector('h3').textContent = card.name ?? '';
+    for (const [key, label, rows, dataOnly] of EDIT_FIELDS) {
+        const field = document.createElement('label');
+        field.innerHTML = `<span></span><textarea class="text_pole" rows="${rows}"></textarea>`;
+        field.querySelector('span').textContent = label;
+        const area = field.querySelector('textarea');
+        area.dataset.key = key;
+        area.value = read(key, dataOnly);
+        form.append(field);
+    }
+    const result = await new Popup(form, POPUP_TYPE.CONFIRM, '', {
+        okButton: '저장', cancelButton: '취소', wide: true, large: true, allowVerticalScrolling: true,
+        customButtons: [{ text: 'ST 편집 화면 (채팅 열림)', result: POPUP_RESULT.CUSTOM1 }],
+    }).show();
+    if (result === POPUP_RESULT.CUSTOM1) {
+        await openNativeEditor(avatar);
+        return;
+    }
+    if (result !== POPUP_RESULT.AFFIRMATIVE) {
+        return;
+    }
+    // Only what was changed is sent, to be merged into the card
+    const update = { avatar, data: {} };
+    for (const [key, , , dataOnly] of EDIT_FIELDS) {
+        const value = form.querySelector(`textarea[data-key="${key}"]`).value;
+        if (value === read(key, dataOnly)) {
+            continue;
+        }
+        update.data[key] = value;
+        if (key === 'creator_notes') {
+            update.creatorcomment = value;
+        } else if (!dataOnly) {
+            update[key] = value;
+        }
+    }
+    if (!Object.keys(update.data).length) {
+        return;
+    }
+    const saved = await fetch('/api/characters/merge-attributes', { method: 'POST', headers, body: JSON.stringify(update) }).catch(() => null);
+    if (!saved?.ok) {
+        toastr.error('저장하지 못했습니다.', TITLE);
+        return;
+    }
+    // ST's own copy of the card read anew (it would write the old texts back otherwise)
+    const script = await import('../../../../script.js');
+    await (typeof script.getOneCharacter === 'function' ? script.getOneCharacter(avatar) : context.getCharacters());
+    toastr.info('저장했습니다.', TITLE);
 }
 
 // The full picture in place of the thumbnail (프로필 사진 고화질 on): fetched once the card is on
@@ -434,7 +516,10 @@ function build(chat) {
             };
             const change = iconButton('fa-user-pen', '캐릭터 편집');
             change.className = 'stqa_h_edit';
-            change.onclick = () => editCharacter(item.avatar);
+            change.onclick = () => editCharacter(item.avatar).catch((error) => {
+                console.error('[st_quick_actions] Character edit failed', error);
+                toastr.error('하지 못했습니다.', TITLE);
+            });
             const tools = document.createElement('div');
             tools.className = 'stqa_h_tools';
             tools.append(star, edit, change);

@@ -571,7 +571,7 @@ const ACTIONS = {
     down: () => stepMessage(1),
     bottom: scrollToBottom,
     hideRange: askAndHideRange,
-    sharedPrompts: openShared,
+    sharedPrompts: () => openShared(document.querySelector('[data-key="sharedPrompts"]')),
 };
 
 // Shortcuts that delete or hide messages: ST's start messages are not a chat to do that to

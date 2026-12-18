@@ -44,6 +44,8 @@ const ROLES = Object.freeze(['시스템', '사용자', 'AI']);
 let published = 0;
 // Rows being ticked to bundle: { part: 'text' | 'pin', keys: Set } (null: not bundling)
 let bundling = null;
+// The button the card was opened from (it stands over that button)
+let opener = null;
 
 const manager = () => openai?.promptManager ?? null;
 const presetName = () => document.getElementById('settings_preset_openai')?.selectedOptions[0]?.textContent.trim() ?? '';
@@ -588,9 +590,13 @@ function placePanel() {
     root.style.left = '0px';
     const origin = root.getBoundingClientRect();
     const bar = form.getBoundingClientRect();
-    const top = Math.max(8, bar.top - 6 - root.offsetHeight);
-    // At the right, by the thumb
-    const left = Math.max(8, Math.min(window.innerWidth, bar.right) - 8 - root.offsetWidth);
+    // Over the button that opened it (one still on the screen; else over the input, at the left):
+    // its left edge on the button's, or (a button in the right half) its right edge on the button's
+    const button = opener?.isConnected && opener.getClientRects().length ? opener.getBoundingClientRect() : null;
+    const over = button && button.top > window.innerHeight / 2 ? Math.min(bar.top, button.top) : bar.top;
+    const top = Math.max(8, over - 6 - root.offsetHeight);
+    const wanted = !button ? 8 : button.left + button.width / 2 > window.innerWidth / 2 ? button.right - root.offsetWidth : button.left;
+    const left = Math.max(8, Math.min(wanted, window.innerWidth - 8 - root.offsetWidth));
     root.style.top = `${top - origin.top}px`;
     root.style.left = `${left - origin.left}px`;
 }
@@ -617,12 +623,16 @@ const BUNDLING = `
         <div class="menu_button" data-act="bundle-cancel">취소</div>
     </div>`;
 
-/** The panel opened over the input, or closed if it is open (its button pressed again). */
-export function openShared() {
+/** The card opened over the button pressed (`from`), or closed if it is open (its button pressed again). */
+export function openShared(from = null) {
     if (panel()) {
         closePanel();
         return;
     }
+    // (The wand menu closes as its item is pressed: the wand itself is what the card stands over)
+    opener = from instanceof Element && !from.closest('#extensionsMenu') ? from
+        : place() === 'wand' ? document.getElementById('extensionsMenuButton')
+            : document.querySelector('[data-key="sharedPrompts"]') ?? document.getElementById(INPUT_BUTTON);
     const form = document.getElementById('send_form');
     if (!isOn('sharedPrompts') || !form) {
         return;
@@ -707,7 +717,7 @@ export function openShared() {
 
 const press = (event) => {
     event.stopPropagation();
-    openShared();
+    openShared(event.currentTarget);
 };
 
 /** The icon in the prompt manager's top row (ST draws that row anew often). */
@@ -756,7 +766,7 @@ function mountPlaceButtons() {
         item.className = 'list-group-item flex-container flexGap5 interactable';
         item.tabIndex = 0;
         item.innerHTML = `<div class="fa-fw fa-solid fa-layer-group extensionsMenuExtensionButton"></div><span>${NAME}</span>`;
-        item.addEventListener('click', () => openShared());
+        item.addEventListener('click', () => openShared(document.getElementById('extensionsMenuButton')));
         document.getElementById('extensionsMenu')?.append(item);
     } else if (wand && !(on && where === 'wand')) {
         wand.remove();

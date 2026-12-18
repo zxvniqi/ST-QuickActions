@@ -7307,16 +7307,18 @@ body:not(.stqa_chat_sort_on) .stqa_chat_sort.stqa_world_sort {
     flex: 1;
     width: 0;
     min-width: 0;
-    height: 36px;
+    height: 30px;
     margin: 0;
     text-align: center;
 }
 
 .stqa_vis_range .menu_button {
     flex: none;
-    height: 36px;
+    box-sizing: border-box;
+    height: 30px;
     margin: 0;
-    padding: 0 12px;
+    padding: 0 9px;
+    font-size: .88em;
     white-space: nowrap;
 }
 
@@ -7762,20 +7764,86 @@ body:not(.stqa_chat_sort_on) .stqa_chat_sort.stqa_world_sort {
     border-radius: 8px;
 }
 
-#stqa_home .stqa_h_tabs button,
-#stqa_home .stqa_h_filters button {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    line-height: 1;
+/* An icon beside words: both in one line of text, the icon set against the words' own line (so
+   they sit level whatever font the phone draws the words in), not two boxes centred apart */
+#stqa_home .stqa_h_filters button,
+#stqa_home .stqa_h_more button,
+#stqa_home .stqa_h_select {
+    display: inline-block;
+    gap: 0;
+    line-height: 32px;
+    text-align: center;
+}
+
+#stqa_home .stqa_h_more button {
+    display: block;
+    line-height: 40px;
+    text-align: start;
+}
+
+#stqa_home .stqa_h_search .stqa_h_select,
+#stqa_home .stqa_h_search label {
+    line-height: 38px;
+}
+
+#stqa_home :is(.stqa_h_filters button, .stqa_h_more button, .stqa_h_select) > i {
+    line-height: inherit;
+    vertical-align: baseline;
+}
+
+#stqa_home :is(.stqa_h_filters button, .stqa_h_more button) > i:first-child,
+#stqa_home .stqa_h_select > i:first-child {
+    margin-right: 6px;
+}
+
+#stqa_home .stqa_h_select > span {
+    display: inline-block;
+    vertical-align: top;
+    line-height: inherit;
+}
+
+#stqa_home .stqa_h_select > .fa-chevron-down {
+    margin-left: 6px;
 }
 
 #stqa_home .stqa_h_tabs button {
-    gap: 5px;
+    display: inline-block;
+    line-height: 42px;
 }
 
-#stqa_home .stqa_h_select {
-    line-height: 1;
+#stqa_home .stqa_h_tabs small {
+    margin-left: 4px;
+}
+
+/* ---- Character home: its own editor of a card's texts */
+.stqa_h_editor {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    text-align: start;
+}
+
+.stqa_h_editor h3 {
+    margin: 0;
+    text-align: center;
+    overflow-wrap: anywhere;
+}
+
+.stqa_h_editor label {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.stqa_h_editor label > span {
+    font-size: .85em;
+    font-weight: 600;
+    opacity: .7;
+}
+
+.stqa_h_editor textarea {
+    margin: 0;
+    resize: vertical;
 }
 
 #stqa_home .stqa_h_more button i {
