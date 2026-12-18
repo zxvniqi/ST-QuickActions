@@ -25,6 +25,7 @@ async function thumbnail(file) {
 }
 
 export function applyChatPhoto() {
+    if (dispose && isOn('chatPhoto')) return;
     dispose?.();
     if (!isOn('chatPhoto')) return;
     const container = document.getElementById('chat');
@@ -100,6 +101,9 @@ export function applyChatPhoto() {
             refresh();
         });
         observer.observe(document.body, { childList: true });
+        // ST appends the image in this click. Closing an existing image appends nothing.
+        const current = observer;
+        setTimeout(() => current.disconnect(), 250);
     }
     function sync() {
         reset();

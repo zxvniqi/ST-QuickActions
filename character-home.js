@@ -4,6 +4,7 @@ import { atStartScreen } from './util.js';
 let cleanup;
 
 export function applyCharacterHome() {
+    if (cleanup && isOn('characterHome')) return;
     cleanup?.();
     cleanup = null;
     const chat = document.getElementById('chat');
@@ -27,6 +28,7 @@ export function applyCharacterHome() {
         if (list.parentElement === home) anchor.after(list);
     };
     const sync = () => {
+        if (!home.isConnected && !chat.querySelector(':scope > .welcomePanel')) return;
         if (!atStartScreen() || !chat.querySelector(':scope > .welcomePanel')) {
             restore();
             home.remove();

@@ -50,6 +50,8 @@ export async function openWritingSlots(notes) {
     function draw() {
         pause.textContent = notes ? '현재 노트 저장' : paused ? '전체 다시 켜기' : '전체 잠시 끄기';
         list.replaceChildren();
+        pause.disabled = !notes && !items.length && !paused;
+        if (!items.length) list.textContent = notes ? '현재 노트를 저장하거나 새 슬롯을 추가하세요.' : '추가한 문구를 눌러 켜세요.';
         items.forEach((item, i) => {
             const row = document.createElement('div');
             row.className = 'stqa_tools';

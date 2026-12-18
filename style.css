@@ -6132,6 +6132,9 @@ body:not(.stqa_chat_sort_on) .stqa_chat_sort.stqa_world_sort {
     overflow: auto;
 }
 #stqa_home #rm_print_characters_block { min-height: 0; overflow-y: auto; flex: 1 1 auto; }
+#stqa_home #rm_print_characters_block > * { flex-shrink: 0; }
+#stqa_home #charListFixedTop, #stqa_home #rm_print_characters_pagination { flex-shrink: 0; }
+#stqa_home #character_search_bar { min-height: 36px; }
 #stqa_home #rm_button_bar, #stqa_home #rm_print_characters_pagination {
     display: flex;
     flex-wrap: wrap;
@@ -6143,7 +6146,7 @@ body:not(.stqa_chat_sort_on) .stqa_chat_sort.stqa_world_sort {
 #stqa_home :is(#rm_button_bar, #rm_print_characters_pagination) > .menu_button,
 #stqa_home .stqa_char_tool { min-width: 36px; min-height: 36px; }
 body:not(.charListGrid) #stqa_home .character_select {
-    min-height: 0;
+    min-height: 72px;
     height: auto;
     padding-block: 6px;
     margin-block: 0;
@@ -6151,7 +6154,8 @@ body:not(.charListGrid) #stqa_home .character_select {
 body:not(.charListGrid) #stqa_home .character_select .avatar,
 body:not(.charListGrid) #stqa_home .character_select .avatar img {
     width: 50px;
-    height: 60px;
+    height: 60px !important;
+    max-height: 60px !important;
     object-fit: cover;
 }
 .stqa_home_tabs, .stqa_tools, .stqa_photo_bar {
@@ -6179,7 +6183,10 @@ body:not(.charListGrid) #stqa_home .character_select .avatar img {
 .stqa_tools [aria-pressed=true]::before, .stqa_home_tabs [aria-pressed=true]::before { content: '✓'; }
 .stqa_tools > :is(input, select, span, .stqa_slot_pick) { flex: 1 1 0; width: 0; min-width: 0; overflow-wrap: anywhere; }
 .stqa_tools .stqa_slot_pick { white-space: normal; }
-.stqa_tools button[hidden] { display: none; }
+.stqa_tools button[hidden] { display: none !important; }
+.stqa_tools button:disabled, .stqa_photo_bar button:disabled { opacity: .5; cursor: default; }
+.stqa_tools > button, .stqa_home_tabs > button, .stqa_photo_bar > button { cursor: pointer; font-family: inherit; }
+.stqa_tools > button:not(:disabled):hover, .stqa_home_tabs > button:hover { background-color: color-mix(in srgb, var(--SmartThemeBodyColor) 10%, transparent); }
 .stqa_items, .stqa_vis_list, .stqa_slots small {
     display: block;
     overflow: auto;
