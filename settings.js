@@ -3,6 +3,14 @@ export const MODULE = 'st_quick_actions';
 const defaultSettings = Object.freeze({
     // The whole extension on / off
     enabled: true,
+    characterHome: false,
+    visibilityEditor: false,
+    chatPhoto: false,
+    sharedPrompts: false,
+    noteSlots: false,
+    runnerReplace: false,
+    sharedItems: [],
+    sharedPaused: false,
     layoutManager: true,
     qrBar: true,
     qrHistory: true,

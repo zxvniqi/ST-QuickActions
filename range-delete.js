@@ -3,6 +3,7 @@
 // the first and the last message of a range; only the messages between them are picked (ST's own
 // takes everything below the picked message). ST's own bar is reused, so it looks the way the
 // theme draws it; for hiding, its button says 숨기기 while picking.
+import { editVisibility } from './visibility.js';
 import { MODULE, isOn } from './settings.js';
 import { atStartScreen } from './util.js';
 
@@ -182,6 +183,7 @@ function onClick(event) {
 }
 
 function start(mode) {
+    if (mode === 'hide' && isOn('visibilityEditor')) return editVisibility();
     // (ST's start messages are no chat)
     if (!SillyTavern.getContext().chat.length || atStartScreen()) {
         toastr.info('메시지가 없습니다.', TITLE);
@@ -219,6 +221,7 @@ function start(mode) {
  * Hidden messages stay in the chat (ST leaves them out of the prompt); the eye on a message shows it again.
  */
 export async function askAndHideRange() {
+    if (isOn('visibilityEditor')) return editVisibility();
     const { chat, Popup, POPUP_TYPE, POPUP_RESULT, executeSlashCommandsWithOptions, getCurrentChatId } = SillyTavern.getContext();
     const chatId = getCurrentChatId();
     const last = chat.length - 1;
@@ -259,7 +262,9 @@ export function applyRangeDelete() {
     for (const [mode, { setting, option }] of Object.entries(MODES)) {
         const item = document.getElementById(option);
         if (item) {
-            item.hidden = !isOn(setting);
+            const editor = mode === 'hide' && isOn('visibilityEditor');
+            item.hidden = !isOn(setting) && !editor;
+            if (mode === 'hide') item.querySelector('span').textContent = editor ? '메시지 숨김 관리' : MODES.hide.label;
         }
         if (active === mode && !isOn(setting)) {
             stop();

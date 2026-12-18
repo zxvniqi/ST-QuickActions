@@ -6110,3 +6110,106 @@ body:not(.stqa_chat_sort_on) .stqa_chat_sort.stqa_world_sort {
 #shadow_select_chat_popup .flex-container:has(> .stqa_chat_sort) > #select_chat_search {
     min-width: 110px;
 }
+
+/* Keep the live list outside #chat: ST clears that node (including jQuery handlers). */
+#stqa_home {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    flex: 0 0 auto;
+    padding: 6px;
+    color: var(--SmartThemeBodyColor);
+}
+#stqa_home:has(> #rm_characters_block) { flex: 1 1 0; }
+#stqa_home:has(> #rm_characters_block) ~ #chat { display: none !important; }
+#stqa_home > #rm_characters_block {
+    display: flex !important;
+    flex-direction: column;
+    flex: 1 1 0;
+    min-height: 0;
+    width: 100%;
+    opacity: 1 !important;
+    overflow: auto;
+}
+#stqa_home #rm_print_characters_block { min-height: 0; overflow-y: auto; flex: 1 1 auto; }
+#stqa_home #rm_button_bar, #stqa_home #rm_print_characters_pagination {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 3px;
+}
+#stqa_home #character_sort_order { min-width: 95px; max-width: 100%; }
+#stqa_home #character_import_button { display: none; }
+#stqa_home :is(#rm_button_bar, #rm_print_characters_pagination) > .menu_button,
+#stqa_home .stqa_char_tool { min-width: 36px; min-height: 36px; }
+body:not(.charListGrid) #stqa_home .character_select {
+    min-height: 0;
+    height: auto;
+    padding-block: 6px;
+    margin-block: 0;
+}
+body:not(.charListGrid) #stqa_home .character_select .avatar,
+body:not(.charListGrid) #stqa_home .character_select .avatar img {
+    width: 50px;
+    height: 60px;
+    object-fit: cover;
+}
+.stqa_home_tabs, .stqa_tools, .stqa_photo_bar {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-wrap: wrap;
+    margin: 4px 0;
+}
+.stqa_home_tabs button, .stqa_tools button, .stqa_photo_bar button, .stqa_write_button {
+    min-height: 36px;
+    min-width: 36px;
+    width: auto;
+    margin: 0;
+    justify-content: center;
+    color: var(--SmartThemeBodyColor);
+    gap: 5px;
+}
+.stqa_home_tabs button { flex: 1 1 auto; font-size: 0.92em; }
+.stqa_home_tabs [aria-pressed=true], .stqa_tools [aria-pressed=true], .stqa_vis_row.stqa_selected {
+    box-shadow: inset 0 -3px var(--SmartThemeQuoteColor);
+    background-color: color-mix(in srgb, var(--SmartThemeBodyColor) 12%, transparent);
+    font-weight: bold;
+}
+.stqa_tools [aria-pressed=true]::before, .stqa_home_tabs [aria-pressed=true]::before { content: '✓'; }
+.stqa_tools > :is(input, select, span, .stqa_slot_pick) { flex: 1 1 0; width: 0; min-width: 0; overflow-wrap: anywhere; }
+.stqa_tools .stqa_slot_pick { white-space: normal; }
+.stqa_tools button[hidden] { display: none; }
+.stqa_items, .stqa_vis_list, .stqa_slots small {
+    display: block;
+    overflow: auto;
+    max-height: 42vh;
+    max-height: 42dvh;
+    overscroll-behavior: contain;
+    text-align: start;
+}
+.stqa_slots small { max-height: 20vh; max-height: 20dvh; white-space: pre-wrap; overflow-wrap: anywhere; }
+.stqa_slots, .stqa_visibility { width: 100%; min-width: 0; color: var(--SmartThemeBodyColor); }
+.stqa_slots textarea { width: 100%; resize: vertical; }
+.stqa_vis_row {
+    display: flex;
+    width: 100%;
+    gap: 8px;
+    align-items: center;
+    padding: 8px 4px;
+    min-height: 44px;
+    text-align: start;
+    color: inherit;
+    font: inherit;
+    background: transparent;
+    border: none;
+    border-bottom: 1px solid var(--SmartThemeBorderColor);
+    cursor: pointer;
+}
+.stqa_vis_row span { flex: 1; min-width: 0; text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }
+.stqa_vis_row em { font-style: normal; font-size: .85em; }
+#chat.stqa_photo .mes[is_user="false"]:not([is_system="true"]) .mesAvatar .avatar img,
+.zoomed_avatar.stqa_custom_zoom .zoomed_avatar_img { content: var(--stqa-photo); }
+.zoomed_avatar:has(.stqa_photo_bar) { flex-direction: column; }
+.zoomed_avatar:has(.stqa_photo_bar) .zoomed_avatar_container { min-height: 0; flex: 1 1 auto; }
+.stqa_photo_bar { justify-content: center; padding: 5px; background: var(--SmartThemeBlurTintColor); z-index: 1; }

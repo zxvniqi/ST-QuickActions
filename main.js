@@ -17,6 +17,10 @@ import { FOLDER_AREAS, initFolders, applyFolders } from './folders.js';
 import { initPresetFolders, applyFolderButtons } from './preset-folders.js';
 import { initPresetReplace, applyPresetReplace } from './preset-replace.js';
 import { initToggleSets, applyToggleSets } from './prompt-toggle-sets.js';
+import { applyCharacterHome } from './character-home.js';
+import { applyChatPhoto } from './chat-photo.js';
+import { applyWritingSlots, openWritingSlots } from './writing-slots.js';
+import { openRunner } from './runner-replace.js';
 import { initRangeDelete, applyRangeDelete } from './range-delete.js';
 import { initSaveGuard } from './save-guard.js';
 import { initErrorLog } from './error-log.js';
@@ -53,6 +57,12 @@ const CHIP_TOLERANCE = 8;
 /** Every feature: setting key → [name, description]. The description's first sentence shows
  * under the name; all of it is the feature's help. */
 const FEATURES = Object.freeze({
+    characterHome: ['캐릭터 홈', '시작 화면에서 캐릭터 목록을 바로 씁니다.\n· 검색·정렬·태그·그룹·일괄 편집은 기존 목록과 같습니다.\n· 최근 채팅을 누르면 원래 시작 화면을 봅니다.'],
+    visibilityEditor: ['메시지 숨김 관리', '숨긴 메시지를 모아 보고 범위로 해제합니다.\n· 메시지를 하나씩 누르거나 두 번호를 지정합니다. 범위에는 필터 밖의 메시지도 포함됩니다.\n· 적용 전까지는 바뀌지 않습니다. 숨김은 AI에게만 제외합니다.'],
+    chatPhoto: ['채팅별 프로필 사진', '개인 채팅에서 캐릭터 사진을 눌러 바꿉니다.\n· 이 채팅에만 축소본을 저장합니다. 삭제하면 봇카드 사진으로 돌아갑니다.\n· 그룹과 사용자 사진에는 적용하지 않습니다.'],
+    sharedPrompts: ['공통 프롬프트', '프롬프트를 바꿔도 함께 적용할 문구를 고릅니다.\n· 목록 순서대로 모든 채팅에 넣습니다. 새 항목은 눌러서 켭니다.\n· 전체 잠시 끄기는 개별 선택을 기억합니다.'],
+    noteSlots: ['작가노트 슬롯', '이 채팅의 작가노트를 여러 개 저장하고 골라 씁니다.\n· 내용과 깊이·주기를 함께 전환합니다. 전환 전의 다른 내용은 자동 보관합니다.'],
+    runnerReplace: ['JS 러너 스크립트 교체', 'JS 러너의 기존 스크립트에서 코드만 교체합니다.\n· 전역 또는 현재 캐릭터에서 고른 뒤 단일 JSON이나 JS를 비교합니다.\n· 실행 중인 코드는 바로 바뀔 수 있습니다. 이전 코드는 새로고침 전까지 복구할 수 있습니다.'],
     deleteButton: ['삭제 버튼 꺼내 두기', '편집(연필)을 눌러야 보이는 휴지통 버튼을 연필 옆에 꺼내 둡니다.\n· 지우는 방식은 ST와 같습니다.\n· 스와이프가 여러 개인 마지막 답변은 그 스와이프만 지울지 묻습니다(ST 삭제 확인이 켜져 있을 때).'],
     menuToBottom: ['메시지 끝으로 가기', '메시지 추가 메뉴(연필과 같은 곳)에 ↓ 버튼이 생깁니다. 누르면 그 메시지의 마지막 줄로 갑니다.'],
     footerSwipe: ['답변 넘기기 버튼', '마지막 답변 아래에 ‹ 1/3 › 이 생깁니다.\n· ‹ 는 이전 답변, › 는 다음 답변입니다.\n· 마지막 답변에서 › 를 누르면 새로 생성합니다.\n· 켜 두면 ST 스와이프 화살표는 숨깁니다.\n· 위치는 아래에서 고릅니다.'],
@@ -122,7 +132,7 @@ const CATEGORIES = Object.freeze([
     { title: '채팅', icon: 'fa-comments', groups: [
         ['☰ 옵션 메뉴', [
             { id: 'optionMenu', name: '옵션 메뉴 항목', icon: 'fa-bars', summary: '옵션 메뉴(☰)에 채팅 도구를 넣습니다.', parts: [['rangeDelete', '범위 삭제', 'fa-eraser'], ['rangeHide', '범위 숨기기', 'fa-eye-slash'], ['chatReplace', '단어 바꾸기', 'fa-right-left'], ['chatSearch', '찾기', 'fa-magnifying-glass']] },
-            'rangeStepButtons',
+            'visibilityEditor', 'rangeStepButtons',
             'messageTrash',
         ]],
         ['채팅 목록 창', [
@@ -131,10 +141,10 @@ const CATEGORIES = Object.freeze([
         ['채팅 이름', [
             { id: 'chatNaming', name: '새 채팅·분기 이름', icon: 'fa-signature', summary: '새 채팅과 분기를 만들 때 이름을 정합니다.', parts: [['newChatName', '새 채팅 이름 정하기', 'fa-pen'], ['branchName', '분기에 원본 이름', 'fa-code-branch']] },
         ]],
-        ['채팅 열기', ['chatPicker', 'welcomeRecent']],
+        ['채팅 열기', ['characterHome', 'chatPicker', 'welcomeRecent']],
     ] },
     { title: '캐릭터', icon: 'fa-user', groups: [
-        ['목록', ['charListTools', 'hdAvatars']],
+        ['목록', ['charListTools', 'chatPhoto', 'hdAvatars']],
         ['페르소나', ['personaTools']],
     ] },
     { title: '입력창·QR', icon: 'fa-keyboard', groups: [
@@ -145,7 +155,7 @@ const CATEGORIES = Object.freeze([
         ['', ['floatingPanel']],
     ] },
     { title: '프롬프트', icon: 'fa-file-lines', groups: [
-        ['', ['presetFolders', 'presetReplace', { id: 'promptList', name: '프롬프트 항목 목록 버튼', icon: 'fa-list-check', summary: '프롬프트 항목 목록에 버튼이 생깁니다.', parts: [['toggleSetChips', '빠른 전환', 'fa-toggle-on'], ['promptCopy', '··· 메뉴', 'fa-ellipsis'], ['promptImport', '가져오기', 'fa-file-import'], ['promptReplace', '교체', 'fa-right-left'], ['promptTapMove', '☰ 옮기기', 'fa-hand-pointer']] }]],
+        ['', ['sharedPrompts', 'noteSlots', 'presetFolders', 'presetReplace', { id: 'promptList', name: '프롬프트 항목 목록 버튼', icon: 'fa-list-check', summary: '프롬프트 항목 목록에 버튼이 생깁니다.', parts: [['toggleSetChips', '빠른 전환', 'fa-toggle-on'], ['promptCopy', '··· 메뉴', 'fa-ellipsis'], ['promptImport', '가져오기', 'fa-file-import'], ['promptReplace', '교체', 'fa-right-left'], ['promptTapMove', '☰ 옮기기', 'fa-hand-pointer']] }]],
     ] },
     { title: '메뉴 정리', icon: 'fa-table-columns', groups: [
         ['정리', ['layoutManager', { id: 'menuGrids', name: '메뉴를 아이콘으로', icon: 'fa-table-cells', summary: '메뉴를 아이콘만, 한 줄에 2개씩 보여 줍니다.', parts: [['wandGrid', '확장 메뉴(마법봉)', 'fa-wand-magic-sparkles'], ['optionsGrid', '옵션 메뉴(☰)', 'fa-bars']] }]],
@@ -153,7 +163,7 @@ const CATEGORIES = Object.freeze([
     ] },
     { title: '화면·기타', icon: 'fa-display', groups: [
         ['번역', ['koFill', 'entryTranslate']],
-        ['화면', ['hideSettingHints', 'worldPicker']],
+        ['화면', ['hideSettingHints', 'worldPicker', 'runnerReplace']],
         ['오류', [{ id: 'errors', name: '오류 도구', icon: 'fa-triangle-exclamation', summary: '오류를 자세히 보고, 버텍스 프로필 오류를 고칩니다.', parts: [['errorLog', '오류 알림 자세히', 'fa-magnifying-glass'], ['vertexProfileFix', '버텍스 프로필 픽스', 'fa-cloud']] }]],
     ] },
 ]);
@@ -173,6 +183,12 @@ const FAVORITES_TITLE = '즐겨찾기';
 
 /** Icons of rows that are one feature. */
 const ICONS = Object.freeze({
+    characterHome: 'fa-house',
+    visibilityEditor: 'fa-eye',
+    chatPhoto: 'fa-image-portrait',
+    sharedPrompts: 'fa-layer-group',
+    noteSlots: 'fa-book',
+    runnerReplace: 'fa-code',
     selectionTools: 'fa-i-cursor', swipeList: 'fa-layer-group', emptyReplyDelete: 'fa-rotate', keepStatusPanels: 'fa-wand-magic-sparkles',
     messageTrash: 'fa-trash-arrow-up', chatPicker: 'fa-list', welcomeRecent: 'fa-house', charListTools: 'fa-star', hdAvatars: 'fa-image',
     personaTools: 'fa-id-card', qrBar: 'fa-keyboard', qrHistory: 'fa-clock', qrSwipe: 'fa-repeat', hideInputPlaceholder: 'fa-eye-slash',
@@ -182,6 +198,12 @@ const ICONS = Object.freeze({
 
 /** More words a feature is found by. */
 const TERMS = Object.freeze({
+    characterHome: '홈 봇 불러오기 캐릭터 관리',
+    visibilityEditor: '숨기기 해제 포함 범위',
+    chatPhoto: '프사 이미지 아바타',
+    sharedPrompts: '공통 지시문 전역',
+    noteSlots: '작가 노트 author note',
+    runnerReplace: '스크립트 교체 태번헬퍼 Tavern Helper JS러너',
     messageTrash: '복원 복구 되살리기', swipeList: '답변 후보 이전 답변', qrBar: '퀵리플라이 접기', layoutManager: '메뉴 배치 순서 숨기기',
     chatSearch: '검색 대화', entryTranslate: '로어북', personaTools: '고정', floatingPanel: '위로 아래로 맨위 맨아래 이동', footerSwipe: '스와이프 화살표',
 });
@@ -194,6 +216,7 @@ function saveSettings() {
 const APPLIERS = [
     applyDeleteButtonSetting, applyMessageToolSettings, refreshQrMessage, applyFloatingSettings, applyQrPreset,
     applyDisplayTweaks, applyLayoutSettings, () => Object.keys(FOLDER_AREAS).forEach(applyFolders), applyFolderButtons, applyPresetReplace,
+    applyCharacterHome, applyChatPhoto, applyWritingSlots,
     applyToggleSets, applyPromptCopy, applyRangeDelete, applyNameSettings, applyCharListTools, applyChatExport,
     applyChatName, applyChatReplace, applyChatSearch, applyChatSort, applyMessageTrash, applySwipeList,
     applyBackupView, applyEntryTranslate, applyExtensionLinks, applyWorldPicker, applyPersonaTools, applyKoFill,
@@ -212,6 +235,12 @@ function applyAll() {
 
 /** Where each feature shows up (or 자동: it works by itself). */
 const WHERE = Object.freeze({
+    characterHome: '시작 화면',
+    visibilityEditor: '☰ 옵션 메뉴 · 바로가기',
+    chatPhoto: '채팅 사진 크게 보기',
+    sharedPrompts: '프롬프트 항목 위 · 설정',
+    noteSlots: '작가노트 창 · 설정',
+    runnerReplace: '편의성 모음 설정',
     deleteButton: '메시지 연필 옆',
     menuToBottom: '메시지 메뉴',
     footerSwipe: '마지막 답변 아래',
@@ -421,6 +450,16 @@ function featureRow(item, category) {
     row.stqaPartSearch = single ? null : Object.fromEntries(item.parts.map(([key, label]) => [key,
         searchable([label, FEATURES[key][0], FEATURES[key][1], WHERE[key] ?? '', TERMS[key] ?? ''].join(' '))]));
     row.stqaOwnSearch = searchable([name, row.querySelector('.stqa_set_sum').textContent].join(' '));
+    const open = { sharedPrompts: () => openWritingSlots(false), noteSlots: () => openWritingSlots(true), runnerReplace: openRunner }[item];
+    if (single && open) {
+        const box = document.createElement('div');
+        box.className = 'stqa_set_opt';
+        box.dataset.for = item;
+        box.append(panelButton(ICONS[item], FEATURES[item][0] + ' 열기', () => {
+            if (settings.enabled && settings[item]) open().catch(() => toastr.error('창을 열지 못했습니다.', '편의성 모음'));
+        }));
+        row.querySelector('.stqa_set_opts').append(box);
+    }
     syncRow(row);
     return row;
 }
@@ -1136,4 +1175,7 @@ function start(name, init) {
     start('initPersonaTools', initPersonaTools);
     start('initKoFill', initKoFill);
     start('initEntryTranslate', initEntryTranslate);
+    start('characterHome', applyCharacterHome);
+    start('chatPhoto', applyChatPhoto);
+    start('writingSlots', applyWritingSlots);
 })();
