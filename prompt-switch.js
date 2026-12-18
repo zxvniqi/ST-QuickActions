@@ -506,6 +506,8 @@ function draw() {
     root.querySelector('[data-part="pin"]').hidden = !current.length;
     root.querySelector('[data-act="copy"]').hidden = !manager();
     body.scrollTop = top;
+    // (As tall as its rows now: set over the input again)
+    placePanel();
 }
 
 /** A row or a bundle's heading pressed long: a text edited, a picked item taken off, a bundle renamed. */
@@ -581,9 +583,11 @@ function placePanel() {
     if (!root || !form) {
         return;
     }
-    root.style.bottom = '0px';
-    const gap = root.getBoundingClientRect().bottom - (form.getBoundingClientRect().top - 6);
-    root.style.bottom = `${Math.max(0, gap)}px`;
+    // (Where "top: 0" puts it tells where the box it is placed against begins)
+    root.style.top = '0px';
+    const origin = root.getBoundingClientRect().top;
+    const top = Math.max(8, form.getBoundingClientRect().top - 6 - root.offsetHeight);
+    root.style.top = `${top - origin}px`;
 }
 
 function closePanel() {
