@@ -87,9 +87,10 @@ export function escapeHtml(text) {
 /**
  * A message's text as the screen shows it, as plain text (for previews): ST's regex scripts for
  * the screen applied (what they hide is gone, what they turn into a panel is that panel's words),
- * tags taken off. Nothing is kept: worked out each time.
+ * tags taken off. Nothing is kept: worked out each time. `brief`: for a line or two of preview,
+ * code blocks (status panels at the top of every message) left out where there is other text.
  */
-export function screenText(text, isUser = false) {
+export function screenText(text, isUser = false, brief = false) {
     let shown = String(text ?? '');
     try {
         const placement = regexEngine?.regex_placement;
@@ -105,5 +106,10 @@ export function screenText(text, isUser = false) {
         page.querySelectorAll('style, script, template').forEach(element => element.remove());
         shown = page.body.textContent ?? shown;
     }
-    return shown.replace(/\n{3,}/g, '\n\n').trim();
+    shown = shown.replace(/\n{3,}/g, '\n\n').trim();
+    if (brief) {
+        const plain = shown.replace(/```[\s\S]*?(```|$)/g, ' ').trim();
+        return plain || shown;
+    }
+    return shown;
 }

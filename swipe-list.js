@@ -126,7 +126,7 @@ async function openList(messageId) {
                 <div class="stqa_swipe_card_text"></div>`;
             card.querySelector('.stqa_swipe_number').textContent = `${index + 1} / ${total}`;
             const translation = translationOf(index);
-            const shown = screenText(translated && translation ? translation : text);
+            const shown = screenText(translated && translation ? translation : text, false, true);
             card.querySelector('.stqa_swipe_size').textContent = `${String(shown ?? '').length.toLocaleString()}자`;
             card.querySelector('.stqa_swipe_card_text').textContent = String(shown ?? '').replace(/\s+/g, ' ').trim().slice(0, 400) || '(빈 스와이프)';
             const box = card.querySelector('input');

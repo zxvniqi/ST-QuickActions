@@ -56,7 +56,7 @@ export async function openVisibility() {
         row.innerHTML = '<b></b><div><span></span><p></p></div><i class="fa-solid"></i>';
         row.querySelector('b').textContent = `#${id}`;
         row.querySelector('span').textContent = message.name ?? '';
-        row.querySelector('p').textContent = screenText(message.extra?.display_text ?? message.mes, message.is_user).replace(/\s+/g, ' ').slice(0, 160) || '(빈 메시지)';
+        row.querySelector('p').textContent = screenText(message.extra?.display_text ?? message.mes, message.is_user, true).replace(/\s+/g, ' ').slice(0, 160) || '(빈 메시지)';
         paint(row);
         return row;
     }

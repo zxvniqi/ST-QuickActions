@@ -6854,6 +6854,9 @@ body:not(.stqa_chat_sort_on) .stqa_chat_sort.stqa_world_sort {
 #stqa_note_copy .menu_button {
     flex: 1;
     min-width: 0;
+    white-space: normal;
+    line-height: 1.25;
+    text-align: center;
 }
 
 #stqa_note_slots .menu_button.disabled {
@@ -6879,13 +6882,15 @@ body:not(.stqa_chat_sort_on) .stqa_chat_sort.stqa_world_sort {
 #stqa_home .stqa_h_select select {
     appearance: none;
     -webkit-appearance: none;
+    flex: none;
     height: 100%;
     max-width: 6.5em;
-    margin: 0;
-    padding: 0;
-    border: none;
-    border-radius: 0;
-    background: transparent;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
     font-size: 1em;
     text-overflow: ellipsis;
     cursor: pointer;
@@ -6906,6 +6911,14 @@ body:not(.stqa_chat_sort_on) .stqa_chat_sort.stqa_world_sort {
     margin-left: auto;
     border-radius: 17px;
     font-size: .88em;
+}
+
+#stqa_home .stqa_h_filters .stqa_h_select select {
+    max-width: 4.5em;
+}
+
+#stqa_home .stqa_h_filters button {
+    padding: 0 10px;
 }
 
 #stqa_home .stqa_h_select.stqa_h_picked {

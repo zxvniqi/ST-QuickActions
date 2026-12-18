@@ -296,8 +296,11 @@ export async function openShared() {
             item.on = !item.on;
             sharedChanged();
         } else if (act === 'toggle' && row) {
+            // (Shown switched at once; the prompt is saved meanwhile)
             const item = presetItems().find(one => one.id === row.dataset.id);
-            item && await switchPresetItem(item);
+            const saved = item && switchPresetItem(item);
+            draw();
+            await saved;
         } else if (act === 'edit') {
             await editShared(Number(row.dataset.index));
         } else if (act === 'new') {

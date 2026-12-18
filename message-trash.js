@@ -868,7 +868,7 @@ async function openTrash() {
                 const text = swipes ? entry.text : entry.message.mes;
                 // (The list shows it as the screen would: its translation if it has one, regexes applied)
                 const translation = (swipes ? entry.info?.extra?.display_text : entry.message.extra?.display_text) || null;
-                const shown = screenText(translation ?? text, !swipes && entry.message.is_user);
+                const shown = screenText(translation ?? text, !swipes && entry.message.is_user, true);
                 const title = swipes ? `#${item.index} ${item.name ?? ''} · 스와이프` : `#${entry.index} ${entry.message.name ?? ''}`;
                 const line = tick('stqa_trash_message', `${swipes ? `스와이프 ${entry.at + 1}` : title}: ${shown.replace(/\s+/g, ' ').trim().slice(0, 100) || '(빈 메시지)'}`);
                 const box = line.querySelector('input');
