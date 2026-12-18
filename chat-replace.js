@@ -214,7 +214,7 @@ async function undo(record) {
         return;
     }
     if (isGenerating()) {
-        toastr.info('답변을 만드는 중에는 되돌릴 수 없습니다.', TITLE);
+        toastr.info('답변 생성 중에는 되돌릴 수 없습니다.', TITLE);
         return;
     }
     let restored = 0;
@@ -461,7 +461,7 @@ async function openReplace() {
         return;
     }
     // Tapping the notice takes it back (the window also lists it until the page is reloaded)
-    toastr.success(`${count}곳을 바꿨습니다. 누르면 되돌립니다.`, TITLE, { onclick: () => done.includes(record) && runUndo(record) });
+    toastr.success(`${count}곳을 바꿨습니다. 이 알림을 누르면 되돌립니다.`, TITLE, { onclick: () => done.includes(record) && runUndo(record) });
 }
 
 export function applyChatReplace() {

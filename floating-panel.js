@@ -6,7 +6,7 @@ import { MODULE, getSettings, isOn, paintPalette } from './settings.js';
 import { isGenerating, atStartScreen } from './util.js';
 import { getStoredName, setOverride, setOverrideEnabled, setStatusRealName, setNameSwap } from './name-override.js';
 import { askAndHideRange } from './range-delete.js';
-import { openShared } from './writing-slots.js';
+import { openShared, switchInShortcuts } from './prompt-switch.js';
 import { findMenuItem, listItems } from './layout-manager.js';
 import { settingsOnPage, openExtensionLink, letterOf, iconFor, pickIcon, applyExtensionLinks, tabSelectFor, savePinnedTabs } from './extension-links.js';
 // Whole modules, not names: one ST renames leaves the rest of this extension loading
@@ -32,11 +32,11 @@ const FLOATING_BUTTONS = Object.freeze([
     { key: 'bottom', icon: 'fa-angles-down', label: '맨 아래로' },
     { key: 'hideRange', icon: 'fa-eye-slash', label: '메시지 범위 숨기기' },
     { key: 'names', icon: 'fa-id-badge', label: '이름 바꾸기' },
-    { key: 'sharedPrompts', icon: 'fa-layer-group', label: '공통 프롬프트' },
+    { key: 'sharedPrompts', icon: 'fa-layer-group', label: '프롬프트 스위치' },
 ]);
 
-// Buttons that belong to a feature with a switch of its own: there only while it is on
-const FEATURE_BUTTONS = Object.freeze({ sharedPrompts: 'sharedPrompts' });
+// Buttons that belong to a feature with a switch of its own: there only while that feature puts them there
+const FEATURE_BUTTONS = Object.freeze({ sharedPrompts: switchInShortcuts });
 
 /**
  * The buttons in the order set in the settings (long-press a chip there to move it). Buttons
@@ -389,7 +389,7 @@ async function stepMessage(direction) {
     const chat = document.getElementById('chat');
     const first = chat && messageInView(chat);
     if (!first) {
-        toastr.info('메시지 없음', TITLE);
+        toastr.info('메시지가 없습니다.', TITLE);
         return;
     }
     // The messages around the spot drawn for real, then the spot found again on real sizes
@@ -440,7 +440,7 @@ async function deleteLastMessage() {
 async function askAndDeleteLast() {
     const context = SillyTavern.getContext();
     if (!context.chat.length) {
-        toastr.info('메시지 없음', TITLE);
+        toastr.info('메시지가 없습니다.', TITLE);
         return;
     }
     if (isGenerating()) {
@@ -456,7 +456,7 @@ async function askAndDeleteLast() {
         : null;
     let choice;
     if (swipe === null) {
-        choice = await context.Popup.show.confirm('최근 메시지 삭제', '되돌릴 수 없음') ? 'message' : null;
+        choice = await context.Popup.show.confirm('최근 메시지 삭제', '되돌릴 수 없습니다.') ? 'message' : null;
     } else {
         const result = await new context.Popup(`<h3>최근 메시지 삭제</h3><div>스와이프 ${swipe + 1}/${last.swipes.length}</div>`, context.POPUP_TYPE.CONFIRM, '', {
             okButton: '이 스와이프만',
@@ -486,7 +486,7 @@ async function askAndJump() {
     const context = SillyTavern.getContext();
     const last = context.chat.length - 1;
     if (last < 0) {
-        toastr.info('메시지 없음', TITLE);
+        toastr.info('메시지가 없습니다.', TITLE);
         return;
     }
     const answer = await context.Popup.show.input('이동할 메시지 번호', `0 ~ ${last}`, '');
@@ -842,7 +842,7 @@ export function applyFloatingSettings() {
     for (const { key, icon, label, letter } of ordered) {
         const button = [...panel.children].find(child => child.dataset.key === key) ?? createButton(key, icon, label, letter);
         // Buttons added in later versions start switched on
-        button.hidden = settings.floatingButtons?.[key] === false || (key in FEATURE_BUTTONS && !isOn(FEATURE_BUTTONS[key]));
+        button.hidden = settings.floatingButtons?.[key] === false || (key in FEATURE_BUTTONS && !FEATURE_BUTTONS[key]());
         panel.append(button);
     }
     const layout = FLOATING_LAYOUTS.some(({ value }) => value === settings.floatingLayout) ? settings.floatingLayout : 'input';

@@ -140,7 +140,7 @@ export function applyChatPhoto() {
             draw();
             try {
                 await ctx().saveMetadata();
-                undoable && toastr.info('사진을 지웠습니다. 이 알림을 누르면 되돌립니다.', TITLE, {
+                undoable && toastr.success('사진을 지웠습니다. 이 알림을 누르면 되돌립니다.', TITLE, {
                     onclick: () => same() && change(before, false),
                 });
             } finally {

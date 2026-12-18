@@ -954,7 +954,7 @@ async function replaceFrom(fileEntry, name = currentName()) {
         .then(() => (left = exists() ? stateOf(name, inUse) : null))
         .catch(error => console.warn(`[${MODULE}] The replaced prompt could not be read`, error));
     let undone = false;
-    toastr.success('이 알림을 누르면 되돌립니다.', '프롬프트 교체함', {
+    toastr.success('프롬프트를 교체했습니다. 이 알림을 누르면 되돌립니다.', TITLE, {
         timeOut: 15000,
         extendedTimeOut: 5000,
         onclick: () => {

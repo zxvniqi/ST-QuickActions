@@ -610,7 +610,7 @@ export async function openReplace(identifier) {
         toastr.error('저장하지 못했습니다.', TITLE);
     });
     let undone = false;
-    const notice = toastr.success('이 알림을 누르면 되돌립니다.', `'${before.name ?? ''}' 교체함`, {
+    const notice = toastr.success(`'${before.name ?? ''}'을(를) 교체했습니다. 이 알림을 누르면 되돌립니다.`, TITLE, {
         timeOut: 10000,
         onclick: async () => {
             if (undone) {

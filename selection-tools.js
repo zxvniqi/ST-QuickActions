@@ -301,7 +301,7 @@ function resolvePending() {
     const range = locateInSource(maskHidden(source, messageInfo(chat, info.messageId)), info.selected, info.occurrence)
         ?? locateInSource(source, info.selected, info.occurrence);
     if (!range) {
-        toastr.warning('원문에서 위치를 찾지 못함. 연필 버튼으로 수정', TITLE);
+        toastr.warning('원문에서 위치를 찾지 못했습니다. 연필 버튼으로 고쳐 주세요.', TITLE);
         return null;
     }
     return { ...info, field, source, range };
@@ -322,7 +322,7 @@ async function runAction(action) {
         await action(target);
     } catch (error) {
         console.error(`[${MODULE}] Selection action failed`, error);
-        toastr.error('적용 실패', TITLE);
+        toastr.error('적용하지 못했습니다.', TITLE);
     } finally {
         isBusy = false;
     }
@@ -670,7 +670,7 @@ async function deleteSelection({ messageId, field, source, range }) {
     snapshot.after = chat[messageId].mes;
     const extra = chat[messageId].extra ?? {};
     snapshot.afterExtra = { display_text: extra.display_text, original_text_for_translation: extra.original_text_for_translation, [BACKUP_FIELD]: extra[BACKUP_FIELD] };
-    toastr.success('삭제됨. 이 알림을 누르면 되돌리기', TITLE, {
+    toastr.success('삭제했습니다. 이 알림을 누르면 되돌립니다.', TITLE, {
         timeOut: 6000,
         onclick: () => restoreMessage(messageId, snapshot).catch(error => console.error(`[${MODULE}] Undo failed`, error)),
     });

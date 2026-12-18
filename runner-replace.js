@@ -117,7 +117,7 @@ async function replace(row) {
     };
     const before = script.content;
     if (await put(before, code)) {
-        toastr.info('코드를 교체했습니다. 이 알림을 누르면 되돌립니다.', TITLE, {
+        toastr.success('코드를 교체했습니다. 이 알림을 누르면 되돌립니다.', TITLE, {
             timeOut: 8000,
             onclick: async () => await put(code, before) && toastr.info('되돌렸습니다.', TITLE),
         });

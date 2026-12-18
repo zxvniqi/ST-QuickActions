@@ -100,7 +100,7 @@ async function askRename(character, name) {
     }
     const existing = await listChats(character.avatar);
     if (existing?.some(chat => chat.name.toLowerCase() === newName.toLowerCase())) {
-        toastr.warning('같은 이름의 채팅이 이미 있음', TITLE);
+        toastr.warning('같은 이름의 채팅이 이미 있습니다.', TITLE);
         return null;
     }
     return renameChat(character, name, newName);
@@ -109,7 +109,7 @@ async function askRename(character, name) {
 async function askDelete(character, name) {
     const { Popup, POPUP_RESULT } = SillyTavern.getContext();
     // The popup renders HTML, and chat names are user-defined
-    const answer = await Popup.show.confirm('채팅 삭제', `"${escapeHtml(name)}" 채팅 삭제. 되돌릴 수 없음`, { okButton: '삭제', cancelButton: '취소' });
+    const answer = await Popup.show.confirm('채팅 삭제', `"${escapeHtml(name)}" 채팅을 지웁니다. 되돌릴 수 없습니다.`, { okButton: '삭제', cancelButton: '취소' });
     if (answer !== POPUP_RESULT.AFFIRMATIVE) {
         return false;
     }
@@ -125,7 +125,7 @@ async function askDeleteCharacter(character, chatCount) {
     const { Popup, POPUP_TYPE, POPUP_RESULT } = SillyTavern.getContext();
     const content = document.createElement('div');
     content.innerHTML = '<h3>캐릭터 삭제</h3><div></div>';
-    content.querySelector('div').textContent = `"${character.name}" 삭제. 되돌릴 수 없음`;
+    content.querySelector('div').textContent = `"${character.name}"을(를) 지웁니다. 되돌릴 수 없습니다.`;
     const popup = new Popup(content, POPUP_TYPE.CONFIRM, '', {
         okButton: '삭제',
         cancelButton: '취소',
@@ -237,7 +237,7 @@ async function showChatPicker(character, initialChats) {
             }
         } catch (error) {
             console.error(`[${MODULE}] Chat action failed`, error);
-            toastr.error('실패', TITLE);
+            toastr.error('하지 못했습니다.', TITLE);
         } finally {
             acting = false;
         }
@@ -363,7 +363,7 @@ export async function openChatPicker(characterId) {
         }
     } catch (error) {
         console.error(`[${MODULE}] Chat picker failed`, error);
-        toastr.error('채팅 목록 열기 실패', TITLE);
+        toastr.error('채팅 목록을 열지 못했습니다.', TITLE);
     } finally {
         clearTimeout(loadingToast);
         isPickerOpen = false;

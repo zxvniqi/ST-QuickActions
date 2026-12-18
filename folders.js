@@ -240,7 +240,7 @@ function enableMemberDrag(area, container) {
             SillyTavern.getContext().saveSettingsDebounced();
             // Said, so a drop that did it by accident is noticed
             const label = config.describe(item).label;
-            toastr.info(into ? `'${label}' → ${into.name} 폴더` : `'${label}' 폴더에서 뺌`, '편의성 모음', { timeOut: 2500, escapeHtml: true });
+            toastr.info(into ? `'${label}'을(를) ${into.name} 폴더에 넣었습니다.` : `'${label}'을(를) 폴더에서 뺐습니다.`, '편의성 모음', { timeOut: 2500, escapeHtml: true });
         }
         // Every folder's scripts next to each other, now: ST saves the order right after this (once,
         // with the list as it should be; put together later, it would be saved and drawn a second time)

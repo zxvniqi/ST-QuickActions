@@ -13,6 +13,9 @@ const defaultSettings = Object.freeze({
     sharedItems: [],
     // Items of a prompt picked to be switched from the shared prompts' window: { prompt name: [item id] }
     sharedPins: {},
+    // Folders folded in its panel; where its button is: shortcut | input | wand
+    sharedFolded: [],
+    sharedPlace: 'shortcut',
     // 작가 노트 슬롯: { name, text, depth, interval, role, position }
     noteSlotItems: [],
     layoutManager: true,

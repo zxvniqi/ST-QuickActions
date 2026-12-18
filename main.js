@@ -20,6 +20,7 @@ import { initToggleSets, applyToggleSets } from './prompt-toggle-sets.js';
 import { applyCharacterHome } from './character-home.js';
 import { applyChatPhoto } from './chat-photo.js';
 import { applyWritingSlots } from './writing-slots.js';
+import { SWITCH_PLACES, applyPromptSwitch } from './prompt-switch.js';
 import { applyRunnerReplace } from './runner-replace.js';
 import { initRangeDelete, applyRangeDelete } from './range-delete.js';
 import { initSaveGuard } from './save-guard.js';
@@ -58,10 +59,10 @@ const CHIP_TOLERANCE = 8;
  * under the name; all of it is the feature's help. */
 const FEATURES = Object.freeze({
     characterHome: ['캐릭터 홈', '시작 화면이 캐릭터 목록과 최근 채팅 두 탭으로 바뀝니다. ST의 캐릭터 목록 없이 여기서 다 합니다.\n· 캐릭터 탭: 이름·태그로 찾고, 정렬하고, 전체·즐겨찾기·그룹과 태그로 거릅니다. 사진을 누르면 채팅을 엽니다.\n· 카드의 별과 태그 버튼으로 즐겨찾기와 태그를 바로 고칩니다. 위쪽 버튼으로 카드와 목록을 바꿉니다.\n· 여러 개 고르기: 위쪽 체크 버튼을 누르거나 카드를 꾹 누른 뒤 카드를 눌러 고릅니다. 아래 줄에서 즐겨찾기·태그·편집(하나일 때)·삭제를 합니다.\n· ··· 에서 파일·URL로 불러오고, 캐릭터 생성과 그룹 만들기는 편집 화면이 바로 열립니다.\n· "프로필 사진 고화질"을 켜 두면 카드 사진을 원본으로 보여 줍니다.\n· 최근 채팅 탭: 누르면 그 채팅을 엽니다. 오른쪽 위에서 몇 개까지 볼지 고릅니다.'],
-    visibilityEditor: ['바로가기 숨기기 창', '바로가기 버튼의 "메시지 범위 숨기기" 창에 다시 보이기와 목록이 생깁니다.\n· 번호 두 개를 적고 "숨기기"나 "보이기"를 누릅니다. 비워 두면 처음부터, 끝까지입니다.\n· 아래 목록에서 숨긴 메시지는 흐리게, 눈 표시와 함께 보입니다. 한 줄을 누르면 바로 바뀝니다.\n· 전체·숨김·보임으로 걸러 봅니다.\n· ☰ 옵션 메뉴의 "메시지 범위 숨기기"는 그대로입니다.'],
+    visibilityEditor: ['바로가기 숨기기 창', '바로가기 버튼의 "메시지 범위 숨기기" 창에서 다시 보이게도 합니다.\n· 번호 두 개를 적고 "숨기기"나 "보이기"를 누릅니다. 비워 두면 처음부터, 끝까지입니다.\n· "메시지 보기"를 누르면 목록이 펼쳐집니다. 숨긴 메시지는 흐리게, 눈 표시와 함께 보이고, 한 줄을 누르면 바로 바뀝니다.\n· ☰ 옵션 메뉴의 "메시지 범위 숨기기"는 그대로입니다.'],
     chatPhoto: ['채팅별 프로필 사진', '채팅마다 캐릭터 사진을 따로 정합니다.\n· 메시지의 캐릭터 사진을 누르면 크게 보기 아래에 작은 사진 줄이 생깁니다.\n· + 로 사진을 넣고, 작은 사진을 눌러 바꿉니다. 맨 앞은 원래 프사입니다.\n· 휴지통은 지금 고른 사진을 지우고 원래 프사로 돌아갑니다.\n· 한 채팅에 8장까지 넣습니다. 그룹 채팅과 내 사진에는 쓰지 않습니다.'],
-    sharedPrompts: ['공통 프롬프트', '어느 프롬프트를 쓰든 함께 보낼 글을 채팅하다가 바로 켜고 끕니다.\n· 바로가기 버튼의 공통 프롬프트 버튼이나 프롬프트 항목 목록 위 아이콘으로 엽니다.\n· 위쪽은 공통으로 보낼 글입니다. "새로 쓰기"로 만들거나 "프롬프트에서 가져오기"로 지금 프롬프트의 항목을 복사해 옵니다.\n· 아래쪽은 지금 프롬프트의 항목 가운데 골라 둔 것입니다. "항목 고르기"로 자주 바꾸는 항목(언어 등)을 골라 두면 여기서 켜고 끕니다. 프롬프트마다 따로 기억합니다.\n· 연필로 내용·위치·역할을 고칩니다.'],
-    noteSlots: ['작가 노트 슬롯', '작가 노트를 이름 붙여 저장해 두고 바꿔 씁니다.\n· 작가 노트 글상자 위에서 슬롯을 고르면 그 내용과 위치·깊이·주기가 이 채팅의 노트로 들어옵니다.\n· "새 슬롯"은 지금 노트를 새 슬롯으로, "저장"은 고친 노트를 고른 슬롯에 저장합니다.\n· 기본 작가 노트 위의 두 버튼으로 채팅 노트를 기본으로 저장하거나, 기본 노트를 이 채팅에 넣습니다.\n· 바꾼 뒤 알림을 누르면 되돌립니다.'],
+    sharedPrompts: ['프롬프트 스위치', '자주 켜고 끄는 프롬프트를 채팅하다가 바로 켜고 끕니다.\n· 버튼을 누르면 입력창 위에 목록이 뜨고, 한 번 더 누르면 닫힙니다. 버튼을 둘 곳은 아래에서 고릅니다.\n· 줄을 누르면 켜지고 꺼집니다.\n· "새로": 어느 프롬프트를 쓰든 함께 보낼 글을 씁니다.\n· "가져오기": 저장된 프롬프트 아무거나 골라 그 항목의 글을 복사해 옵니다.\n· "항목 고르기": 지금 프롬프트의 항목(언어 토글 등)을 골라 두면 여기서 켜고 끕니다. 프롬프트마다 따로 기억합니다.\n· 연필로 내용·위치·역할·폴더를 고칩니다. 폴더 이름을 적으면 폴더로 묶이고, 폴더 줄을 누르면 접힙니다.'],
+    noteSlots: ['작가 노트 슬롯', '작가 노트를 이름 붙여 저장해 두고 바꿔 씁니다.\n· 작가 노트 글상자 위에서 슬롯을 고르면 그 내용과 위치·깊이·주기가 이 채팅의 노트로 들어옵니다.\n· "새 슬롯"은 지금 노트를 새 슬롯으로, "저장"은 고친 노트를 고른 슬롯에 저장합니다.\n· "다른 채팅에서"는 이 캐릭터의 다른 채팅을 골라 그 채팅의 작가 노트를 가져옵니다.\n· 기본 작가 노트 위의 두 버튼으로 채팅 노트를 기본으로 저장하거나, 기본 노트를 이 채팅에 넣습니다.\n· 바꾼 뒤 알림을 누르면 되돌립니다.'],
     runnerReplace: ['태번 헬퍼 스크립트 교체', '태번 헬퍼 스크립트의 코드를 파일로 바꿉니다.\n· 스크립트 줄의 ··· 를 누르면 내보내기 옆에 교체 버튼이 생깁니다.\n· 스크립트 파일(.json, .js)을 고르면 코드만 바뀌고, 자리·이름·켜짐 상태·저장된 값은 그대로입니다.\n· 바꾼 뒤 알림을 누르면 되돌립니다.'],
     deleteButton: ['삭제 버튼 꺼내 두기', '편집(연필)을 눌러야 보이는 휴지통 버튼을 연필 옆에 꺼내 둡니다.\n· 지우는 방식은 ST와 같습니다.\n· 스와이프가 여러 개인 마지막 답변은 그 스와이프만 지울지 묻습니다(ST 삭제 확인이 켜져 있을 때).'],
     menuToBottom: ['메시지 끝으로 가기', '메시지 추가 메뉴(연필과 같은 곳)에 ↓ 버튼이 생깁니다. 누르면 그 메시지의 마지막 줄로 갑니다.'],
@@ -201,7 +202,7 @@ const TERMS = Object.freeze({
     characterHome: '홈 봇 불러오기 캐릭터 관리',
     visibilityEditor: '숨기기 해제 포함 범위',
     chatPhoto: '프사 이미지 아바타',
-    sharedPrompts: '공통 지시문 전역',
+    sharedPrompts: '공통 프롬프트 지시문 전역 토글 빠른',
     noteSlots: '작가 노트 author note',
     runnerReplace: '스크립트 교체 태번헬퍼 Tavern Helper JS러너',
     messageTrash: '복원 복구 되살리기', swipeList: '답변 후보 이전 답변', qrBar: '퀵리플라이 접기', layoutManager: '메뉴 배치 순서 숨기기',
@@ -216,7 +217,7 @@ function saveSettings() {
 const APPLIERS = [
     applyDeleteButtonSetting, applyMessageToolSettings, refreshQrMessage, applyFloatingSettings, applyQrPreset,
     applyDisplayTweaks, applyLayoutSettings, () => Object.keys(FOLDER_AREAS).forEach(applyFolders), applyFolderButtons, applyPresetReplace,
-    applyCharacterHome, applyChatPhoto, applyWritingSlots, applyRunnerReplace,
+    applyCharacterHome, applyChatPhoto, applyWritingSlots, applyPromptSwitch, applyRunnerReplace,
     applyToggleSets, applyPromptCopy, applyRangeDelete, applyNameSettings, applyCharListTools, applyChatExport,
     applyChatName, applyChatReplace, applyChatSearch, applyChatSort, applyMessageTrash, applySwipeList,
     applyBackupView, applyEntryTranslate, applyExtensionLinks, applyWorldPicker, applyPersonaTools, applyKoFill,
@@ -238,7 +239,7 @@ const WHERE = Object.freeze({
     characterHome: '시작 화면',
     visibilityEditor: '바로가기 버튼',
     chatPhoto: '채팅 사진 크게 보기',
-    sharedPrompts: '바로가기 버튼 · 프롬프트 항목 목록 위',
+    sharedPrompts: '고른 곳의 버튼 → 입력창 위',
     noteSlots: '작가 노트 창',
     runnerReplace: '태번헬퍼 → 스크립트 ⋯',
     deleteButton: '메시지 연필 옆',
@@ -678,6 +679,13 @@ function extrasFor(key) {
         ], ['3+2', '2+1', '3+0'].includes(settings.qrRecentShape) ? settings.qrRecentShape : '3+2', (value) => {
             settings.qrRecentShape = value;
             saveSettings();
+        });
+    } else if (key === 'sharedPrompts') {
+        select(SWITCH_PLACES, SWITCH_PLACES.some(({ value }) => value === settings.sharedPlace) ? settings.sharedPlace : 'shortcut', (value) => {
+            settings.sharedPlace = value;
+            saveSettings();
+            applyPromptSwitch();
+            applyFloatingSettings();
         });
     } else if (key === 'qrBar') {
         select(QR_MODES, settings.qrMode, (value) => {
@@ -1168,5 +1176,6 @@ function start(name, init) {
     start('characterHome', applyCharacterHome);
     start('chatPhoto', applyChatPhoto);
     start('writingSlots', applyWritingSlots);
+    start('promptSwitch', applyPromptSwitch);
     start('runnerReplace', applyRunnerReplace);
 })();

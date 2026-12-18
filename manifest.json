@@ -5,7 +5,7 @@
     "js": "index.js",
     "css": "style.css",
     "author": "zxvniqi",
-    "version": "2.4.12",
+    "version": "2.4.13",
     "homePage": "https://github.com/zxvniqi/ST-QuickActions",
     "auto_update": true,
     "cache_files": [
@@ -15,6 +15,7 @@
         "visibility.js",
         "chat-photo.js",
         "writing-slots.js",
+        "prompt-switch.js",
         "runner-replace.js",
         "settings.js",
         "delete-button.js",

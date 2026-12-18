@@ -26,11 +26,11 @@ function injectDeleteButton(mesButtons) {
 async function deleteMessageAt(messageId) {
     const context = SillyTavern.getContext();
     if (typeof context.deleteMessage !== 'function') {
-        toastr.warning('지원하지 않는 SillyTavern 버전', '편의성 모음');
+        toastr.warning('지원하지 않는 SillyTavern 버전입니다.', '편의성 모음');
         return;
     }
     if (document.querySelector('#chat .edit_textarea')) {
-        toastr.info('편집 중인 메시지를 먼저 닫기', '편의성 모음');
+        toastr.info('편집 중인 메시지를 먼저 닫아 주세요.', '편의성 모음');
         return;
     }
     if (isGenerating()) {
@@ -71,7 +71,7 @@ async function onChatClick(event) {
         await deleteMessageAt(messageId);
     } catch (error) {
         console.error(`[${MODULE}] Delete failed`, error);
-        toastr.error('메시지 삭제 실패', '편의성 모음');
+        toastr.error('메시지를 지우지 못했습니다.', '편의성 모음');
     } finally {
         isDeleting = false;
     }

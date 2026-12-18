@@ -6672,7 +6672,7 @@ body:not(.stqa_chat_sort_on) .stqa_chat_sort.stqa_world_sort {
     opacity: 1;
 }
 
-/* ---- Shared prompts: the icon in the prompt manager, and the window */
+/* ---- Prompt switch: its buttons, the panel over the input, its windows */
 .completion_prompt_manager_header_advanced:has(> #stqa_shared_open) {
     display: flex;
     flex-direction: row;
@@ -6704,66 +6704,92 @@ body:not(.stqa_chat_sort_on) .stqa_chat_sort.stqa_world_sort {
 }
 
 #stqa_shared_open b[hidden],
-.stqa_shared [hidden],
+#stqa_switch_panel [hidden],
+.stqa_switch_pick [hidden],
 .stqa_shared_where [hidden] {
     display: none !important;
 }
 
-.stqa_shared {
-    text-align: start;
-}
-
-.stqa_shared h3,
-.stqa_runner_ask h3 {
-    margin: 0 0 10px;
-    text-align: center;
-}
-
-.stqa_shared_list {
-    max-height: 34vh;
-    max-height: 34dvh;
-    overflow-y: auto;
-}
-
-.stqa_shared_pick .stqa_shared_list {
-    max-height: 56vh;
-    max-height: 56dvh;
-}
-
-.stqa_shared_pick input {
-    margin: 0 0 6px;
-}
-
-.stqa_shared_row {
+#stqa_switch_input {
     display: flex;
     align-items: center;
-    gap: 8px;
-    min-height: 44px;
-    padding: 4px 2px;
-    border-bottom: 1px solid var(--SmartThemeBorderColor);
-}
-
-.stqa_shared_pick .stqa_shared_row {
+    justify-content: center;
+    width: var(--bottomFormBlockSize);
+    height: var(--bottomFormBlockSize);
+    font-size: var(--bottomFormIconSize);
+    opacity: .7;
     cursor: pointer;
 }
 
-.stqa_shared_row > i {
+.stqa_switch_open,
+#stqa_switch_input.stqa_switch_open {
+    color: var(--SmartThemeQuoteColor);
+    opacity: 1;
+}
+
+#stqa_switch_panel {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 6px 8px;
+    border-top: 1px solid var(--SmartThemeBorderColor);
+    color: var(--SmartThemeBodyColor);
+    background: var(--SmartThemeBlurTintColor);
+}
+
+.stqa_switch_head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 4px;
+}
+
+.stqa_switch_head > span {
+    flex: 1;
+}
+
+.stqa_switch_head .menu_button {
+    flex: none;
+    margin: 0;
+    height: 32px;
+    white-space: nowrap;
+    font-size: .88em;
+}
+
+.stqa_switch_body {
+    max-height: 38vh;
+    max-height: 38dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+.stqa_switch_row,
+.stqa_switch_group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 42px;
+    padding: 2px;
+    border-top: 1px solid var(--SmartThemeBorderColor);
+    cursor: pointer;
+}
+
+.stqa_switch_in {
+    padding-left: 18px;
+}
+
+.stqa_switch_row > i:first-child {
     flex: none;
     width: 38px;
     font-size: 1.45em;
     text-align: center;
-    cursor: pointer;
 }
 
-.stqa_shared_row > i:is(.fa-toggle-on, .fa-square-check) {
+.stqa_switch_row > i:is(.fa-toggle-on, .fa-square-check) {
     color: var(--SmartThemeQuoteColor);
 }
 
-.stqa_shared_pick .stqa_shared_row > i {
-    font-size: 1.1em;
-}
-
-.stqa_shared_row > span {
+.stqa_switch_row > span,
+.stqa_switch_group > span {
     flex: 1;
     min-width: 0;
     overflow: hidden;
@@ -6771,47 +6797,73 @@ body:not(.stqa_chat_sort_on) .stqa_chat_sort.stqa_world_sort {
     text-overflow: ellipsis;
 }
 
-.stqa_shared_off > span {
+.stqa_switch_off > span {
     opacity: .5;
 }
 
-.stqa_shared_row .menu_button {
+.stqa_switch_mark {
+    flex: none;
+    font-size: .75em;
+    opacity: .45;
+}
+
+.stqa_switch_row .menu_button {
     flex: none;
     margin: 0;
     width: 36px;
-    height: 34px;
+    height: 32px;
 }
 
-.stqa_shared_tools {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    margin-top: 8px;
+.stqa_switch_group {
+    min-height: 38px;
+    padding: 2px 4px;
+    font-weight: 600;
 }
 
-.stqa_shared_tools .menu_button {
-    margin: 0;
-    white-space: nowrap;
+.stqa_switch_group small {
+    flex: none;
+    font-weight: normal;
+    opacity: .6;
 }
 
-.stqa_shared_preset {
-    margin-top: 14px;
-    padding-top: 10px;
-    border-top: 1px solid var(--SmartThemeBorderColor);
+.stqa_switch_group i {
+    flex: none;
+    width: 18px;
+    text-align: center;
+    opacity: .7;
 }
 
-.stqa_shared_preset h4 {
-    margin: 0 0 4px;
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-    font-size: .95em;
-}
-
+.stqa_switch_pick,
 .stqa_shared_edit {
     display: flex;
     flex-direction: column;
     gap: 8px;
+    text-align: start;
+}
+
+.stqa_switch_pick h3,
+.stqa_shared_edit h3,
+.stqa_note_chats h3,
+.stqa_runner_ask h3 {
+    margin: 0 0 4px;
+    text-align: center;
+    overflow-wrap: anywhere;
+}
+
+.stqa_switch_pick .text_pole,
+.stqa_shared_edit .text_pole {
+    margin: 0;
+}
+
+.stqa_switch_list {
+    max-height: 44vh;
+    max-height: 44dvh;
+    overflow-y: auto;
+    border-bottom: 1px solid var(--SmartThemeBorderColor);
+}
+
+.stqa_switch_list .stqa_switch_row > i:first-child {
+    font-size: 1.15em;
 }
 
 .stqa_shared_edit textarea {
@@ -6834,43 +6886,89 @@ body:not(.stqa_chat_sort_on) .stqa_chat_sort.stqa_world_sort {
     width: 64px;
 }
 
-/* ---- Author's note slots: a row over the chat's note, two buttons over the default note */
-#stqa_note_slots,
-#stqa_note_copy {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    margin: 2px 0 6px;
+/* ---- Author's note slots: two rows over the chat's note, two buttons over the default note */
+#stqa_note_slots {
+    margin: 2px 0 0;
 }
 
-#stqa_note_slots select {
+.stqa_note_row {
+    display: flex;
+    align-items: stretch;
+    gap: 6px;
+    margin-bottom: 6px;
+}
+
+.stqa_note_row select {
     flex: 1;
     min-width: 0;
+    height: 34px;
     margin: 0;
 }
 
-#stqa_note_slots .menu_button,
-#stqa_note_copy .menu_button {
-    flex: none;
+.stqa_note_row .menu_button {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    height: 34px;
     margin: 0;
+    padding: 0 8px;
+    font-size: .9em;
+    line-height: 1.2;
     white-space: nowrap;
 }
 
-#stqa_note_copy .menu_button {
-    flex: 1;
-    min-width: 0;
-    white-space: normal;
-    line-height: 1.25;
-    text-align: center;
+.stqa_note_row .menu_button.fa-trash {
+    flex: none;
+    width: 38px;
 }
 
-#stqa_note_slots .menu_button.disabled {
+.stqa_note_row .stqa_note_off {
     opacity: .35;
     pointer-events: none;
 }
 
-/* ---- Character home: the sort, tag and amount pickers */
+#stqa_note_copy .menu_button {
+    height: auto;
+    min-height: 34px;
+    padding: 4px 8px;
+    white-space: normal;
+    text-align: center;
+}
+
+.stqa_note_chats > div {
+    max-height: 56vh;
+    max-height: 56dvh;
+    overflow-y: auto;
+    text-align: start;
+}
+
+.stqa_note_chat {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 4px 2px;
+    border-bottom: 1px solid var(--SmartThemeBorderColor);
+    cursor: pointer;
+}
+
+.stqa_note_chat span {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.stqa_note_chat small {
+    flex: none;
+    opacity: .6;
+}
+
+/* ---- Character home: the sort, tag and amount pickers (the picker itself lies unseen over its chip) */
 #stqa_home .stqa_h_select {
+    position: relative;
     flex: none;
     display: inline-flex;
     align-items: center;
@@ -6884,20 +6982,23 @@ body:not(.stqa_chat_sort_on) .stqa_chat_sort.stqa_world_sort {
     cursor: pointer;
 }
 
+#stqa_home .stqa_h_select span {
+    max-width: 6em;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
 #stqa_home .stqa_h_select select {
-    appearance: none;
-    -webkit-appearance: none;
-    flex: none;
-    height: 100%;
-    max-width: 6.5em;
+    position: absolute;
+    inset: 0;
+    width: 100% !important;
+    height: 100% !important;
+    max-width: none;
     margin: 0 !important;
     padding: 0 !important;
     border: none !important;
-    border-radius: 0 !important;
-    background: transparent !important;
-    box-shadow: none !important;
-    font-size: 1em;
-    text-overflow: ellipsis;
+    opacity: 0;
     cursor: pointer;
 }
 
@@ -6918,12 +7019,17 @@ body:not(.stqa_chat_sort_on) .stqa_chat_sort.stqa_world_sort {
     font-size: .88em;
 }
 
-#stqa_home .stqa_h_filters .stqa_h_select select {
+#stqa_home .stqa_h_filters .stqa_h_select span {
     max-width: 4.5em;
 }
 
 #stqa_home .stqa_h_filters button {
     padding: 0 10px;
+}
+
+#stqa_home .stqa_h_top .stqa_h_select {
+    height: 34px;
+    margin: 0 2px;
 }
 
 #stqa_home .stqa_h_select.stqa_h_picked {
@@ -6932,14 +7038,30 @@ body:not(.stqa_chat_sort_on) .stqa_chat_sort.stqa_world_sort {
     border-color: var(--SmartThemeBodyColor);
 }
 
-#stqa_home .stqa_h_recent_top {
-    display: flex;
-    justify-content: flex-end;
-    margin: 8px 0 2px;
+/* ---- Hiding window: the list, unfolded on demand */
+.stqa_vis_toggle {
+    align-self: flex-start;
+    margin: 0;
 }
 
-#stqa_home .stqa_h_recent_top .stqa_h_select {
-    height: 34px;
+.stqa_vis_box {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-height: 0;
+}
+
+.stqa_vis_box[hidden] {
+    display: none;
+}
+
+.stqa_vis_box .stqa_vis_filter {
+    align-self: flex-end;
+}
+
+.stqa_vis_box .stqa_vis_list {
+    height: 44vh;
+    height: 44dvh;
 }
 
 /* ---- Tavern Helper: a script's code replaced from a file */

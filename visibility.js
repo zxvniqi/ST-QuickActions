@@ -1,5 +1,5 @@
-// The shortcut button's window for hiding messages, with showing them again and a list: numbers
-// from … to … hidden or shown, and every message listed (hidden ones marked), a tap on one
+// The shortcut button's window for hiding messages, with showing them again: numbers from … to …
+// hidden or shown. 메시지 보기 unfolds a list of every message (hidden ones marked), a tap on one
 // flipping it at once. Hidden: ST keeps the message in the chat but leaves it out of the prompt.
 // (The Options menu's "메시지 범위 숨기기" is another thing: picking in the chat itself.)
 import { MODULE } from './settings.js';
@@ -24,7 +24,6 @@ export async function openVisibility() {
     root.innerHTML = `
         <div class="stqa_vis_head">
             <span class="stqa_vis_count"><i class="fa-solid fa-eye-slash"></i> <b></b> / ${chat.length}</span>
-            <div class="stqa_vis_filter">${FILTERS.map(([id, name]) => `<div data-filter="${id}">${name}</div>`).join('')}</div>
         </div>
         <div class="stqa_vis_range">
             <input class="text_pole" type="number" inputmode="numeric" min="0" max="${last}" placeholder="0" data-end="from">
@@ -33,7 +32,11 @@ export async function openVisibility() {
             <div class="menu_button" data-act="hide">숨기기</div>
             <div class="menu_button" data-act="show">보이기</div>
         </div>
-        <div class="stqa_vis_list"><div class="stqa_vis_more"></div></div>`;
+        <div class="menu_button menu_button_icon stqa_vis_toggle"><i class="fa-solid fa-list"></i><span>메시지 보기</span></div>
+        <div class="stqa_vis_box" hidden>
+            <div class="stqa_vis_filter">${FILTERS.map(([id, name]) => `<div data-filter="${id}">${name}</div>`).join('')}</div>
+            <div class="stqa_vis_list"><div class="stqa_vis_more"></div></div>
+        </div>`;
     const list = root.querySelector('.stqa_vis_list');
     const more = root.querySelector('.stqa_vis_more');
     const from = root.querySelector('[data-end="from"]');
@@ -127,7 +130,16 @@ export async function openVisibility() {
         const chosen = event.target.closest('[data-filter]')?.dataset.filter;
         const act = event.target.closest('[data-act]')?.dataset.act;
         const row = event.target.closest('.stqa_vis_row');
-        if (chosen) {
+        if (event.target.closest('.stqa_vis_toggle')) {
+            // The list of messages, only when asked for
+            const box = root.querySelector('.stqa_vis_box');
+            box.hidden = !box.hidden;
+            root.querySelector('.stqa_vis_toggle span').textContent = box.hidden ? '메시지 보기' : '메시지 접기';
+            if (!box.hidden) {
+                redraw();
+                requestAnimationFrame(() => (list.scrollTop = list.scrollHeight));
+            }
+        } else if (chosen) {
             filter = chosen;
             redraw();
         } else if (act) {
@@ -147,9 +159,6 @@ export async function openVisibility() {
     });
     new IntersectionObserver(found => found.some(entry => entry.isIntersecting) && drawMore(), { root: list, rootMargin: '200px' }).observe(more);
     const popup = new Popup(root, POPUP_TYPE.TEXT, '', { okButton: '닫기', allowVerticalScrolling: false });
-    const shown = popup.show();
-    redraw();
-    // (Laid out by now: the list starts at the latest messages)
-    requestAnimationFrame(() => (list.scrollTop = list.scrollHeight));
-    await shown;
+    showCount();
+    await popup.show();
 }

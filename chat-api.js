@@ -150,7 +150,7 @@ export async function importChats(character, files) {
     for (const file of files) {
         const format = file.name.match(/\.(\w+)$/)?.[1]?.toLowerCase();
         if (!['json', 'jsonl'].includes(format)) {
-            toastr.warning(`${file.name}: JSON / JSONL 파일만 가능`, '편의성 모음');
+            toastr.warning(`${file.name}: JSON / JSONL 파일만 됩니다.`, '편의성 모음');
             continue;
         }
         const form = new FormData();

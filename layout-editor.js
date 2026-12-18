@@ -316,5 +316,5 @@ export async function openLayoutEditor() {
         });
     }
     SillyTavern.getContext().saveSettingsDebounced();
-    toastr.success('메뉴 정리 저장됨', '편의성 모음');
+    toastr.success('메뉴 정리를 저장했습니다.', '편의성 모음');
 }
