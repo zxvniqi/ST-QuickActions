@@ -6309,6 +6309,7 @@ body:not(.stqa_chat_sort_on) .stqa_chat_sort.stqa_world_sort {
 }
 
 #stqa_home .stqa_h_pic {
+    position: relative;
     display: block;
     flex: none;
     aspect-ratio: 3 / 4;
@@ -6342,12 +6343,16 @@ body:not(.stqa_chat_sort_on) .stqa_chat_sort.stqa_world_sort {
     overflow-wrap: anywhere;
 }
 
-#stqa_home .stqa_h_open small,
-#stqa_home .stqa_h_tag {
+#stqa_home .stqa_h_open small {
     display: none;
 }
 
-#stqa_home .stqa_h_star {
+#stqa_home .stqa_h_tag {
+    top: 38px;
+}
+
+#stqa_home .stqa_h_star,
+#stqa_home .stqa_h_tag {
     position: absolute;
     top: 4px;
     right: 4px;
@@ -6960,4 +6965,75 @@ body:not(.stqa_chat_sort_on) .stqa_chat_sort.stqa_world_sort {
     display: block;
     margin-top: 8px;
     opacity: .7;
+}
+
+/* ---- Character home: several picked */
+#stqa_home .stqa_h_cards:not(.stqa_h_list) .stqa_h_tag {
+    top: 38px;
+}
+
+#stqa_home.stqa_h_picking :is(.stqa_h_star, .stqa_h_tag) {
+    display: none;
+}
+
+#stqa_home .stqa_h_top > button[aria-pressed=true] {
+    color: var(--SmartThemeBlurTintColor);
+    background: var(--SmartThemeBodyColor);
+}
+
+#stqa_home .stqa_h_ticked .stqa_h_pic {
+    outline: 3px solid var(--SmartThemeQuoteColor);
+    outline-offset: -3px;
+}
+
+#stqa_home .stqa_h_ticked .stqa_h_pic::after {
+    content: '\f00c';
+    position: absolute;
+    top: 6px;
+    left: 6px;
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    font-family: 'Font Awesome 6 Free';
+    font-weight: 900;
+    font-size: 12px;
+    color: var(--SmartThemeBlurTintColor);
+    background: var(--SmartThemeQuoteColor);
+}
+
+#stqa_home .stqa_h_list .stqa_h_ticked {
+    background: color-mix(in srgb, var(--SmartThemeQuoteColor) 16%, transparent);
+}
+
+#stqa_home .stqa_h_bar {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin-top: 10px;
+    padding: 6px 8px;
+    border: 1px solid var(--stqa-line);
+    border-radius: 12px;
+    background: var(--SmartThemeBlurTintColor);
+    box-shadow: 0 2px 10px rgba(0, 0, 0, .25);
+}
+
+#stqa_home .stqa_h_bar b {
+    flex: 1;
+    padding-left: 6px;
+}
+
+#stqa_home .stqa_h_bar button {
+    flex: none;
+    width: 44px;
+    height: 40px;
+    border-radius: 8px;
+}
+
+#stqa_home .stqa_h_bar button:disabled {
+    opacity: .3;
 }

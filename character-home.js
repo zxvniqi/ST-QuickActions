@@ -6,6 +6,7 @@ import { isOn } from './settings.js';
 import { atStartScreen } from './util.js';
 import { isFav, toggleFav, openTagPopup } from './char-list-tools.js';
 import { openChatPicker } from './chat-picker.js';
+import { withOwnChatDeletes } from './message-trash.js';
 
 const ctx = () => SillyTavern.getContext();
 const TITLE = '편의성 모음';
@@ -22,9 +23,9 @@ const MORE = Object.freeze([
     ['external_import_button', 'fa-link', 'URL 가져오기'],
     ['rm_button_create', 'fa-user-plus', '캐릭터 생성'],
     ['rm_button_group_chats', 'fa-users', '그룹 만들기'],
-    ['bulkEditButton', 'fa-pen-to-square', '일괄 편집'],
-    ['rm_button_characters', 'fa-address-card', '전체 관리'],
 ]);
+// Those that open ST's own editor (in its character panel, shown straight away: not its list)
+const EDITORS = Object.freeze(['rm_button_create', 'rm_button_group_chats']);
 let cleanup;
 
 function readView() {
@@ -58,13 +59,14 @@ function openNative(id) {
         toastr.info('이 버전에서는 쓸 수 없습니다.', TITLE);
         return;
     }
-    if (!['external_import_button', 'character_import_button'].includes(id)) {
-        const panel = document.getElementById('right-nav-panel');
-        panel?.classList.contains('openDrawer') || document.getElementById('rightNavDrawerIcon')?.click();
-        document.getElementById('rm_button_characters')?.click();
-    }
-    const bulkOn = id === 'bulkEditButton' && document.querySelector('#rm_print_characters_block.bulk_edit_mode');
-    id === 'rm_button_characters' || bulkOn || target.click();
+    target.click();
+    EDITORS.includes(id) && openEditorPanel();
+}
+
+/** ST's character panel brought up, showing whatever editor it is on (never its list). */
+function openEditorPanel() {
+    const panel = document.getElementById('right-nav-panel');
+    panel?.classList.contains('openDrawer') || document.getElementById('rightNavDrawerIcon')?.click();
 }
 
 // The full picture in place of the thumbnail (프로필 사진 고화질 on): fetched once the card is on
@@ -136,8 +138,9 @@ function build(chat) {
 
     // --- top: tabs, layout, more
     const layout = iconButton('fa-list', '목록으로 보기');
+    const pick = iconButton('fa-square-check', '여러 개 고르기');
     const extra = iconButton('fa-ellipsis', '캐릭터 관리');
-    find('.stqa_h_top').append(layout, extra);
+    find('.stqa_h_top').append(pick, layout, extra);
     extra.onclick = () => {
         more.hidden = !more.hidden;
         extra.setAttribute('aria-expanded', String(!more.hidden));
@@ -172,7 +175,8 @@ function build(chat) {
         for (const pane of root.querySelectorAll('[data-pane]')) {
             pane.hidden = pane.dataset.pane !== view.tab;
         }
-        layout.hidden = view.tab !== 'chars';
+        layout.hidden = pick.hidden = view.tab !== 'chars';
+        view.tab === 'chars' || setPicking(false);
         view.tab === 'recent' && drawRecent();
         root.scrollTop = 0;
     }
@@ -184,6 +188,87 @@ function build(chat) {
             showTab();
         }
     };
+
+    // --- several characters picked (a tap on a card ticks it): starred, tagged, edited, deleted
+    let picking = false;
+    const picked = new Set();
+    const bar = document.createElement('div');
+    bar.className = 'stqa_h_bar';
+    bar.hidden = true;
+    bar.innerHTML = '<b></b>';
+    const barButton = (icon, title, run) => {
+        const button = iconButton(icon, title);
+        button.onclick = () => Promise.resolve(run()).catch((error) => {
+            console.error('[st_quick_actions] Character home action failed', error);
+            toastr.error('하지 못했습니다.', TITLE);
+        });
+        bar.append(button);
+        return button;
+    };
+    const pickedCharacters = () => ctx().characters.filter(character => picked.has(character.avatar));
+    barButton('fa-star', '즐겨찾기', async () => {
+        const list = pickedCharacters();
+        const star = !list.every(isFav);
+        for (const character of list) {
+            isFav(character) === star || await toggleFav(character);
+        }
+        update(true);
+    });
+    barButton('fa-tag', '태그', async () => {
+        picked.size && await openTagPopup([...picked]);
+        update(true);
+    });
+    const editOne = barButton('fa-pen-to-square', '편집', async () => {
+        const id = ctx().characters.findIndex(character => picked.has(character.avatar));
+        if (id >= 0) {
+            await ctx().selectCharacterById(id);
+            openEditorPanel();
+        }
+    });
+    barButton('fa-trash', '삭제', async () => {
+        const list = pickedCharacters();
+        if (!list.length) {
+            return;
+        }
+        const { Popup, POPUP_TYPE, POPUP_RESULT } = ctx();
+        const content = document.createElement('div');
+        content.innerHTML = '<h3>캐릭터 삭제</h3><div></div>';
+        content.querySelector('div').textContent = `${list.length === 1 ? `"${list[0].name}"` : `${list.length}개`}을(를) 지웁니다. 되돌릴 수 없습니다.`;
+        const popup = new Popup(content, POPUP_TYPE.CONFIRM, '', {
+            okButton: '삭제', cancelButton: '취소',
+            customInputs: [{ id: 'stqa_home_delete_chats', label: '채팅도 삭제', defaultState: true }],
+        });
+        if (await popup.show() !== POPUP_RESULT.AFFIRMATIVE) {
+            return;
+        }
+        const deleteChats = Boolean(popup.inputResults?.get('stqa_home_delete_chats') ?? true);
+        const { deleteCharacter } = await import('../../../../script.js');
+        await withOwnChatDeletes(() => deleteCharacter(list.map(character => character.avatar), { deleteChats }));
+        setPicking(false);
+    });
+    barButton('fa-xmark', '닫기', () => setPicking(false));
+    root.append(bar);
+    function showPicked() {
+        bar.querySelector('b').textContent = `${picked.size}개`;
+        editOne.disabled = picked.size !== 1;
+        for (const button of bar.querySelectorAll('button:not(:last-child)')) {
+            button === editOne || (button.disabled = !picked.size);
+        }
+    }
+    function setPicking(on, first = null) {
+        if (picking === on && !first) {
+            return;
+        }
+        picking = on;
+        picked.clear();
+        first && picked.add(first);
+        bar.hidden = !on;
+        root.classList.toggle('stqa_h_picking', on);
+        pick.setAttribute('aria-pressed', String(on));
+        showPicked();
+        update(true);
+    }
+    pick.onclick = () => setPicking(!picking);
 
     // --- characters
     let mode = 'all';
@@ -229,8 +314,25 @@ function build(chat) {
         const avatar = group ? item.members[0] : item.avatar;
         avatar && frame.append(pictureOf(avatar, !view.list));
         open.append(frame, text);
+        const uid = group ? null : item.avatar;
+        tile.classList.toggle('stqa_h_ticked', Boolean(uid) && picked.has(uid));
+        // (A long press on a card: picking starts with it)
+        open.oncontextmenu = (event) => {
+            if (uid && !picking) {
+                event.preventDefault();
+                setPicking(true, uid);
+            }
+        };
         open.onclick = async () => {
             const context = ctx();
+            if (picking) {
+                if (uid) {
+                    picked.has(uid) ? picked.delete(uid) : picked.add(uid);
+                    tile.classList.toggle('stqa_h_ticked', picked.has(uid));
+                    showPicked();
+                }
+                return;
+            }
             if (group) {
                 await context.openGroupChat(item.id);
                 return;
@@ -254,13 +356,13 @@ function build(chat) {
                 await toggleFav(item);
                 star.disabled = false;
                 star.setAttribute('aria-pressed', String(isFav(item)));
-                mode === 'fav' && update();
+                mode === 'fav' && update(true);
             };
             const edit = iconButton('fa-tag', '태그');
             edit.className = 'stqa_h_tag';
             edit.onclick = async () => {
                 await openTagPopup([item.avatar]);
-                update();
+                update(true);
             };
             tile.append(star, edit);
         }
@@ -277,7 +379,10 @@ function build(chat) {
     const pager = new IntersectionObserver(found => found.some(entry => entry.isIntersecting) && drawMore(), { root, rootMargin: '400px' });
     pager.observe(end);
 
-    function update() {
+    /** The cards drawn anew. `keep`: as far down as they were, the list staying where it is. */
+    function update(keep = false) {
+        const top = root.scrollTop;
+        const shown = keep === true ? Math.max(drawn, STEP) : STEP;
         const { characters, groups = [], tagMap = {}, tags = [] } = ctx();
         const names = new Map(tags.map(one => [String(one.id), one.name]));
         tagMenu.replaceChildren(new Option('태그', ''), ...tags.map(one => new Option(one.name, one.id)));
@@ -317,12 +422,21 @@ function build(chat) {
             return Number(b.item[field] || 0) - Number(a.item[field] || 0);
         });
         find('[data-tab="chars"] small').textContent = characters.length;
+        // (Characters gone meanwhile are no longer picked)
+        for (const avatar of [...picked]) {
+            characters.some(character => character.avatar === avatar) || picked.delete(avatar);
+        }
         drawn = 0;
         cards.replaceChildren();
-        entries.length ? drawMore() : (cards.textContent = '없음');
-        root.scrollTop = 0;
+        if (entries.length) {
+            cards.append(...entries.slice(0, shown).map(card));
+            drawn = shown;
+        } else {
+            cards.textContent = '없음';
+        }
+        root.scrollTop = keep === true ? top : 0;
     }
-    search.oninput = update;
+    search.oninput = () => update();
     order.onchange = () => {
         view.order = order.value;
         save();
@@ -417,7 +531,7 @@ export function applyCharacterHome() {
         chat.before(home.root);
         recents.observe(panel, { childList: true, subtree: true });
     };
-    const refresh = () => home?.update();
+    const refresh = () => home?.update(true);
     // ST's start screen drawn anew
     const observer = new MutationObserver(sync);
     observer.observe(chat, { childList: true });
