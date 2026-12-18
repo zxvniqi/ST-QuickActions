@@ -1,7 +1,7 @@
-// The shortcut button's window for hiding messages and showing them again, in two tabs:
-//   번호로: numbers from … to … hidden or shown;
-//   메시지에서: every message listed (hidden ones marked): the eye flips a message at once, a tap
-//   on its text shows it in full.
+// The shortcut button's window for hiding messages and showing them again. One row to start with:
+// numbers from … to …, 숨기기, 보이기. A button at the top right turns the window into a list of
+// the messages (and back): 전체 / 숨김 / 보임 with their counts to see some of them, the eye on a
+// row flipping that message at once, a tap on its text showing it in full.
 // Hidden: ST keeps the message in the chat but leaves it out of the prompt.
 // (The Options menu's "메시지 범위 숨기기" is another thing: picking in the chat itself.)
 import { MODULE } from './settings.js';
@@ -11,7 +11,6 @@ import { showFullText } from './message-trash.js';
 const TITLE = '편의성 모음';
 // Rows drawn at a time: earlier ones come as the top of the list scrolls into view
 const STEP = 60;
-const TABS = Object.freeze([['range', '번호로'], ['list', '메시지에서']]);
 const FILTERS = Object.freeze([['all', '전체'], ['hidden', '숨김'], ['shown', '보임']]);
 
 export async function openVisibility() {
@@ -26,28 +25,24 @@ export async function openVisibility() {
     const root = document.createElement('div');
     root.className = 'stqa_vis';
     root.innerHTML = `
-        <div class="stqa_vis_tabs">${TABS.map(([id, name]) => `<div data-tab="${id}">${name}</div>`).join('')}</div>
-        <div class="stqa_vis_count"><i class="fa-solid fa-eye-slash"></i> <b></b> / ${chat.length}</div>
-        <div class="stqa_vis_pane" data-pane="range">
-            <div class="stqa_vis_range">
-                <input class="text_pole" type="number" inputmode="numeric" min="0" max="${last}" placeholder="0" data-end="from">
-                <span>~</span>
-                <input class="text_pole" type="number" inputmode="numeric" min="0" max="${last}" placeholder="${last}" data-end="to">
-            </div>
-            <div class="stqa_vis_acts">
-                <div class="menu_button" data-act="hide">숨기기</div>
-                <div class="menu_button" data-act="show">보이기</div>
-            </div>
+        <div class="stqa_vis_head">
+            <div class="stqa_vis_count"><i class="fa-solid fa-eye-slash"></i><b></b><span>/ ${chat.length}</span></div>
+            <div class="stqa_vis_filter" hidden>${FILTERS.map(([id, name]) => `<div data-filter="${id}">${name}<b></b></div>`).join('')}</div>
+            <div class="menu_button menu_button_icon stqa_vis_turn"><i class="fa-solid"></i><span></span></div>
         </div>
-        <div class="stqa_vis_pane" data-pane="list" hidden>
-            <div class="stqa_vis_filter">${FILTERS.map(([id, name]) => `<div data-filter="${id}">${name}</div>`).join('')}</div>
-            <div class="stqa_vis_list"><div class="stqa_vis_more"></div></div>
-        </div>`;
+        <div class="stqa_vis_range">
+            <input class="text_pole" type="number" inputmode="numeric" min="0" max="${last}" placeholder="0" data-end="from">
+            <span>~</span>
+            <input class="text_pole" type="number" inputmode="numeric" min="0" max="${last}" placeholder="${last}" data-end="to">
+            <div class="menu_button" data-act="hide">숨기기</div>
+            <div class="menu_button" data-act="show">보이기</div>
+        </div>
+        <div class="stqa_vis_list" hidden><div class="stqa_vis_more"></div></div>`;
     const list = root.querySelector('.stqa_vis_list');
     const more = root.querySelector('.stqa_vis_more');
     const from = root.querySelector('[data-end="from"]');
     const to = root.querySelector('[data-end="to"]');
-    let tab = 'range';
+    let listing = false;
     let filter = 'all';
     let ids = [];
     let drawn = 0;
@@ -55,7 +50,13 @@ export async function openVisibility() {
 
     const same = () => SillyTavern.getContext().getCurrentChatId() === chatId && SillyTavern.getContext().chat === chat;
     const showCount = () => {
-        root.querySelector('.stqa_vis_count b').textContent = chat.filter(message => message.is_system).length;
+        const hidden = chat.filter(message => message.is_system).length;
+        root.querySelector('.stqa_vis_count b').textContent = hidden;
+        const counts = { all: chat.length, hidden, shown: chat.length - hidden };
+        for (const button of root.querySelectorAll('[data-filter]')) {
+            button.querySelector('b').textContent = counts[button.dataset.filter];
+            button.classList.toggle('stqa_vis_on', button.dataset.filter === filter);
+        }
     };
 
     function rowOf(id) {
@@ -91,9 +92,6 @@ export async function openVisibility() {
     }
 
     function redraw() {
-        for (const button of root.querySelectorAll('[data-filter]')) {
-            button.classList.toggle('stqa_vis_on', button.dataset.filter === filter);
-        }
         ids = chat.map((_, id) => id).filter(id => filter === 'all' || Boolean(chat[id].is_system) === (filter === 'hidden'));
         drawn = 0;
         list.replaceChildren(more);
@@ -105,14 +103,17 @@ export async function openVisibility() {
         showCount();
     }
 
-    function showTab() {
-        for (const button of root.querySelectorAll('[data-tab]')) {
-            button.classList.toggle('stqa_vis_on', button.dataset.tab === tab);
-        }
-        for (const pane of root.querySelectorAll('[data-pane]')) {
-            pane.hidden = pane.dataset.pane !== tab;
-        }
-        if (tab === 'list') {
+    /** The window as numbers, or as the list of messages. */
+    function showView() {
+        root.classList.toggle('stqa_vis_listing', listing);
+        root.querySelector('.stqa_vis_count').hidden = listing;
+        root.querySelector('.stqa_vis_filter').hidden = !listing;
+        root.querySelector('.stqa_vis_range').hidden = listing;
+        list.hidden = !listing;
+        const turn = root.querySelector('.stqa_vis_turn');
+        turn.querySelector('i').className = `fa-solid ${listing ? 'fa-hashtag' : 'fa-list'}`;
+        turn.querySelector('span').textContent = listing ? '번호로' : '메시지 보기';
+        if (listing) {
             redraw();
             // (Laid out by now: the list starts at the latest messages)
             requestAnimationFrame(() => (list.scrollTop = list.scrollHeight));
@@ -148,13 +149,12 @@ export async function openVisibility() {
     }
 
     root.addEventListener('click', async (event) => {
-        const picked = event.target.closest('[data-tab]')?.dataset.tab;
         const chosen = event.target.closest('[data-filter]')?.dataset.filter;
         const act = event.target.closest('[data-act]')?.dataset.act;
         const row = event.target.closest('.stqa_vis_row');
-        if (picked) {
-            tab = picked;
-            showTab();
+        if (event.target.closest('.stqa_vis_turn')) {
+            listing = !listing;
+            showView();
         } else if (chosen) {
             filter = chosen;
             redraw();
@@ -181,7 +181,7 @@ export async function openVisibility() {
         }
     });
     new IntersectionObserver(found => found.some(entry => entry.isIntersecting) && drawMore(), { root: list, rootMargin: '200px' }).observe(more);
-    showTab();
+    showView();
     showCount();
     await new Popup(root, POPUP_TYPE.TEXT, '', { okButton: '닫기', allowVerticalScrolling: false }).show();
 }

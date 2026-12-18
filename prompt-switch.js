@@ -262,7 +262,7 @@ async function editText(index) {
     const form = document.createElement('div');
     form.className = 'stqa_shared_edit';
     form.innerHTML = `
-        <h3>${fresh ? '공통 글 쓰기' : '공통 글 고치기'}</h3>
+        <h3>${fresh ? '공통에 새로 쓰기' : '공통 고치기'}</h3>
         <input class="text_pole" data-field="name" placeholder="이름" maxlength="80">
         <textarea class="text_pole" rows="8" placeholder="내용"></textarea>
         <div class="stqa_shared_where">
@@ -332,9 +332,9 @@ async function copyTexts() {
         return;
     }
     const picked = await pickItems({
-        title: '프롬프트에서 복사',
-        hint: '고른 항목의 글을 "공통"에 복사합니다. 원래 프롬프트는 바뀌지 않습니다.',
-        ok: '복사', presets, listOf: textsOf,
+        title: '프롬프트에서 가져오기',
+        hint: '고른 항목의 글을 공통으로 가져옵니다. 원래 프롬프트는 바뀌지 않습니다.',
+        ok: '가져오기', presets, listOf: textsOf,
     });
     if (!picked?.ids.length || !isOn('sharedPrompts')) {
         return;
@@ -342,7 +342,7 @@ async function copyTexts() {
     const taken = picked.items.filter(item => picked.ids.includes(item.id));
     sharedItems().push(...taken.map(item => ({ name: item.name, text: item.text, pos: 'd', depth: 4, role: 0, group: '', on: false })));
     changed();
-    toastr.info(`${taken.length}개를 복사했습니다. 꺼진 채로 들어옵니다.`, TITLE);
+    toastr.info(`${taken.length}개를 가져왔습니다. 꺼진 채로 들어옵니다.`, TITLE);
 }
 
 /** Items of the prompt in use picked to be switched from the panel. */
@@ -355,7 +355,7 @@ async function pickPins() {
     }
     const before = pinsOf(preset);
     const picked = await pickItems({
-        title: '지금 프롬프트의 항목 고르기',
+        title: '지금 프롬프트에서 고르기',
         hint: '고른 항목의 스위치가 여기에 나옵니다. 프롬프트 매니저의 스위치와 같은 것입니다.',
         ok: '확인', presets: [preset], ticked: before.map(pin => pin.id), listOf: () => all,
     });
@@ -574,9 +574,22 @@ async function onPanelClick(event) {
     }
 }
 
+/** The card set just over the input bar (measured: a theme may make the page a box of its own). */
+function placePanel() {
+    const root = panel();
+    const form = document.getElementById('send_form');
+    if (!root || !form) {
+        return;
+    }
+    root.style.bottom = '0px';
+    const gap = root.getBoundingClientRect().bottom - (form.getBoundingClientRect().top - 6);
+    root.style.bottom = `${Math.max(0, gap)}px`;
+}
+
 function closePanel() {
     bundling = null;
     panel()?.remove();
+    window.removeEventListener('resize', placePanel);
     showOpen();
 }
 
@@ -590,9 +603,9 @@ function showOpen() {
 
 const BUNDLING = `
     <div class="stqa_switch_bundling" hidden>
-        <div class="menu_button menu_button_icon" data-act="bundle-ok"><i class="fa-solid fa-object-group"></i><span>묶기</span></div>
-        <div class="menu_button menu_button_icon" data-act="bundle-off"><i class="fa-solid fa-object-ungroup"></i><span>풀기</span></div>
-        <div class="menu_button menu_button_icon" data-act="bundle-cancel"><span>취소</span></div>
+        <div class="menu_button" data-act="bundle-ok"><span>묶기</span></div>
+        <div class="menu_button" data-act="bundle-off">풀기</div>
+        <div class="menu_button" data-act="bundle-cancel">취소</div>
     </div>`;
 
 /** The panel opened over the input, or closed if it is open (its button pressed again). */
@@ -613,9 +626,9 @@ export function openShared() {
                 <div class="stqa_switch_title">
                     <div><b>공통</b></div>
                     <div class="stqa_switch_tools">
-                        <div class="menu_button menu_button_icon" data-act="new"><i class="fa-solid fa-pen"></i><span>글 쓰기</span></div>
-                        <div class="menu_button menu_button_icon" data-act="copy"><i class="fa-solid fa-copy"></i><span>프롬프트에서 복사</span></div>
-                        <div class="menu_button menu_button_icon" data-act="bundle"><i class="fa-solid fa-object-group"></i><span>묶기</span></div>
+                        <div class="menu_button" data-act="new" title="새로 쓰기"><i class="fa-solid fa-plus"></i></div>
+                        <div class="menu_button" data-act="copy">가져오기</div>
+                        <div class="menu_button" data-act="bundle">묶기</div>
                     </div>
                     ${BUNDLING}
                 </div>
@@ -625,8 +638,8 @@ export function openShared() {
                 <div class="stqa_switch_title">
                     <div><b>지금 프롬프트</b><small></small></div>
                     <div class="stqa_switch_tools">
-                        <div class="menu_button menu_button_icon" data-act="pin"><i class="fa-solid fa-list-check"></i><span>항목 고르기</span></div>
-                        <div class="menu_button menu_button_icon" data-act="bundle"><i class="fa-solid fa-object-group"></i><span>묶기</span></div>
+                        <div class="menu_button" data-act="pin">고르기</div>
+                        <div class="menu_button" data-act="bundle">묶기</div>
                     </div>
                     ${BUNDLING}
                 </div>
@@ -674,8 +687,10 @@ export function openShared() {
         }
         onPanelClick(event).catch(failed);
     });
-    form.before(root);
+    document.body.append(root);
     draw();
+    placePanel();
+    window.addEventListener('resize', placePanel);
     showOpen();
 }
 

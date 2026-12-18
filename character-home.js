@@ -69,6 +69,27 @@ function openEditorPanel() {
     panel?.classList.contains('openDrawer') || document.getElementById('rightNavDrawerIcon')?.click();
 }
 
+/**
+ * A character's editor. ST edits the character it is on, so the character is picked first (its chat
+ * opens behind), then ST's character panel is brought up over it: asked for a few times, as ST
+ * closes its panels while it opens a chat.
+ */
+async function editCharacter(avatar) {
+    const context = ctx();
+    const id = context.characters.findIndex(character => character.avatar === avatar);
+    if (id < 0) {
+        return;
+    }
+    await context.selectCharacterById(id);
+    for (const wait of [0, 250, 600, 1200]) {
+        await new Promise(resolve => setTimeout(resolve, wait));
+        if (ctx().characters[ctx().characterId]?.avatar !== avatar) {
+            return;
+        }
+        openEditorPanel();
+    }
+}
+
 // The full picture in place of the thumbnail (프로필 사진 고화질 on): fetched once the card is on
 // screen, shown once it is decoded
 const fullPictures = new IntersectionObserver((entries) => {
@@ -238,11 +259,7 @@ function build(chat) {
         update(true);
     });
     const editOne = barButton('fa-pen-to-square', '편집', async () => {
-        const id = ctx().characters.findIndex(character => picked.has(character.avatar));
-        if (id >= 0) {
-            await ctx().selectCharacterById(id);
-            openEditorPanel();
-        }
+        await editCharacter([...picked][0]);
     });
     barButton('fa-trash', '삭제', async () => {
         const list = pickedCharacters();
@@ -417,17 +434,11 @@ function build(chat) {
             };
             const change = iconButton('fa-user-pen', '캐릭터 편집');
             change.className = 'stqa_h_edit';
-            change.onclick = async () => {
-                const id = ctx().characters.findIndex(character => character.avatar === item.avatar);
-                if (id >= 0) {
-                    await ctx().selectCharacterById(id);
-                    openEditorPanel();
-                }
-            };
+            change.onclick = () => editCharacter(item.avatar);
             const tools = document.createElement('div');
             tools.className = 'stqa_h_tools';
             tools.append(star, edit, change);
-            const more = iconButton('fa-pen', '즐겨찾기 · 태그 · 편집');
+            const more = iconButton('fa-ellipsis-vertical', '즐겨찾기 · 태그 · 편집');
             more.className = 'stqa_h_more_button';
             more.onclick = () => {
                 cards.querySelectorAll('.stqa_h_tooling').forEach(other => other.classList.remove('stqa_h_tooling'));
