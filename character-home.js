@@ -159,6 +159,21 @@ function build(chat) {
         };
         more.append(button);
     }
+    // What ST's character list did besides: several characters at once, and the tags themselves
+    for (const [icon, label, run] of [
+        ['fa-list-check', '일괄 편집', () => setPicking(true)],
+        ['fa-tags', '태그 관리', async () => {
+            await openTagPopup([]);
+            update(true);
+        }],
+    ]) {
+        const button = iconButton(icon, label, label);
+        button.onclick = () => {
+            extra.click();
+            Promise.resolve(run()).catch(error => console.error('[st_quick_actions] Character home menu failed', error));
+        };
+        more.append(button);
+    }
     function showLayout() {
         cards.classList.toggle('stqa_h_list', view.list);
         layout.firstChild.className = `fa-solid ${view.list ? 'fa-table-cells' : 'fa-list'}`;
@@ -250,13 +265,35 @@ function build(chat) {
         await withOwnChatDeletes(() => deleteCharacter(list.map(character => character.avatar), { deleteChats }));
         setPicking(false);
     });
+    barButton('fa-copy', '복제', async () => {
+        const list = pickedCharacters();
+        let made = 0;
+        for (const character of list) {
+            const response = await fetch('/api/characters/duplicate', {
+                method: 'POST',
+                headers: ctx().getRequestHeaders(),
+                body: JSON.stringify({ avatar_url: character.avatar }),
+            });
+            response.ok && made++;
+        }
+        await ctx().getCharacters?.();
+        made === list.length ? toastr.info(`${made}개를 복제했습니다.`, TITLE) : toastr.warning(`${list.length}개 중 ${made}개만 복제했습니다.`, TITLE);
+        update(true);
+    });
+    const pickAll = barButton('fa-check-double', '보이는 것 모두 고르기', () => {
+        const all = entries.filter(entry => !entry.group).map(entry => entry.item.avatar);
+        const every = all.length && all.every(avatar => picked.has(avatar));
+        every ? picked.clear() : all.forEach(avatar => picked.add(avatar));
+        showPicked();
+        update(true);
+    });
     barButton('fa-xmark', '닫기', () => setPicking(false));
     root.append(bar);
     function showPicked() {
         bar.querySelector('b').textContent = `${picked.size}개`;
         editOne.disabled = picked.size !== 1;
         for (const button of bar.querySelectorAll('button:not(:last-child)')) {
-            button === editOne || (button.disabled = !picked.size);
+            button === editOne || button === pickAll || (button.disabled = !picked.size);
         }
     }
     function setPicking(on, first = null) {
@@ -317,7 +354,13 @@ function build(chat) {
         frame.className = 'stqa_h_pic';
         const avatar = group ? item.members[0] : item.avatar;
         avatar && frame.append(pictureOf(avatar, !view.list));
-        open.append(frame, text);
+        // The picture is the card; under it the name, and (a character's) star and tag buttons
+        open.append(frame);
+        const foot = document.createElement('div');
+        foot.className = 'stqa_h_foot';
+        text.className = 'stqa_h_name';
+        text.onclick = () => open.click();
+        foot.append(text);
         const uid = group ? null : item.avatar;
         tile.classList.toggle('stqa_h_ticked', Boolean(uid) && picked.has(uid));
         // (A long press on a card: picking starts with it)
@@ -350,7 +393,7 @@ function build(chat) {
                 await context.selectCharacterById(id);
             }
         };
-        tile.append(open);
+        tile.append(open, foot);
         if (!group) {
             const star = iconButton('fa-star', '즐겨찾기');
             star.className = 'stqa_h_star';
@@ -368,7 +411,10 @@ function build(chat) {
                 await openTagPopup([item.avatar]);
                 update(true);
             };
-            tile.append(star, edit);
+            const tools = document.createElement('div');
+            tools.className = 'stqa_h_tools';
+            tools.append(star, edit);
+            foot.append(tools);
         }
         return tile;
     }

@@ -1,10 +1,11 @@
 // 프롬프트 스위치: a panel over the input, opened and closed by one button (in the shortcut buttons,
-// by the input or in the wand menu, as set), to switch prompt pieces on and off while chatting:
-//   · pieces of text of its own, sent whichever prompt is in use (written here, or copied from
-//     items of any saved prompt);
-//   · items of the prompt in use picked to be at hand there (a language toggle, say): their own
-//     switches, the same as in the prompt manager.
-// Both can be put in folders.
+// by the input or in the wand menu, as set), to switch prompt pieces on and off while chatting.
+// Two parts, each under its own heading with its own buttons:
+//   · 늘 함께 보내는 글: pieces of text of its own, sent whichever prompt is in use (written here,
+//     or copied from the items of any saved prompt);
+//   · 지금 프롬프트의 항목: items of the prompt in use picked to be at hand there (a language
+//     toggle, say): their own switches, the same as in the prompt manager.
+// Either kind can be put in a folder (picked in its pencil window).
 import { MODULE, getSettings, isOn } from './settings.js';
 import { isGenerating } from './util.js';
 
@@ -32,13 +33,15 @@ const PANEL_ID = 'stqa_switch_panel';
 const MANAGER_BUTTON = 'stqa_shared_open';
 const INPUT_BUTTON = 'stqa_switch_input';
 const WAND_BUTTON = 'stqa_switch_wand';
-const FOLDER_LIST = 'stqa_switch_folders';
+// The folder picker's choice that asks for a new folder's name
+const NEW_FOLDER = '\u0000new';
 // ST's own numbers: where an extension's prompt goes, and as whom
 const IN_CHAT = 1;
 const BEFORE_PROMPT = 2;
 const ROLES = Object.freeze(['시스템', '사용자', 'AI']);
 let published = 0;
 
+const escape = text => String(text ?? '').replace(/[&<>"']/g, char => `&#${char.charCodeAt(0)};`);
 const manager = () => openai?.promptManager ?? null;
 const presetName = () => document.getElementById('settings_preset_openai')?.selectedOptions[0]?.textContent.trim() ?? '';
 const place = () => (SWITCH_PLACES.some(({ value }) => value === getSettings().sharedPlace) ? getSettings().sharedPlace : 'shortcut');
@@ -53,12 +56,12 @@ function promptOrder() {
     return pm?.activeCharacter ? pm.getPromptOrderForCharacter(pm.activeCharacter) ?? [] : [];
 }
 
-/** The items of the prompt in use, in its order: [{ id, name, text, on, entry }]. */
+/** The items in the list of the prompt in use, in its order: [{ id, name, on, entry }]. */
 function currentItems() {
     const pm = manager();
     return promptOrder().map((entry) => {
         const prompt = pm.getPromptById(entry.identifier);
-        return prompt ? { id: entry.identifier, name: prompt.name ?? entry.identifier, text: prompt.marker ? '' : String(prompt.content ?? ''), on: entry.enabled, entry } : null;
+        return prompt ? { id: entry.identifier, name: prompt.name ?? entry.identifier, on: entry.enabled, entry } : null;
     }).filter(Boolean);
 }
 
@@ -69,19 +72,21 @@ function presetNames() {
     return [...names.filter(name => name === current), ...names.filter(name => name !== current)];
 }
 
-/** A saved prompt's items that have text of their own: [{ id, name, text }]. */
-function itemsOf(name) {
-    if (name === presetName()) {
-        return currentItems().filter(item => item.text.trim());
-    }
-    const preset = openai?.openai_settings?.[openai.openai_setting_names?.[name]];
+/**
+ * Every item of a saved prompt that has text of its own: [{ id, name, text }]. Those in its list
+ * first, in that order, then the ones it keeps but does not use (ST's own fill-ins, chat history
+ * and the like, have no text to copy).
+ */
+function textsOf(name) {
+    const current = name === presetName();
+    const preset = current ? manager()?.serviceSettings : openai?.openai_settings?.[openai.openai_setting_names?.[name]];
     const prompts = Array.isArray(preset?.prompts) ? preset.prompts : [];
     const orders = Array.isArray(preset?.prompt_order) ? preset.prompt_order : [];
-    const ordered = orders.find(entry => Array.isArray(entry?.order) && entry.order.length)?.order;
-    const byId = new Map(prompts.map(prompt => [prompt.identifier, prompt]));
-    const list = ordered ? ordered.map(entry => byId.get(entry.identifier)).filter(Boolean) : prompts;
-    return list.filter(prompt => !prompt.marker && String(prompt.content ?? '').trim())
-        .map(prompt => ({ id: prompt.identifier, name: prompt.name ?? prompt.identifier, text: String(prompt.content) }));
+    const order = current ? promptOrder() : orders.find(entry => Array.isArray(entry?.order) && entry.order.length)?.order ?? [];
+    const rank = new Map(order.map((entry, index) => [entry.identifier, index]));
+    return prompts.filter(prompt => prompt && !prompt.marker && String(prompt.content ?? '').trim())
+        .map((prompt, index) => ({ id: prompt.identifier, name: prompt.name || prompt.identifier, text: String(prompt.content), at: rank.get(prompt.identifier) ?? 100000 + index }))
+        .sort((a, b) => a.at - b.at);
 }
 
 /** The texts as kept, in today's shape (the first version kept only name, text and enabled). */
@@ -186,34 +191,64 @@ async function switchPresetItem(item) {
 
 // ---------------------------------------------------------------- windows
 
-const folderField = (value = '') => `<input class="text_pole" data-field="group" placeholder="폴더 (비우면 폴더 없음)" maxlength="40" list="${FOLDER_LIST}" value="${value.replace(/[&<>"']/g, char => `&#${char.charCodeAt(0)};`)}">
-    <datalist id="${FOLDER_LIST}">${foldersInUse().map(name => `<option value="${name.replace(/[&<>"']/g, char => `&#${char.charCodeAt(0)};`)}"></option>`).join('')}</datalist>`;
+/** The folder picker: none, one of those in use, or a new one (its name asked for beside). */
+function folderField(value = '') {
+    const names = foldersInUse();
+    value && !names.includes(value) && names.push(value);
+    return `<label class="stqa_switch_folder"><span><i class="fa-solid fa-folder"></i> 폴더</span>
+        <select class="text_pole" data-field="group">
+            <option value="">없음</option>
+            ${names.map(name => `<option value="${escape(name)}"${name === value ? ' selected' : ''}>${escape(name)}</option>`).join('')}
+            <option value="${NEW_FOLDER}">+ 새 폴더</option>
+        </select>
+        <input class="text_pole" data-field="newGroup" placeholder="새 폴더 이름" maxlength="40" hidden></label>`;
+}
+
+function wireFolder(root) {
+    const select = root.querySelector('[data-field="group"]');
+    const fresh = root.querySelector('[data-field="newGroup"]');
+    select?.addEventListener('change', () => {
+        fresh.hidden = select.value !== NEW_FOLDER;
+        fresh.hidden || fresh.focus();
+    });
+}
+
+function folderOf(root) {
+    const select = root.querySelector('[data-field="group"]');
+    return !select ? '' : select.value === NEW_FOLDER ? root.querySelector('[data-field="newGroup"]').value.trim() : select.value;
+}
 
 /**
  * Items ticked in a list. `presets`: the saved prompts to pick from (several: a prompt is picked
- * first). `ticked`: ids ticked to start with. Returns { preset, ids, group } or null (cancelled).
+ * first). `ticked`: ids ticked to start with. Returns { preset, ids, items, group } or null (cancelled).
  */
-async function pickItems({ title, ok, presets, ticked = [], listOf, withFolder = true }) {
+async function pickItems({ title, hint, ok, presets, ticked = [], listOf, withFolder = false }) {
     const { Popup, POPUP_TYPE, POPUP_RESULT } = ctx();
     const root = document.createElement('div');
     root.className = 'stqa_switch_pick';
     root.innerHTML = `
         <h3></h3>
-        <select class="text_pole" data-field="preset"></select>
+        <div class="stqa_switch_hint"></div>
+        <label class="stqa_switch_folder" data-box="preset"><span><i class="fa-solid fa-file-lines"></i> 프롬프트</span><select class="text_pole" data-field="preset"></select></label>
         <input class="text_pole" type="search" placeholder="찾기">
+        <div class="stqa_switch_count"></div>
         <div class="stqa_switch_list"></div>
         ${withFolder ? folderField() : ''}`;
     root.querySelector('h3').textContent = title;
+    root.querySelector('.stqa_switch_hint').textContent = hint;
     const select = root.querySelector('[data-field="preset"]');
     const search = root.querySelector('input[type="search"]');
     const list = root.querySelector('.stqa_switch_list');
     select.append(...presets.map(name => new Option(name, name)));
-    select.hidden = presets.length < 2;
+    root.querySelector('[data-box="preset"]').hidden = presets.length < 2;
+    wireFolder(root);
     const picked = new Set(ticked);
     let items = [];
     function draw() {
         const query = search.value.trim().toLowerCase();
-        list.replaceChildren(...items.filter(item => !query || item.name.toLowerCase().includes(query)).map((item) => {
+        const shown = items.filter(item => !query || item.name.toLowerCase().includes(query));
+        root.querySelector('.stqa_switch_count').textContent = `${items.length}개 중 ${items.filter(item => picked.has(item.id)).length}개 고름`;
+        list.replaceChildren(...shown.map((item) => {
             const row = document.createElement('div');
             row.className = 'stqa_switch_row';
             row.innerHTML = `<i class="fa-solid ${picked.has(item.id) ? 'fa-square-check' : 'fa-square'}"></i><span></span>`;
@@ -224,7 +259,7 @@ async function pickItems({ title, ok, presets, ticked = [], listOf, withFolder =
             });
             return row;
         }));
-        items.length || list.append('없음');
+        shown.length || list.append('없음');
     }
     function load() {
         items = listOf(select.value);
@@ -240,16 +275,18 @@ async function pickItems({ title, ok, presets, ticked = [], listOf, withFolder =
     if (result !== POPUP_RESULT.AFFIRMATIVE) {
         return null;
     }
-    return { preset: select.value, ids: items.filter(item => picked.has(item.id)).map(item => item.id), items, group: root.querySelector('[data-field="group"]')?.value.trim() ?? '' };
+    return { preset: select.value, ids: items.filter(item => picked.has(item.id)).map(item => item.id), items, group: folderOf(root) };
 }
 
 async function editText(index) {
     const { Popup, POPUP_TYPE, POPUP_RESULT } = ctx();
     const items = sharedItems();
     const item = { ...(items[index] ?? { name: '', text: '', pos: 'd', depth: 4, role: 0, group: '', on: true }) };
+    const fresh = index >= items.length;
     const form = document.createElement('div');
     form.className = 'stqa_shared_edit';
     form.innerHTML = `
+        <h3>${fresh ? '함께 보낼 글 쓰기' : '함께 보낼 글 고치기'}</h3>
         <input class="text_pole" data-field="name" placeholder="이름" maxlength="80">
         <textarea class="text_pole" rows="8" placeholder="내용"></textarea>
         <div class="stqa_shared_where">
@@ -259,7 +296,7 @@ async function editText(index) {
         </div>
         ${folderField(item.group)}`;
     const text = form.querySelector('textarea');
-    const [name, pos, depth, role, group] = ['name', 'pos', 'depth', 'role', 'group'].map(field => form.querySelector(`[data-field="${field}"]`));
+    const [name, pos, depth, role] = ['name', 'pos', 'depth', 'role'].map(field => form.querySelector(`[data-field="${field}"]`));
     name.value = item.name;
     text.value = item.text;
     pos.value = item.pos;
@@ -268,7 +305,7 @@ async function editText(index) {
     const showDepth = () => { depth.hidden = pos.value !== 'd'; };
     pos.addEventListener('change', showDepth);
     showDepth();
-    const fresh = index >= items.length;
+    wireFolder(form);
     const result = await new Popup(form, POPUP_TYPE.CONFIRM, '', {
         okButton: '저장', cancelButton: '취소',
         customButtons: fresh ? [] : [{ text: '삭제', result: POPUP_RESULT.CUSTOM1, classes: ['stqa_shared_delete'] }],
@@ -293,7 +330,7 @@ async function editText(index) {
             pos: pos.value === 'f' ? 'f' : 'd',
             depth: Number.isInteger(number) && number >= 0 ? number : 4,
             role: Number(role.value),
-            group: group.value.trim(),
+            group: folderOf(form),
             on: item.on,
         };
         changed();
@@ -312,34 +349,39 @@ async function editPin(preset, id, name) {
     form.className = 'stqa_shared_edit';
     form.innerHTML = `<h3></h3>${folderField(pin.group)}`;
     form.querySelector('h3').textContent = name;
+    wireFolder(form);
     const result = await new Popup(form, POPUP_TYPE.CONFIRM, '', {
         okButton: '저장', cancelButton: '취소',
-        customButtons: [{ text: '여기서 빼기', result: POPUP_RESULT.CUSTOM1, classes: ['stqa_shared_delete'] }],
+        customButtons: [{ text: '목록에서 빼기', result: POPUP_RESULT.CUSTOM1, classes: ['stqa_shared_delete'] }],
     }).show();
     if (result === POPUP_RESULT.CUSTOM1) {
         setPins(preset, pins.filter(one => one.id !== id));
     } else if (result === POPUP_RESULT.AFFIRMATIVE) {
-        pin.group = form.querySelector('[data-field="group"]').value.trim();
+        pin.group = folderOf(form);
         save();
     }
     draw();
 }
 
 /** Texts copied from the items of any saved prompt (switched off to start with). */
-async function importTexts() {
+async function copyTexts() {
     const presets = presetNames();
     if (!presets.length) {
-        toastr.info('가져올 프롬프트가 없습니다.', TITLE);
+        toastr.info('저장된 프롬프트가 없습니다.', TITLE);
         return;
     }
-    const picked = await pickItems({ title: '프롬프트에서 글 가져오기', ok: '가져오기', presets, listOf: itemsOf });
+    const picked = await pickItems({
+        title: '프롬프트에서 글 복사',
+        hint: '고른 항목의 글을 "늘 함께 보내는 글"에 복사합니다. 원래 프롬프트는 바뀌지 않습니다.',
+        ok: '복사', presets, listOf: textsOf, withFolder: true,
+    });
     if (!picked?.ids.length || !isOn('sharedPrompts')) {
         return;
     }
     const taken = picked.items.filter(item => picked.ids.includes(item.id));
     sharedItems().push(...taken.map(item => ({ name: item.name, text: item.text, pos: 'd', depth: 4, role: 0, group: picked.group, on: false })));
     changed();
-    toastr.info(`${taken.length}개를 가져왔습니다.`, TITLE);
+    toastr.info(`${taken.length}개를 복사했습니다. 꺼진 채로 들어옵니다.`, TITLE);
 }
 
 /** Items of the prompt in use picked to be switched from the panel. */
@@ -351,18 +393,66 @@ async function pickPins() {
         return;
     }
     const before = pinsOf(preset);
-    const picked = await pickItems({ title: '여기서 켜고 끌 항목', ok: '확인', presets: [preset], ticked: before.map(pin => pin.id), listOf: () => all });
+    const picked = await pickItems({
+        title: '지금 프롬프트의 항목 고르기',
+        hint: '고른 항목의 스위치가 여기에 나옵니다. 프롬프트 매니저의 스위치와 같은 것입니다.',
+        ok: '확인', presets: [preset], ticked: before.map(pin => pin.id), listOf: () => all,
+    });
     if (!picked || presetName() !== preset) {
         return;
     }
-    // (Those picked before keep their folders; new ones go into the folder named)
-    setPins(preset, picked.ids.map(id => before.find(pin => pin.id === id) ?? { id, group: picked.group }));
+    // (Those picked before keep their folders)
+    setPins(preset, picked.ids.map(id => before.find(pin => pin.id === id) ?? { id, group: '' }));
     draw();
 }
 
 // ---------------------------------------------------------------- the panel
 
 const panel = () => document.getElementById(PANEL_ID);
+
+/** One part's rows, by folder (those in no folder first). */
+function drawRows(box, rows, part) {
+    const groups = new Map([['', []]]);
+    for (const row of rows) {
+        groups.has(row.group) || groups.set(row.group, []);
+        groups.get(row.group).push(row);
+    }
+    const closed = folded();
+    for (const [group, list] of groups) {
+        if (!list.length) {
+            continue;
+        }
+        const key = `${part}:${group}`;
+        const shut = Boolean(group) && closed.includes(key);
+        if (group) {
+            const head = document.createElement('div');
+            head.className = 'stqa_switch_group';
+            head.dataset.group = key;
+            head.innerHTML = `<i class="fa-solid ${shut ? 'fa-folder' : 'fa-folder-open'}"></i><span></span><small></small><i class="fa-solid ${shut ? 'fa-chevron-right' : 'fa-chevron-down'}"></i>`;
+            head.querySelector('span').textContent = group;
+            head.querySelector('small').textContent = `${list.filter(row => row.on).length} / ${list.length}`;
+            box.append(head);
+        }
+        if (shut) {
+            continue;
+        }
+        for (const row of list) {
+            const line = document.createElement('div');
+            line.className = `stqa_switch_row${row.on ? '' : ' stqa_switch_off'}${group ? ' stqa_switch_in' : ''}`;
+            line.dataset.kind = part;
+            line.dataset.key = row.key;
+            line.innerHTML = `<i class="fa-solid ${row.on ? 'fa-toggle-on' : 'fa-toggle-off'}"></i><span></span><div class="menu_button menu_button_icon fa-solid fa-pencil" data-act="edit" title="${part === 'text' ? '고치기' : '폴더 · 빼기'}"></div>`;
+            line.querySelector('span').textContent = row.name;
+            box.append(line);
+        }
+    }
+    if (!rows.length) {
+        const none = document.createElement('div');
+        none.className = 'stqa_switch_none';
+        none.textContent = part === 'text' ? '없음 · "글 쓰기"나 "프롬프트에서 복사"로 넣습니다.' : '없음 · "항목 고르기"로 넣습니다.';
+        box.append(none);
+    }
+}
 
 function draw() {
     const root = panel();
@@ -372,52 +462,19 @@ function draw() {
     const body = root.querySelector('.stqa_switch_body');
     const preset = presetName();
     const current = manager() ? currentItems() : [];
-    const rows = [
-        ...sharedItems().map((item, index) => ({ kind: 'text', key: index, name: item.name, on: item.on, group: item.group })),
-        ...pinsOf(preset).map((pin) => {
-            const item = current.find(one => one.id === pin.id);
-            return item ? { kind: 'pin', key: pin.id, name: item.name, on: item.on, group: pin.group } : null;
-        }).filter(Boolean),
-    ];
-    const groups = new Map([['', []]]);
-    for (const row of rows) {
-        groups.has(row.group) || groups.set(row.group, []);
-        groups.get(row.group).push(row);
-    }
-    const closed = folded();
     const top = body.scrollTop;
-    body.replaceChildren();
-    for (const [group, list] of groups) {
-        if (!list.length) {
-            continue;
-        }
-        const shut = Boolean(group) && closed.includes(group);
-        if (group) {
-            const head = document.createElement('div');
-            head.className = 'stqa_switch_group';
-            head.dataset.group = group;
-            head.innerHTML = `<i class="fa-solid ${shut ? 'fa-folder' : 'fa-folder-open'}"></i><span></span><small></small><i class="fa-solid ${shut ? 'fa-chevron-right' : 'fa-chevron-down'}"></i>`;
-            head.querySelector('span').textContent = group;
-            head.querySelector('small').textContent = `${list.filter(row => row.on).length} / ${list.length}`;
-            body.append(head);
-        }
-        if (shut) {
-            continue;
-        }
-        for (const row of list) {
-            const line = document.createElement('div');
-            line.className = `stqa_switch_row${row.on ? '' : ' stqa_switch_off'}${group ? ' stqa_switch_in' : ''}`;
-            line.dataset.kind = row.kind;
-            line.dataset.key = row.key;
-            line.innerHTML = `<i class="fa-solid ${row.on ? 'fa-toggle-on' : 'fa-toggle-off'}"></i><span></span>${row.kind === 'pin' ? '<i class="fa-solid fa-thumbtack stqa_switch_mark" title="지금 프롬프트의 항목"></i>' : ''}<div class="menu_button menu_button_icon fa-solid fa-pencil" data-act="edit" title="고치기"></div>`;
-            line.querySelector('span').textContent = row.name;
-            body.append(line);
-        }
-    }
-    rows.length || body.append('없음');
-    body.scrollTop = top;
-    root.querySelector('[data-act="pin"]').hidden = !current.length;
+    const [texts, pins] = ['text', 'pin'].map(part => root.querySelector(`[data-part="${part}"] .stqa_switch_rows`));
+    texts.replaceChildren();
+    pins.replaceChildren();
+    drawRows(texts, sharedItems().map((item, index) => ({ key: index, name: item.name, on: item.on, group: item.group })), 'text');
+    drawRows(pins, pinsOf(preset).map((pin) => {
+        const item = current.find(one => one.id === pin.id);
+        return item ? { key: pin.id, name: item.name, on: item.on, group: pin.group } : null;
+    }).filter(Boolean), 'pin');
+    root.querySelector('[data-part="pin"] .stqa_switch_title small').textContent = preset;
+    root.querySelector('[data-part="pin"]').hidden = !current.length;
     root.querySelector('[data-act="copy"]').hidden = !manager();
+    body.scrollTop = top;
 }
 
 async function onPanelClick(event) {
@@ -429,7 +486,7 @@ async function onPanelClick(event) {
     } else if (act === 'new') {
         await editText(sharedItems().length);
     } else if (act === 'copy') {
-        await importTexts();
+        await copyTexts();
     } else if (act === 'pin') {
         await pickPins();
     } else if (group) {
@@ -482,14 +539,24 @@ export function openShared() {
     const root = document.createElement('div');
     root.id = PANEL_ID;
     root.innerHTML = `
-        <div class="stqa_switch_head">
-            <div class="menu_button menu_button_icon" data-act="new"><i class="fa-solid fa-plus"></i><span>새로</span></div>
-            <div class="menu_button menu_button_icon" data-act="copy"><i class="fa-solid fa-file-import"></i><span>가져오기</span></div>
-            <div class="menu_button menu_button_icon" data-act="pin"><i class="fa-solid fa-thumbtack"></i><span>항목 고르기</span></div>
-            <span></span>
-            <div class="menu_button menu_button_icon fa-solid fa-xmark" data-act="close" title="닫기"></div>
-        </div>
-        <div class="stqa_switch_body"></div>`;
+        <div class="stqa_switch_head"><b>${NAME}</b><div class="menu_button menu_button_icon fa-solid fa-xmark" data-act="close" title="닫기"></div></div>
+        <div class="stqa_switch_body">
+            <div class="stqa_switch_part" data-part="text">
+                <div class="stqa_switch_title">
+                    <div><b>늘 함께 보내는 글</b><small>어느 프롬프트를 쓰든</small></div>
+                    <div class="menu_button menu_button_icon" data-act="new"><i class="fa-solid fa-pen"></i><span>글 쓰기</span></div>
+                    <div class="menu_button menu_button_icon" data-act="copy"><i class="fa-solid fa-copy"></i><span>프롬프트에서 복사</span></div>
+                </div>
+                <div class="stqa_switch_rows"></div>
+            </div>
+            <div class="stqa_switch_part" data-part="pin">
+                <div class="stqa_switch_title">
+                    <div><b>지금 프롬프트의 항목</b><small></small></div>
+                    <div class="menu_button menu_button_icon" data-act="pin"><i class="fa-solid fa-list-check"></i><span>항목 고르기</span></div>
+                </div>
+                <div class="stqa_switch_rows"></div>
+            </div>
+        </div>`;
     root.addEventListener('click', event => onPanelClick(event).catch(error => console.error(`[${MODULE}] ${NAME} failed`, error)));
     form.before(root);
     draw();
@@ -579,7 +646,8 @@ export function applyPromptSwitch() {
         mountManagerButton();
         mountPlaceButtons();
     };
-    const events = [[eventTypes.CHAT_CHANGED, onChat], [eventTypes.APP_READY, onReady], [eventTypes.GENERATION_STARTED, publish], [eventTypes.OAI_PRESET_CHANGED_AFTER, draw]].filter(([event]) => event);
+    const onPreset = () => draw();
+    const events = [[eventTypes.CHAT_CHANGED, onChat], [eventTypes.APP_READY, onReady], [eventTypes.GENERATION_STARTED, publish], [eventTypes.OAI_PRESET_CHANGED_AFTER, onPreset]].filter(([event]) => event);
     events.forEach(([event, handler]) => eventSource.on(event, handler));
     cleanup = () => {
         observer.disconnect();

@@ -1,9 +1,10 @@
 // The shortcut button's window for hiding messages, with showing them again: numbers from … to …
-// hidden or shown. 메시지 보기 unfolds a list of every message (hidden ones marked), a tap on one
-// flipping it at once. Hidden: ST keeps the message in the chat but leaves it out of the prompt.
+// hidden or shown. 메시지 보기 unfolds a list of every message (hidden ones marked): the eye
+// flips a message at once, a tap on its text shows it in full. Hidden: ST keeps the message in the chat but leaves it out of the prompt.
 // (The Options menu's "메시지 범위 숨기기" is another thing: picking in the chat itself.)
 import { MODULE } from './settings.js';
 import { atStartScreen, isGenerating, screenText } from './util.js';
+import { showFullText } from './message-trash.js';
 
 const TITLE = '편의성 모음';
 // Rows drawn at a time: earlier ones come as the top of the list scrolls into view
@@ -24,6 +25,7 @@ export async function openVisibility() {
     root.innerHTML = `
         <div class="stqa_vis_head">
             <span class="stqa_vis_count"><i class="fa-solid fa-eye-slash"></i> <b></b> / ${chat.length}</span>
+            <div class="menu_button menu_button_icon stqa_vis_toggle"><i class="fa-solid fa-list"></i><span>메시지 보기</span></div>
         </div>
         <div class="stqa_vis_range">
             <input class="text_pole" type="number" inputmode="numeric" min="0" max="${last}" placeholder="0" data-end="from">
@@ -32,7 +34,6 @@ export async function openVisibility() {
             <div class="menu_button" data-act="hide">숨기기</div>
             <div class="menu_button" data-act="show">보이기</div>
         </div>
-        <div class="menu_button menu_button_icon stqa_vis_toggle"><i class="fa-solid fa-list"></i><span>메시지 보기</span></div>
         <div class="stqa_vis_box" hidden>
             <div class="stqa_vis_filter">${FILTERS.map(([id, name]) => `<div data-filter="${id}">${name}</div>`).join('')}</div>
             <div class="stqa_vis_list"><div class="stqa_vis_more"></div></div>
@@ -56,7 +57,7 @@ export async function openVisibility() {
         const row = document.createElement('div');
         row.className = 'stqa_vis_row';
         row.dataset.id = id;
-        row.innerHTML = '<b></b><div><span></span><p></p></div><i class="fa-solid"></i>';
+        row.innerHTML = '<b></b><div><span></span><p></p></div><div class="stqa_vis_eye"><i class="fa-solid"></i></div>';
         row.querySelector('b').textContent = `#${id}`;
         row.querySelector('span').textContent = message.name ?? '';
         row.querySelector('p').textContent = screenText(message.extra?.display_text ?? message.mes, message.is_user, true).replace(/\s+/g, ' ').slice(0, 160) || '(빈 메시지)';
@@ -153,8 +154,15 @@ export async function openVisibility() {
                 toastr.info(`#${start} ~ #${end}를 ${act === 'hide' ? '숨겼습니다' : '다시 보이게 했습니다'}.`, TITLE);
             }
         } else if (row) {
+            // The eye flips the message; its text opens it in full
             const id = Number(row.dataset.id);
-            await setHidden(id, id, !chat[id].is_system);
+            const message = chat[id];
+            if (event.target.closest('.stqa_vis_eye')) {
+                await setHidden(id, id, !message.is_system);
+            } else {
+                const translation = message.extra?.display_text || null;
+                showFullText(`#${id} ${message.name ?? ''}`, message.mes, message, { translation, translated: Boolean(translation) });
+            }
         }
     });
     new IntersectionObserver(found => found.some(entry => entry.isIntersecting) && drawMore(), { root: list, rootMargin: '200px' }).observe(more);

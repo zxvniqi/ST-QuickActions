@@ -151,48 +151,68 @@ async function loadFromChat() {
     root.innerHTML = '<h3>다른 채팅의 작가 노트</h3><div></div>';
     let chosen = null;
     let popup = null;
+    /** A chat's note (read once): { text, depth, interval, role, position }, '' (it has none) or null (not read). */
+    const read = new Map();
+    const noteOf = async (name) => {
+        if (!read.has(name)) {
+            let note = null;
+            try {
+                const response = await fetch('/api/chats/get', {
+                    method: 'POST',
+                    headers: context.getRequestHeaders(),
+                    body: JSON.stringify({ ch_name: character.name, file_name: name, avatar_url: character.avatar }),
+                });
+                const lines = response.ok ? await response.json() : null;
+                const metadata = Array.isArray(lines) ? lines[0]?.chat_metadata : null;
+                note = !metadata ? null : !String(metadata.note_prompt ?? '').trim() ? ''
+                    : { text: metadata.note_prompt, depth: metadata.note_depth, interval: metadata.note_interval, role: metadata.note_role, position: metadata.note_position };
+            } catch (error) {
+                console.error(`[${MODULE}] Reading the other chat failed`, error);
+            }
+            read.set(name, note);
+        }
+        return read.get(name);
+    };
     root.lastElementChild.append(...others.map((chat) => {
         const row = document.createElement('div');
         row.className = 'stqa_note_chat';
-        row.innerHTML = '<span></span><small></small>';
+        row.innerHTML = '<div class="stqa_note_chat_head"><span></span><small></small><i class="fa-solid fa-chevron-down"></i></div><div class="stqa_note_chat_body" hidden></div>';
         row.querySelector('span').textContent = chat.name;
         row.querySelector('small').textContent = chat.moment?.isValid?.() ? chat.moment.format('YYYY.MM.DD') : '';
-        row.addEventListener('click', () => {
-            chosen = chat.name;
-            popup.completeAffirmative();
+        const body = row.querySelector('.stqa_note_chat_body');
+        // A tap unfolds the chat's note (read then); the button under it takes it
+        row.querySelector('.stqa_note_chat_head').addEventListener('click', async () => {
+            body.hidden = !body.hidden;
+            row.querySelector('i').className = `fa-solid ${body.hidden ? 'fa-chevron-down' : 'fa-chevron-up'}`;
+            if (body.hidden || body.childElementCount) {
+                return;
+            }
+            body.textContent = '읽는 중…';
+            const note = await noteOf(chat.name);
+            if (!note) {
+                body.textContent = note === '' ? '작가 노트가 없습니다.' : '읽지 못했습니다.';
+                return;
+            }
+            const text = document.createElement('div');
+            text.className = 'stqa_note_chat_text';
+            text.textContent = note.text;
+            const take = document.createElement('div');
+            take.className = 'menu_button';
+            take.textContent = '이 노트 넣기';
+            take.addEventListener('click', () => {
+                chosen = { name: chat.name, note };
+                popup.completeAffirmative();
+            });
+            body.replaceChildren(text, take);
         });
         return row;
     }));
-    popup = new Popup(root, POPUP_TYPE.TEXT, '', { okButton: '취소' });
+    popup = new Popup(root, POPUP_TYPE.TEXT, '', { okButton: '취소', allowVerticalScrolling: true });
     await popup.show();
     if (!chosen || ctx().getCurrentChatId() !== here) {
         return;
     }
-    let metadata = null;
-    try {
-        const response = await fetch('/api/chats/get', {
-            method: 'POST',
-            headers: context.getRequestHeaders(),
-            body: JSON.stringify({ ch_name: character.name, file_name: chosen, avatar_url: character.avatar }),
-        });
-        const lines = response.ok ? await response.json() : null;
-        metadata = Array.isArray(lines) ? lines[0]?.chat_metadata ?? null : null;
-    } catch (error) {
-        console.error(`[${MODULE}] Reading the other chat failed`, error);
-    }
-    if (!metadata) {
-        toastr.error('그 채팅을 읽지 못했습니다.', TITLE);
-        return;
-    }
-    if (!String(metadata.note_prompt ?? '').trim()) {
-        toastr.info('그 채팅에는 작가 노트가 없습니다.', TITLE);
-        return;
-    }
-    if (ctx().getCurrentChatId() !== here) {
-        return;
-    }
-    putInChat({ text: metadata.note_prompt, depth: metadata.note_depth, interval: metadata.note_interval, role: metadata.note_role, position: metadata.note_position },
-        `'${chosen}'의 작가 노트를 넣었습니다.`, -1);
+    putInChat(chosen.note, `'${chosen.name}'의 작가 노트를 넣었습니다.`, -1);
 }
 
 async function slotAction(act) {
