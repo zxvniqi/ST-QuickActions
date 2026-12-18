@@ -6493,8 +6493,12 @@ body:not(.stqa_chat_sort_on) .stqa_chat_sort.stqa_world_sort {
     gap: 8px;
     width: 100%;
     box-sizing: border-box;
-    padding: 8px 6px 6px;
+    margin-top: 6px;
+    padding: 6px;
+    border: 1px solid var(--SmartThemeBorderColor);
+    border-radius: 8px;
     color: var(--SmartThemeBodyColor);
+    background: var(--SmartThemeBlurTintColor);
 }
 
 .stqa_photo_bar [hidden] {
@@ -6725,8 +6729,8 @@ body.stqa_vis_mode #chat .mes.stqa_vis_picked {
 }
 
 .stqa_shared > .stqa_shared_add {
-    width: 34px;
-    margin-top: 10px;
+    width: 34px !important;
+    margin: 10px 0 0;
 }
 
 .stqa_shared_edit {

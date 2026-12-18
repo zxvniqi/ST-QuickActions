@@ -25,17 +25,28 @@ let published = 0;
 /** The list as kept, in today's shape (the first version kept only name, text and enabled). */
 function sharedItems() {
     const settings = getSettings();
-    settings.sharedItems = (Array.isArray(settings.sharedItems) ? settings.sharedItems : [])
-        .filter(item => item && typeof item.text === 'string')
-        .map(item => ({
+    if (!Array.isArray(settings.sharedItems)) {
+        settings.sharedItems = [];
+    }
+    // (The same list each time, so one held across a window is still the one kept)
+    const list = settings.sharedItems;
+    for (let index = list.length - 1; index >= 0; index--) {
+        const item = list[index];
+        if (!item || typeof item.text !== 'string') {
+            list.splice(index, 1);
+            continue;
+        }
+        const on = Boolean(item.on ?? item.enabled);
+        delete item.enabled;
+        Object.assign(item, {
             name: String(item.name ?? ''),
-            text: item.text,
             pos: item.pos === 'f' ? 'f' : 'd',
             depth: Number.isInteger(item.depth) && item.depth >= 0 ? item.depth : 4,
             role: [0, 1, 2].includes(item.role) ? item.role : 0,
-            on: item.on ?? item.enabled ?? false,
-        }));
-    return settings.sharedItems;
+            on,
+        });
+    }
+    return list;
 }
 
 /** What is switched on handed to ST (and what no longer is, taken back). */
@@ -70,7 +81,7 @@ function sharedChanged() {
 async function editShared(index) {
     const { Popup, POPUP_TYPE, POPUP_RESULT } = ctx();
     const items = sharedItems();
-    const item = items[index] ?? { name: '', text: '', pos: 'd', depth: 4, role: 0, on: true };
+    const item = { ...(items[index] ?? { name: '', text: '', pos: 'd', depth: 4, role: 0, on: true }) };
     const form = document.createElement('div');
     form.className = 'stqa_shared_edit';
     form.innerHTML = `
