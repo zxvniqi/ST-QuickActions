@@ -34,7 +34,7 @@ export function applyCharacterHome() {
             return;
         }
         if (!home.isConnected) chat.before(home);
-        const drawer = panel.classList.contains('openDrawer') || panel.classList.contains('pinnedOpen');
+        const drawer = panel.classList.contains('openDrawer');
         if (drawer || showRecent) restore();
         else if (list.parentElement !== home) home.append(list);
         characters.setAttribute('aria-pressed', String(!showRecent));
