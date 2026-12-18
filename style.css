@@ -6142,7 +6142,23 @@ body:not(.stqa_chat_sort_on) .stqa_chat_sort.stqa_world_sort {
     min-width: 36px;
     text-align: center;
 }
+#stqa_home #rm_print_characters_pagination { gap: 1px; }
 #stqa_home #rm_print_characters_pagination .paginationjs { display: flex; flex-wrap: wrap; align-items: center; }
+#stqa_home .paginationjs-pages ul { gap: 0; margin: 0; }
+#stqa_home .paginationjs-pages li > a {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 36px;
+    min-height: 36px;
+}
+#stqa_home .paginationjs-size-changer select {
+    min-height: 36px;
+    font-size: 12px;
+    padding-inline: 1px;
+}
+#stqa_home .paginationjs-nav { padding-inline: 0; }
+#stqa_home #bulkSelectedCount:empty { padding: 0; }
 #stqa_home #rm_button_bar, #stqa_home #rm_print_characters_pagination {
     display: flex;
     flex-wrap: wrap;
