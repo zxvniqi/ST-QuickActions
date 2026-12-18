@@ -7457,7 +7457,7 @@ body:not(.stqa_chat_sort_on) .stqa_chat_sort.stqa_world_sort {
 #stqa_switch_panel {
     position: fixed;
     top: 0;
-    right: 8px;
+    left: 0;
     z-index: 4000;
     display: flex;
     flex-direction: column;

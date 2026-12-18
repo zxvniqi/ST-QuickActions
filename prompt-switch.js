@@ -585,9 +585,14 @@ function placePanel() {
     }
     // (Where "top: 0" puts it tells where the box it is placed against begins)
     root.style.top = '0px';
-    const origin = root.getBoundingClientRect().top;
-    const top = Math.max(8, form.getBoundingClientRect().top - 6 - root.offsetHeight);
-    root.style.top = `${top - origin}px`;
+    root.style.left = '0px';
+    const origin = root.getBoundingClientRect();
+    const bar = form.getBoundingClientRect();
+    const top = Math.max(8, bar.top - 6 - root.offsetHeight);
+    // At the right, by the thumb
+    const left = Math.max(8, Math.min(window.innerWidth, bar.right) - 8 - root.offsetWidth);
+    root.style.top = `${top - origin.top}px`;
+    root.style.left = `${left - origin.left}px`;
 }
 
 function closePanel() {
