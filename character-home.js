@@ -48,8 +48,47 @@ function iconButton(icon, title, text = '') {
     button.setAttribute('aria-label', title);
     const glyph = document.createElement('i');
     glyph.className = `fa-solid ${icon}`;
-    button.append(glyph, text);
+    button.append(glyph);
+    if (text) {
+        const words = document.createElement('span');
+        words.textContent = text;
+        button.append(words);
+    }
     return button;
+}
+
+/**
+ * How far below the middle of its line a font draws something (px; above: negative). A box is
+ * centred by its line, not by what is drawn in it, so an icon and the words beside it sit level
+ * only once each is moved back by this much.
+ */
+function drawnOff(font, sample) {
+    const measured = document.createElement('canvas').getContext('2d');
+    measured.font = font;
+    const size = measured.measureText(sample);
+    if (!('fontBoundingBoxAscent' in size)) {
+        return 0;
+    }
+    const drawn = (size.actualBoundingBoxAscent - size.actualBoundingBoxDescent) / 2;
+    const line = (size.fontBoundingBoxAscent - size.fontBoundingBoxDescent) / 2;
+    return line - drawn;
+}
+
+/** The home's icons and words set level (measured in the fonts the page really draws them in). */
+function levelIcons(root) {
+    const words = root.querySelector('.stqa_h_filters button');
+    const icon = words?.querySelector('i');
+    if (!words || !icon) {
+        return;
+    }
+    const fontOf = (element) => {
+        const style = getComputedStyle(element);
+        return `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+    };
+    // (An icon's own glyph, as its font has it; Korean words, as these buttons have)
+    const glyph = getComputedStyle(icon, '::before').content.replace(/["']/g, '');
+    root.style.setProperty('--stqa-icon-nudge', `${(-drawnOff(fontOf(icon), glyph || '\uf005')).toFixed(2)}px`);
+    root.style.setProperty('--stqa-text-nudge', `${(-drawnOff(fontOf(words), '전체즐겨찾기그룹태그')).toFixed(2)}px`);
 }
 
 /** One of ST's own character buttons pressed (the character panel opened first where it lives there). */
@@ -704,6 +743,10 @@ export function applyCharacterHome() {
         welcome = panel;
         home = build(chat);
         chat.before(home.root);
+        // (Measured once it is in the page, and again when the page's fonts have come)
+        const made = home.root;
+        levelIcons(made);
+        document.fonts?.ready?.then(() => made.isConnected && levelIcons(made));
         recents.observe(panel, { childList: true, subtree: true });
     };
     const refresh = () => home?.update(true);

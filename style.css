@@ -7764,55 +7764,36 @@ body:not(.stqa_chat_sort_on) .stqa_chat_sort.stqa_world_sort {
     border-radius: 8px;
 }
 
-/* An icon beside words: both in one line of text, the icon set against the words' own line (so
-   they sit level whatever font the phone draws the words in), not two boxes centred apart */
-#stqa_home .stqa_h_filters button,
-#stqa_home .stqa_h_more button,
-#stqa_home .stqa_h_select {
-    display: inline-block;
-    gap: 0;
-    line-height: 32px;
-    text-align: center;
-}
-
-#stqa_home .stqa_h_more button {
-    display: block;
-    line-height: 40px;
-    text-align: start;
-}
-
-#stqa_home .stqa_h_search .stqa_h_select,
-#stqa_home .stqa_h_search label {
-    line-height: 38px;
-}
-
-#stqa_home :is(.stqa_h_filters button, .stqa_h_more button, .stqa_h_select) > i {
-    line-height: inherit;
-    vertical-align: baseline;
-}
-
-#stqa_home :is(.stqa_h_filters button, .stqa_h_more button) > i:first-child,
-#stqa_home .stqa_h_select > i:first-child {
-    margin-right: 6px;
-}
-
-#stqa_home .stqa_h_select > span {
-    display: inline-block;
-    vertical-align: top;
-    line-height: inherit;
-}
-
-#stqa_home .stqa_h_select > .fa-chevron-down {
-    margin-left: 6px;
+/* An icon beside words: each is centred as a box, but what is drawn in the box is not in its
+   middle (an icon font draws a little low; words sit where the phone's font puts them). How far
+   off each is drawn is measured (in the home's script) and taken back here, so the two sit level. */
+#stqa_home .stqa_h_tabs button,
+#stqa_home .stqa_h_filters button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
 }
 
 #stqa_home .stqa_h_tabs button {
-    display: inline-block;
-    line-height: 42px;
+    gap: 5px;
 }
 
-#stqa_home .stqa_h_tabs small {
-    margin-left: 4px;
+#stqa_home .stqa_h_select {
+    line-height: 1;
+}
+
+#stqa_home :is(.stqa_h_filters button, .stqa_h_more button, .stqa_h_select, .stqa_h_search label) > i {
+    transform: translateY(var(--stqa-icon-nudge, 0px));
+}
+
+#stqa_home :is(.stqa_h_filters button, .stqa_h_more button, .stqa_h_select, .stqa_h_tabs button) > span {
+    transform: translateY(var(--stqa-text-nudge, 0px));
+}
+
+#stqa_home .stqa_h_filters button > span,
+#stqa_home .stqa_h_more button > span {
+    display: inline-block;
 }
 
 /* ---- Character home: its own editor of a card's texts */
