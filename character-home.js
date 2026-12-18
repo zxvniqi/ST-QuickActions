@@ -28,8 +28,7 @@ export function applyCharacterHome() {
         if (list.parentElement === home) anchor.after(list);
     };
     const sync = () => {
-        if (!home.isConnected && !chat.querySelector(':scope > .welcomePanel')) return;
-        if (!atStartScreen() || !chat.querySelector(':scope > .welcomePanel')) {
+        if (!chat.querySelector(':scope > .welcomePanel') || !atStartScreen()) {
             restore();
             home.remove();
             showRecent = false;

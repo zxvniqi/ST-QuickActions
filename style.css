@@ -6135,6 +6135,14 @@ body:not(.stqa_chat_sort_on) .stqa_chat_sort.stqa_world_sort {
 #stqa_home #rm_print_characters_block > * { flex-shrink: 0; }
 #stqa_home #charListFixedTop, #stqa_home #rm_print_characters_pagination { flex-shrink: 0; }
 #stqa_home #character_search_bar { min-height: 36px; }
+#stqa_home #rm_button_search, #stqa_home #character_sort_order { min-height: 36px; }
+#stqa_home #rm_button_search { min-width: 36px; line-height: 36px; }
+#stqa_home .rm_tag_filter .tag, #stqa_home #rm_print_characters_pagination .paginationjs-pages li {
+    min-height: 36px;
+    min-width: 36px;
+    text-align: center;
+}
+#stqa_home #rm_print_characters_pagination .paginationjs { display: flex; flex-wrap: wrap; align-items: center; }
 #stqa_home #rm_button_bar, #stqa_home #rm_print_characters_pagination {
     display: flex;
     flex-wrap: wrap;
@@ -6153,10 +6161,16 @@ body:not(.charListGrid) #stqa_home .character_select {
 }
 body:not(.charListGrid) #stqa_home .character_select .avatar,
 body:not(.charListGrid) #stqa_home .character_select .avatar img {
-    width: 50px;
+    width: 50px !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
     height: 60px !important;
     max-height: 60px !important;
     object-fit: cover;
+}
+#stqa_home .character_select.is_fav .ch_name {
+    color: var(--SmartThemeBodyColor) !important;
+    font-weight: bold;
 }
 .stqa_home_tabs, .stqa_tools, .stqa_photo_bar {
     display: flex;

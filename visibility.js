@@ -92,7 +92,7 @@ export async function editVisibility() {
     if (!changed.length) return;
     async function commit(revert) {
         const ctx = SillyTavern.getContext();
-        if (isGenerating() || ctx.getCurrentChatId() !== id || ctx.chat.length !== original.length ||
+        if (!isOn('visibilityEditor') || isGenerating() || ctx.getCurrentChatId() !== id || ctx.chat.length !== original.length ||
             original.some((o, i) => ctx.chat[i] !== o.message || !!o.message.is_system !== (revert ? draft[i] : o.hidden))) {
             toastr.warning('채팅 상태가 바뀌었습니다. 다시 열어 주세요.', title);
             return;
@@ -105,7 +105,7 @@ export async function editVisibility() {
         }
         ctx.swipe?.refresh?.();
         await ctx.saveChat();
-        if (!revert && ctx.getCurrentChatId() === id) toastr.info(changed.length + '개 변경 · 누르면 되돌립니다.', title, { onclick: () => commit(true) });
+        if (!revert && SillyTavern.getContext().getCurrentChatId() === id) toastr.info(changed.length + '개 변경 · 누르면 되돌립니다.', title, { onclick: () => commit(true) });
     }
     await commit(false);
 }
