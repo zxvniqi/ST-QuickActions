@@ -6912,7 +6912,7 @@ body:not(.stqa_chat_sort_on) .stqa_chat_sort.stqa_world_sort {
     align-items: center;
     justify-content: center;
     box-sizing: border-box;
-    height: 34px;
+    height: 34px !important;
     margin: 0;
     padding: 0 8px;
     font-size: .9em;
@@ -6922,7 +6922,7 @@ body:not(.stqa_chat_sort_on) .stqa_chat_sort.stqa_world_sort {
 
 .stqa_note_row .menu_button.fa-trash {
     flex: none;
-    width: 38px;
+    width: 38px !important;
 }
 
 .stqa_note_row .stqa_note_off {
@@ -6931,7 +6931,7 @@ body:not(.stqa_chat_sort_on) .stqa_chat_sort.stqa_world_sort {
 }
 
 #stqa_note_copy .menu_button {
-    height: auto;
+    height: auto !important;
     min-height: 34px;
     padding: 4px 8px;
     white-space: normal;
@@ -6980,6 +6980,10 @@ body:not(.stqa_chat_sort_on) .stqa_chat_sort.stqa_world_sort {
     background: var(--stqa-tint);
     font-size: .9em;
     cursor: pointer;
+}
+
+#stqa_home .stqa_h_search .stqa_h_select {
+    flex: none;
 }
 
 #stqa_home .stqa_h_select span {
