@@ -418,12 +418,19 @@ async function renameBundle(part, group) {
 
 const panel = () => document.getElementById(PANEL_ID);
 
-/** One part's rows, by bundle (those in none first). */
+/** One part's rows in their order, a bundle standing where its first row is. */
 function drawRows(box, rows, part) {
-    const groups = new Map([['', []]]);
+    const groups = [];
+    const byName = new Map();
     for (const row of rows) {
-        groups.has(row.group) || groups.set(row.group, []);
-        groups.get(row.group).push(row);
+        if (!row.group) {
+            groups.push(['', [row]]);
+        } else if (byName.has(row.group)) {
+            byName.get(row.group).push(row);
+        } else {
+            byName.set(row.group, [row]);
+            groups.push([row.group, byName.get(row.group)]);
+        }
     }
     const closed = folded();
     const ticking = bundling?.part === part;
