@@ -677,10 +677,13 @@ export function openShared(from = null) {
         return;
     }
     // One thing open at a time: ST's menus by the input are shut (its own way of shutting them, a
-    // press anywhere else, never hears of a press on these buttons)
-    for (const id of ['extensionsMenu', 'options']) {
+    // press anywhere else, never hears of a press on these buttons). Each is shut by its own button,
+    // as by hand: ST remembers which are open, and one hidden behind its back takes two presses to
+    // open again. (The wand's own item pressed: ST is shutting that menu itself)
+    for (const [id, button] of [['extensionsMenu', 'extensionsMenuButton'], ['options', 'options_button']]) {
         const menu = document.getElementById(id);
-        menu && getComputedStyle(menu).display !== 'none' && $(menu).hide();
+        const shown = menu && getComputedStyle(menu).display !== 'none';
+        shown && !(from instanceof Element && from.closest(`#${id}`)) && document.getElementById(button)?.click();
     }
     const root = document.createElement('div');
     root.id = PANEL_ID;
