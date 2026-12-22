@@ -44,7 +44,9 @@ const FEATURE_BUTTONS = Object.freeze({ sharedPrompts: switchInShortcuts });
  * in the default order.
  */
 export function orderedFloatingButtons() {
-    const buttons = [...FLOATING_BUTTONS, ...extraButtons()];
+    // (With the window that hides, shows and deletes, that button is named and drawn for all of it)
+    const whole = isOn('visibilityEditor');
+    const buttons = [...FLOATING_BUTTONS.map(button => (whole && button.key === 'hideRange' ? { ...button, icon: 'fa-comment-slash', label: '메시지 숨기기·삭제' } : button)), ...extraButtons()];
     const keys = buttons.map(button => button.key);
     const order = (getSettings().floatingOrder ?? []).filter(key => keys.includes(key));
     keys.forEach((key, index) => {

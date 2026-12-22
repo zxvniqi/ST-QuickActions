@@ -8419,3 +8419,20 @@ dialog.popup.stqa_ed_dialog {
 .stqa_vis_bin i {
     opacity: .45;
 }
+
+/* The hiding window's buttons and number boxes: no line round them, a soft grey of the text's colour */
+.stqa_vis .stqa_vis_turn,
+.stqa_vis_range .stqa_vis_do .menu_button {
+    border: 0 !important;
+    border-radius: 9px;
+    background: color-mix(in srgb, var(--SmartThemeBodyColor) 11%, transparent) !important;
+    box-shadow: none !important;
+    filter: none !important;
+}
+
+.stqa_vis_range input.text_pole {
+    border: 0 !important;
+    border-radius: 9px;
+    background: color-mix(in srgb, var(--SmartThemeBodyColor) 6%, transparent) !important;
+    box-shadow: none !important;
+}
