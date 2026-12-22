@@ -39,7 +39,17 @@ export async function deleteCharacters(list) {
     }
     const deleteChats = Boolean(popup.inputResults?.get('stqa_home_delete_chats') ?? true);
     const { deleteCharacter } = await import('../../../../script.js');
-    return (await withOwnChatDeletes(() => deleteCharacter(list.map(character => character.avatar), { deleteChats }))) !== false;
+    const deleted = (await withOwnChatDeletes(() => deleteCharacter(list.map(character => character.avatar), { deleteChats }))) !== false;
+    // ST leaves an empty page after this: its start screen (which the home stands on) brought back
+    if (deleted && !ctx().getCurrentChatId()) {
+        try {
+            const screen = await import('../../../welcome-screen.js');
+            await screen.openWelcomeScreen({ force: true });
+        } catch (error) {
+            console.warn(`[${MODULE}] Start screen not brought back`, error);
+        }
+    }
+    return deleted;
 }
 
 /** Copies made of the characters; says how many. */
