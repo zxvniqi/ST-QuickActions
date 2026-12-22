@@ -1,5 +1,6 @@
 // The shortcut button's window for hiding messages, showing them again and deleting them. To start
-// with: numbers from … to … on one row, 숨기기 / 보이기 / 삭제 on the next (deleting asks first). A button at the top right turns the window into a list of
+// with: two rows, each with its own numbers from … to …: one to hide or show, one to delete (asked
+// about first). Their buttons are icons. A button at the top right turns the window into a list of
 // the messages (and back): 전체 / 숨김 / 보임 with their counts to see some of them, the eye on a
 // row flipping that message at once, the bin beside it deleting it, a tap on its text showing it in full.
 // Hidden: ST keeps the message in the chat but leaves it out of the prompt.
@@ -34,17 +35,22 @@ export async function openVisibility() {
             <input class="text_pole" type="number" inputmode="numeric" min="0" placeholder="0" data-end="from">
             <span>~</span>
             <input class="text_pole" type="number" inputmode="numeric" min="0" data-end="to">
+            <div class="stqa_vis_do">
+                <div class="menu_button" data-act="hide" title="숨기기"><i class="fa-solid fa-eye-slash"></i></div>
+                <div class="menu_button" data-act="show" title="보이기"><i class="fa-solid fa-eye"></i></div>
+            </div>
         </div>
-        <div class="stqa_vis_acts">
-            <div class="menu_button" data-act="hide">숨기기</div>
-            <div class="menu_button" data-act="show">보이기</div>
-            <div class="menu_button" data-act="delete">삭제</div>
+        <div class="stqa_vis_range">
+            <input class="text_pole" type="number" inputmode="numeric" min="0" placeholder="0" data-end="from">
+            <span>~</span>
+            <input class="text_pole" type="number" inputmode="numeric" min="0" data-end="to">
+            <div class="stqa_vis_do">
+                <div class="menu_button" data-act="delete" title="삭제"><i class="fa-solid fa-trash-can"></i></div>
+            </div>
         </div>
         <div class="stqa_vis_list" hidden><div class="stqa_vis_more"></div></div>`;
     const list = root.querySelector('.stqa_vis_list');
     const more = root.querySelector('.stqa_vis_more');
-    const from = root.querySelector('[data-end="from"]');
-    const to = root.querySelector('[data-end="to"]');
     let listing = false;
     let filter = 'all';
     let ids = [];
@@ -57,7 +63,10 @@ export async function openVisibility() {
         root.querySelector('.stqa_vis_count b').textContent = hidden;
         root.querySelector('.stqa_vis_count span').textContent = `/ ${chat.length}`;
         // (The numbers that can be written: fewer after a deletion)
-        from.max = to.max = to.placeholder = String(Math.max(0, last()));
+        for (const input of root.querySelectorAll('.stqa_vis_range input')) {
+            input.max = String(Math.max(0, last()));
+            input.dataset.end === 'to' && (input.placeholder = input.max);
+        }
         const counts = { all: chat.length, hidden, shown: chat.length - hidden };
         for (const button of root.querySelectorAll('[data-filter]')) {
             button.querySelector('b').textContent = counts[button.dataset.filter];
@@ -114,8 +123,7 @@ export async function openVisibility() {
         root.classList.toggle('stqa_vis_listing', listing);
         root.querySelector('.stqa_vis_count').hidden = listing;
         root.querySelector('.stqa_vis_filter').hidden = !listing;
-        root.querySelector('.stqa_vis_range').hidden = listing;
-        root.querySelector('.stqa_vis_acts').hidden = listing;
+        root.querySelectorAll('.stqa_vis_range').forEach(line => (line.hidden = listing));
         list.hidden = !listing;
         const turn = root.querySelector('.stqa_vis_turn');
         turn.querySelector('i').className = `fa-solid ${listing ? 'fa-hashtag' : 'fa-list'}`;
@@ -178,6 +186,8 @@ export async function openVisibility() {
             filter = chosen;
             redraw();
         } else if (act) {
+            // The numbers of the row the button is on
+            const [from, to] = event.target.closest('.stqa_vis_range').querySelectorAll('input');
             const numbers = [from.value.trim() === '' ? 0 : Number(from.value), to.value.trim() === '' ? last() : Number(to.value)];
             if (!chat.length || !numbers.every(number => Number.isInteger(number) && number >= 0 && number <= last())) {
                 toastr.info(chat.length ? `0 ~ ${last()} 사이 번호로 적어 주세요.` : '메시지가 없습니다.', TITLE);
