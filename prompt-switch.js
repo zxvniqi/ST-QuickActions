@@ -778,7 +778,7 @@ function mountPlaceButtons() {
     if (on && where === 'input' && !input) {
         const button = document.createElement('div');
         button.id = INPUT_BUTTON;
-        button.className = 'fa-solid fa-toggle-on interactable';
+        button.className = 'fa-solid stqa_icon_cards interactable';
         button.title = NAME;
         button.tabIndex = 0;
         button.addEventListener('click', press);
@@ -792,7 +792,7 @@ function mountPlaceButtons() {
         item.id = WAND_BUTTON;
         item.className = 'list-group-item flex-container flexGap5 interactable';
         item.tabIndex = 0;
-        item.innerHTML = `<div class="fa-fw fa-solid fa-toggle-on extensionsMenuExtensionButton"></div><span>${NAME}</span>`;
+        item.innerHTML = `<div class="fa-fw fa-solid stqa_icon_cards extensionsMenuExtensionButton"></div><span>${NAME}</span>`;
         item.addEventListener('click', () => openShared(document.getElementById('extensionsMenuButton')));
         document.getElementById('extensionsMenu')?.append(item);
     } else if (wand && !(on && where === 'wand')) {

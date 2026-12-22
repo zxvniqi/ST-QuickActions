@@ -187,7 +187,7 @@ const ICONS = Object.freeze({
     characterHome: 'fa-house',
     visibilityEditor: 'fa-eye',
     chatPhoto: 'fa-image-portrait',
-    sharedPrompts: 'fa-toggle-on',
+    sharedPrompts: 'stqa_icon_cards',
     noteSlots: 'fa-book',
     runnerReplace: 'fa-code',
     selectionTools: 'fa-i-cursor', swipeList: 'fa-layer-group', emptyReplyDelete: 'fa-rotate', keepStatusPanels: 'fa-wand-magic-sparkles',

@@ -32,7 +32,7 @@ const FLOATING_BUTTONS = Object.freeze([
     { key: 'bottom', icon: 'fa-angles-down', label: '맨 아래로' },
     { key: 'hideRange', icon: 'fa-eye-slash', label: '메시지 범위 숨기기' },
     { key: 'names', icon: 'fa-id-badge', label: '이름 바꾸기' },
-    { key: 'sharedPrompts', icon: 'fa-toggle-on', label: '프롬프트 스위치' },
+    { key: 'sharedPrompts', icon: 'stqa_icon_cards', label: '프롬프트 스위치' },
 ]);
 
 // Buttons that belong to a feature with a switch of its own: there only while that feature puts them there

@@ -8293,3 +8293,15 @@ dialog.popup.stqa_ed_dialog {
     width: 100%;
     margin: 6px 0 0;
 }
+
+/* The prompt switch's icon: two cards, one over the other (drawn, in the text's colour and size) */
+.stqa_icon_cards::before {
+    content: '';
+    display: inline-block;
+    width: 1em;
+    height: 1em;
+    vertical-align: -0.125em;
+    background: currentColor;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='2 2 20 20'%3E%3Crect x='8' y='3' width='13' height='13' rx='3.5' opacity='.45'/%3E%3Crect x='3' y='8' width='13' height='13' rx='3.5'/%3E%3C/svg%3E") center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='2 2 20 20'%3E%3Crect x='8' y='3' width='13' height='13' rx='3.5' opacity='.45'/%3E%3Crect x='3' y='8' width='13' height='13' rx='3.5'/%3E%3C/svg%3E") center / contain no-repeat;
+}
