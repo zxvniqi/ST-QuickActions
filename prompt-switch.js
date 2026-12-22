@@ -9,7 +9,6 @@
 // picked item off. 묶기: rows ticked and given one name are shown under it as a bundle that folds.
 import { MODULE, getSettings, isOn } from './settings.js';
 import { isGenerating } from './util.js';
-import { picture } from './icons.js';
 import { quickSwitches } from './prompt-toggle-sets.js';
 
 const ctx = () => SillyTavern.getContext();
@@ -206,7 +205,7 @@ async function pickItems({ title, hint, ok, presets, ticked = [], listOf }) {
     root.innerHTML = `
         <h3></h3>
         <div class="stqa_switch_hint"></div>
-        <label class="stqa_switch_from"><span>${picture('file')}프롬프트</span><select class="text_pole" data-field="preset"></select></label>
+        <label class="stqa_switch_from"><span><i class="fa-solid fa-file-lines"></i> 프롬프트</span><select class="text_pole" data-field="preset"></select></label>
         <input class="text_pole" type="search" placeholder="찾기">
         <div class="stqa_switch_count"></div>
         <div class="stqa_switch_list"></div>`;
@@ -444,7 +443,7 @@ function drawRows(box, rows, part) {
             const head = document.createElement('div');
             head.className = 'stqa_switch_group';
             head.dataset.group = key;
-            head.innerHTML = `${picture(shut ? 'right' : 'down')}<span></span><small></small>`;
+            head.innerHTML = `<i class="fa-solid ${shut ? 'fa-chevron-right' : 'fa-chevron-down'}"></i><span></span><small></small>`;
             head.querySelector('span').textContent = group;
             head.querySelector('small').textContent = `${list.filter(row => row.on).length} / ${list.length}`;
             box.append(head);
@@ -692,7 +691,7 @@ export function openShared(from = null) {
             </div>
             <div class="stqa_switch_part" data-part="pin">
                 <div class="stqa_switch_title">
-                    <label class="stqa_switch_preset" title="프롬프트 바꾸기"><span></span>${picture('down')}<select></select></label>
+                    <label class="stqa_switch_preset" title="프롬프트 바꾸기"><span></span><i class="fa-solid fa-chevron-down"></i><select></select></label>
                     <div class="stqa_switch_tools">
                         <div class="menu_button" data-act="pin">고르기</div>
                         <div class="menu_button" data-act="bundle">묶기</div>

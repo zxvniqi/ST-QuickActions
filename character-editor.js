@@ -1,7 +1,7 @@
 // A character edited from the home without opening it (ST's own editor edits only the character it
-// is on, which has its chat open). Laid out like ST's: the picture with its buttons, tags, the
-// creator's notes, description, first message, then the advanced definitions; what is typed is
-// saved by itself a moment later, as in ST. The card is read from and written to the server, only
+// is on, which has its chat open). A full sheet: the picture, name and tags; a row of things to do
+// with the card; description; the first messages (the card's own and its further ones, by number);
+// then what is less often touched, folded. What is typed is saved by itself a moment later, as in ST. The card is read from and written to the server, only
 // what changed being sent; ST's own copy of it is brought up to date when the window closes.
 import { MODULE } from './settings.js';
 import { escapeHtml } from './util.js';
@@ -103,54 +103,59 @@ function mergeInto(target, source) {
 
 const area = (key, label, rows, placeholder = '') => `
     <div class="stqa_ed_field">
-        <div class="stqa_ed_label"><span>${label}</span><div class="editor_maximize stqa_ed_big" data-for="stqa_ed_${key}" title="크게 쓰기">${picture('expand')}</div><small data-count="${key}"></small></div>
+        <div class="stqa_ed_label"><span>${label}</span><small data-count="${key}"></small><div class="editor_maximize stqa_ed_big" data-for="stqa_ed_${key}" title="크게 쓰기">${picture('expand')}</div></div>
         <textarea id="stqa_ed_${key}" class="text_pole mdHotkeys" rows="${rows}" data-field="${key}" placeholder="${placeholder}"></textarea>
     </div>`;
-const drawer = (title, inside, name = '') => `
-    <div class="inline-drawer stqa_ed_drawer"${name ? ` data-drawer="${name}"` : ''}>
-        <div class="inline-drawer-toggle inline-drawer-header"><b>${title}</b><div class="inline-drawer-icon fa-solid fa-circle-chevron-down down"></div></div>
-        <div class="inline-drawer-content">${inside}</div>
+const fold = (title, inside) => `
+    <div class="stqa_ed_fold">
+        <div class="stqa_ed_fold_head" data-act="fold"><span>${title}</span>${picture('down')}</div>
+        <div class="stqa_ed_fold_body" hidden>${inside}</div>
     </div>`;
-const tool = (act, icon, title) => `<div class="menu_button stqa_ed_tool" data-act="${act}" title="${title}">${picture(icon)}</div>`;
+const act = (name, icon, label) => `<div class="stqa_ed_act" data-act="${name}">${picture(icon)}<span>${label}</span></div>`;
 
 const LAYOUT = `
-    <div class="stqa_ed_bar"><b>캐릭터 편집</b><small></small><div class="stqa_ed_close" data-act="close" title="닫기">${picture('close')}</div></div>
+    <div class="stqa_ed_bar"><div class="stqa_ed_close" data-act="close" title="닫기">${picture('close')}</div><small></small></div>
     <div class="stqa_ed_scroll">
-        <div class="stqa_ed_top">
+        <div class="stqa_ed_hero">
             <div class="stqa_ed_picture" data-act="picture" title="사진 바꾸기"><img alt=""><span>${picture('camera')}</span></div>
             <div class="stqa_ed_who">
                 <div class="stqa_ed_name" data-act="rename" title="이름 바꾸기"><strong></strong>${picture('pen')}</div>
                 <small class="stqa_ed_total"></small>
-                <div class="stqa_ed_tools">
-                    ${tool('star', 'star', '즐겨찾기')}${tool('world', 'world', '로어북')}${tool('export', 'upload', '내보내기')}${tool('copy', 'copy', '복제')}${tool('delete', 'trash', '삭제')}
-                </div>
+                <div class="stqa_ed_tags" data-act="tags" title="태그"></div>
             </div>
         </div>
-        <div class="stqa_ed_tags" data-act="tags" title="태그"></div>
-        ${drawer('제작자 노트', area('creator_notes', '제작자 노트', 6))}
-        ${area('description', '설명', 11, '캐릭터의 겉모습과 성격')}
-        ${area('first_mes', '첫 메시지', 9, '새 채팅을 여는 캐릭터의 첫 메시지')}
-        ${drawer('추가 첫 메시지 <span class="stqa_ed_greet_count"></span>', `<div class="stqa_ed_greetings"></div><div class="menu_button stqa_ed_add" data-act="greeting">${picture('plus')}<span>추가</span></div>`, 'greetings')}
-        ${drawer('고급 정의', `
-            ${area('personality', '성격 요약', 4)}
-            ${area('scenario', '시나리오', 4)}
-            ${area('note_prompt', '캐릭터 노트', 4)}
-            <div class="stqa_ed_pair">
-                <label><span>깊이</span><input class="text_pole" type="number" min="0" max="9999" inputmode="numeric" data-field="note_depth"></label>
-                <label><span>역할</span><select class="text_pole" data-field="note_role">${ROLES.map(([id, name]) => `<option value="${id}">${name}</option>`).join('')}</select></label>
-            </div>
-            ${area('mes_example', '예시 대화', 7, '&lt;START&gt;')}
-            <div class="stqa_ed_field">
-                <div class="stqa_ed_label"><span>그룹 채팅에서 말하는 정도</span><small data-talk></small></div>
-                <input type="range" min="0" max="1" step="0.05" data-field="talkativeness">
-            </div>`)}
-        ${drawer('프롬프트 덮어쓰기', `${area('system_prompt', '메인 프롬프트', 4)}${area('post_history_instructions', '채팅 기록 뒤 지시문', 4)}`)}
-        ${drawer('카드 정보', `
-            <div class="stqa_ed_pair">
-                <label><span>제작자</span><input class="text_pole" data-field="creator"></label>
-                <label><span>버전</span><input class="text_pole" data-field="character_version"></label>
-            </div>
-            <div class="stqa_ed_field"><div class="stqa_ed_label"><span>카드에 넣을 태그 (쉼표로 나눔)</span></div><input class="text_pole" data-field="tags"></div>`)}
+        <div class="stqa_ed_acts">
+            ${act('star', 'star', '즐겨찾기')}${act('world', 'world', '로어북')}${act('export', 'upload', '내보내기')}${act('copy', 'copy', '복제')}${act('delete', 'trash', '삭제')}
+        </div>
+        ${area('description', '설명', 10, '캐릭터의 겉모습과 성격')}
+        <div class="stqa_ed_field">
+            <div class="stqa_ed_label"><span>첫 메시지</span><small data-count="first"></small><div class="editor_maximize stqa_ed_big" data-for="stqa_ed_first" title="크게 쓰기">${picture('expand')}</div></div>
+            <div class="stqa_ed_pager"></div>
+            <textarea id="stqa_ed_first" class="text_pole mdHotkeys" rows="9" placeholder="새 채팅을 여는 캐릭터의 첫 메시지"></textarea>
+        </div>
+        <div class="stqa_ed_folds">
+            ${fold('제작자 노트', area('creator_notes', '제작자 노트', 6))}
+            ${fold('고급 정의', `
+                ${area('personality', '성격 요약', 4)}
+                ${area('scenario', '시나리오', 4)}
+                ${area('note_prompt', '캐릭터 노트', 4)}
+                <div class="stqa_ed_pair">
+                    <label><span>깊이</span><input class="text_pole" type="number" min="0" max="9999" inputmode="numeric" data-field="note_depth"></label>
+                    <label><span>역할</span><select class="text_pole" data-field="note_role">${ROLES.map(([id, name]) => `<option value="${id}">${name}</option>`).join('')}</select></label>
+                </div>
+                ${area('mes_example', '예시 대화', 7, '&lt;START&gt;')}
+                <div class="stqa_ed_field">
+                    <div class="stqa_ed_label"><span>그룹 채팅에서 말하는 정도</span><small data-talk></small></div>
+                    <input type="range" min="0" max="1" step="0.05" data-field="talkativeness">
+                </div>`)}
+            ${fold('프롬프트 덮어쓰기', `${area('system_prompt', '메인 프롬프트', 4)}${area('post_history_instructions', '채팅 기록 뒤 지시문', 4)}`)}
+            ${fold('카드 정보', `
+                <div class="stqa_ed_pair">
+                    <label><span>제작자</span><input class="text_pole" data-field="creator"></label>
+                    <label><span>버전</span><input class="text_pole" data-field="character_version"></label>
+                </div>
+                <div class="stqa_ed_field"><div class="stqa_ed_label"><span>카드에 넣을 태그 (쉼표로 나눔)</span></div><input class="text_pole" data-field="tags"></div>`)}
+        </div>
     </div>`;
 
 /** The editor for one character (its avatar file); resolves when it is closed. */
@@ -168,7 +173,10 @@ export async function editCharacterCard(startAvatar) {
     root.innerHTML = LAYOUT;
     const find = selector => root.querySelector(selector);
     const mine = () => ctx().characters.find(character => character.avatar === avatar);
-    const greetings = [...(card.data?.alternate_greetings ?? [])].map(String);
+    // The first messages: the card's own, then its further ones; one of them is shown at a time
+    const firsts = [String(KEPT.first_mes.read(card) ?? ''), ...(card.data?.alternate_greetings ?? []).map(String)];
+    const first = find('#stqa_ed_first');
+    let shown = 0;
     let popup = null;
     let gone = false;
     let touched = false;
@@ -211,17 +219,19 @@ export async function editCharacterCard(startAvatar) {
     const counts = new Map();
     const countTimers = new Map();
     const SENT = ['description', 'personality', 'scenario', 'first_mes', 'mes_example', 'note_prompt'];
-    async function count(key, text) {
+    async function count(key, text, label = key) {
         const tokens = text ? await ctx().getTokenCountAsync(text) : 0;
         counts.set(key, tokens);
-        const label = find(`[data-count="${key}"]`);
-        label && (label.textContent = `토큰 ${tokens.toLocaleString()}`);
+        const shownAt = find(`[data-count="${label}"]`);
+        shownAt && (shownAt.textContent = tokens.toLocaleString());
         find('.stqa_ed_total').textContent = `토큰 ${SENT.reduce((sum, one) => sum + (counts.get(one) ?? 0), 0).toLocaleString()}`;
     }
-    function countSoon(key, text) {
-        clearTimeout(countTimers.get(key));
-        countTimers.set(key, setTimeout(() => count(key, text).catch(() => {}), COUNT_AFTER));
+    function countSoon(key, text, label = key) {
+        clearTimeout(countTimers.get(label));
+        countTimers.set(label, setTimeout(() => count(key, text, label).catch(() => {}), COUNT_AFTER));
     }
+    // (Only the card's own first message is sent with every chat: the further ones are counted, not summed)
+    const firstKey = () => (shown ? 'first_other' : 'first_mes');
 
     // --- the parts that are not plain fields
     function drawHead() {
@@ -246,18 +256,16 @@ export async function editCharacterCard(startAvatar) {
         }));
         box.insertAdjacentHTML('beforeend', `<span class="stqa_ed_tag_add">${picture('plus')}${own.length ? '' : '<em>태그</em>'}</span>`);
     }
-    function drawGreetings() {
-        find('.stqa_ed_greet_count').textContent = greetings.length || '';
-        find('.stqa_ed_greetings').replaceChildren(...greetings.map((text, index) => {
-            const block = document.createElement('div');
-            block.className = 'stqa_ed_field';
-            block.innerHTML = `
-                <div class="stqa_ed_label"><span>#${index + 1}</span><div class="editor_maximize stqa_ed_big" data-for="stqa_ed_greeting_${index}" title="크게 쓰기">${picture('expand')}</div><small class="stqa_ed_remove" data-act="greeting-off" data-index="${index}" title="지우기">${picture('trash')}</small></div>
-                <textarea id="stqa_ed_greeting_${index}" class="text_pole mdHotkeys" rows="6" data-greeting="${index}"></textarea>`;
-            block.querySelector('textarea').value = text;
-            return block;
-        }));
+    /** The row of numbers over the first message: one for each, + for another, a bin for the one shown (not the card's own). */
+    function drawPager() {
+        const pager = find('.stqa_ed_pager');
+        pager.innerHTML = `${firsts.map((_, index) => `<div class="stqa_ed_page${index === shown ? ' stqa_ed_page_on' : ''}" data-act="first" data-index="${index}">${index + 1}</div>`).join('')}
+            <div class="stqa_ed_page stqa_ed_page_add" data-act="first-add" title="첫 메시지 추가">${picture('plus')}</div>
+            ${shown ? `<div class="stqa_ed_page_off" data-act="first-off" title="이 첫 메시지 지우기">${picture('trash')}</div>` : ''}`;
+        first.value = firsts[shown];
+        count(firstKey(), first.value, 'first').catch(() => {});
     }
+    const saveFirsts = () => change('alternate_greetings', firsts.slice(1));
 
     // --- fields
     for (const field of root.querySelectorAll('[data-field]')) {
@@ -265,20 +273,23 @@ export async function editCharacterCard(startAvatar) {
         field.value = KEPT[key].read(card) ?? '';
         field.matches('textarea') && count(key, field.value).catch(() => {});
     }
+    counts.set('first_mes', 0);
+    count('first_mes', firsts[0], 'first').catch(() => {});
     const showTalk = () => (find('[data-talk]').textContent = `${Math.round(Number(find('[data-field="talkativeness"]').value) * 100)}%`);
     showTalk();
     drawHead();
     drawTags();
-    drawGreetings();
+    drawPager();
     // (jQuery's own listener: ST's big-writing window tells of its changes through jQuery only)
-    $(root).on('input change', '[data-field], [data-greeting]', (event) => {
+    $(root).on('input change', '[data-field], #stqa_ed_first', (event) => {
         const field = event.target;
         if (event.type === 'change' && !field.matches('select')) {
             return;
         }
-        if (field.dataset.greeting !== undefined) {
-            greetings[Number(field.dataset.greeting)] = field.value;
-            change('alternate_greetings', [...greetings]);
+        if (field === first) {
+            firsts[shown] = first.value;
+            shown ? saveFirsts() : change('first_mes', first.value);
+            countSoon(firstKey(), first.value, 'first');
             return;
         }
         change(field.dataset.field, field.value);
@@ -418,19 +429,30 @@ export async function editCharacterCard(startAvatar) {
                 await popup.completeAffirmative();
             }
         },
-        greeting: () => {
-            greetings.push('');
-            drawGreetings();
-            find('.stqa_ed_greetings > :last-child textarea').focus();
+        fold: (target) => {
+            const body = target.nextElementSibling;
+            body.hidden = !body.hidden;
+            target.parentElement.classList.toggle('stqa_ed_open', !body.hidden);
         },
-        'greeting-off': async (target) => {
-            const index = Number(target.dataset.index);
-            if (greetings[index].trim() && !await Popup.show.confirm('추가 첫 메시지 삭제', escapeHtml(greetings[index].slice(0, 120)))) {
+        first: (target) => {
+            shown = Number(target.dataset.index);
+            drawPager();
+        },
+        'first-add': () => {
+            firsts.push('');
+            shown = firsts.length - 1;
+            saveFirsts();
+            drawPager();
+            first.focus();
+        },
+        'first-off': async () => {
+            if (!shown || (firsts[shown].trim() && !await Popup.show.confirm(`첫 메시지 ${shown + 1} 삭제`, escapeHtml(firsts[shown].slice(0, 120))))) {
                 return;
             }
-            greetings.splice(index, 1);
-            drawGreetings();
-            change('alternate_greetings', [...greetings]);
+            firsts.splice(shown, 1);
+            shown = Math.min(shown, firsts.length - 1);
+            saveFirsts();
+            drawPager();
         },
     };
     let acting = false;

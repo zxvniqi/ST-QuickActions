@@ -7,7 +7,6 @@ import * as filters from '../../../filters.js';
 import * as utils from '../../../utils.js';
 import * as mods from '../../../RossAscends-mods.js';
 import { onlyOwnChanges } from './mutations.js';
-import { picture } from './icons.js';
 
 const TITLE = '편의성 모음';
 const LIST = '#rm_print_characters_block';
@@ -190,8 +189,8 @@ export async function openTagPopup(avatars = []) {
     const manage = !avatars.length;
     let editing = manage;
     content.innerHTML = `
-        <div class="stqa_tag_head"><h3></h3><div class="menu_button menu_button_icon stqa_tag_mode">${picture('palette')}<span>색·이름</span></div></div>
-        <div class="stqa_tag_new"><input class="text_pole" type="search" maxlength="25" placeholder="찾기 · 새 태그 이름"><div class="menu_button menu_button_icon" title="이 이름으로 새 태그">${picture('plus')}<span>새 태그</span></div></div>
+        <div class="stqa_tag_head"><h3></h3><div class="menu_button menu_button_icon stqa_tag_mode"><i class="fa-solid fa-palette"></i><span>색·이름</span></div></div>
+        <div class="stqa_tag_new"><input class="text_pole" type="search" maxlength="25" placeholder="찾기 · 새 태그 이름"><div class="menu_button menu_button_icon" title="이 이름으로 새 태그"><i class="fa-solid fa-plus"></i><span>새 태그</span></div></div>
         <div class="stqa_tag_chips"></div>`;
     content.querySelector('h3').textContent = manage ? '태그 관리' : avatars.length > 1 ? `태그 · ${avatars.length}명` : `태그 · ${SillyTavern.getContext().characters.find(c => c.avatar === avatars[0])?.name ?? ''}`;
     const mode = content.querySelector('.stqa_tag_mode');
@@ -211,7 +210,7 @@ export async function openTagPopup(avatars = []) {
             const given = count(tag);
             const chip = document.createElement('div');
             chip.className = `stqa_tag_chip${avatars.length && given === avatars.length ? ' stqa_active' : given ? ' stqa_partial' : ''}`;
-            chip.innerHTML = `${picture(editing ? 'pen' : 'check')}<span></span>`;
+            chip.innerHTML = `<i class="fa-solid ${editing ? 'fa-pen' : 'fa-check'}"></i><span></span>`;
             chip.querySelector('span').textContent = tag.name;
             paintTagChip(chip, tag);
             chip.addEventListener('click', async () => {
