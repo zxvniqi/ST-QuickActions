@@ -629,7 +629,10 @@ const OUTSIDE_EVENTS = Object.freeze(['pointerdown', 'wheel', 'touchmove']);
 function onOutside(event) {
     const target = event.target instanceof Element ? event.target : null;
     const root = panel();
-    if (!root || root.contains(target) || opener?.contains(target) || target?.closest('dialog, #toast-container')) {
+    // (Its own button shuts it by being pressed. The wand it may stand over is not that: pressed, it
+    // opens its menu, and the card goes)
+    const ownButton = opener?.id !== 'extensionsMenuButton' && opener?.contains(target);
+    if (!root || root.contains(target) || ownButton || target?.closest('dialog, #toast-container')) {
         return;
     }
     // (Its own button closes it by being pressed; a window of its own is open: left as it is)
@@ -672,6 +675,12 @@ export function openShared(from = null) {
     const form = document.getElementById('send_form');
     if (!isOn('sharedPrompts') || !form) {
         return;
+    }
+    // One thing open at a time: ST's menus by the input are shut (its own way of shutting them, a
+    // press anywhere else, never hears of a press on these buttons)
+    for (const id of ['extensionsMenu', 'options']) {
+        const menu = document.getElementById(id);
+        menu && getComputedStyle(menu).display !== 'none' && $(menu).hide();
     }
     const root = document.createElement('div');
     root.id = PANEL_ID;

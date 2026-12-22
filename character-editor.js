@@ -6,7 +6,7 @@
 import { MODULE } from './settings.js';
 import { escapeHtml } from './util.js';
 import { picture } from './icons.js';
-import { isFav, toggleFav, openTagPopup } from './char-list-tools.js';
+import { isFav, toggleFav, openTagPopup, paintTagChip } from './char-list-tools.js';
 import { withOwnChatDeletes } from './message-trash.js';
 
 const ctx = () => SillyTavern.getContext();
@@ -114,7 +114,7 @@ const fold = (title, inside) => `
 const act = (name, icon, label) => `<div class="stqa_ed_act" data-act="${name}">${picture(icon)}<span>${label}</span></div>`;
 
 const LAYOUT = `
-    <div class="stqa_ed_bar"><div class="stqa_ed_close" data-act="close" title="닫기">${picture('close')}</div><small></small></div>
+    <div class="stqa_ed_bar"><small></small><div class="stqa_ed_close" data-act="close" title="닫기">${picture('close')}</div></div>
     <div class="stqa_ed_scroll">
         <div class="stqa_ed_hero">
             <div class="stqa_ed_picture" data-act="picture" title="사진 바꾸기"><img alt=""><span>${picture('camera')}</span></div>
@@ -251,7 +251,8 @@ export async function editCharacterCard(startAvatar) {
         box.replaceChildren(...own.map((tag) => {
             const chip = document.createElement('span');
             chip.textContent = tag.name;
-            tag.color && (chip.style.borderColor = tag.color);
+            // Filled with its colour, as in the tag window (none of its own: a soft one)
+            tag.color ? paintTagChip(chip, tag) : chip.classList.add('stqa_ed_tag_plain');
             return chip;
         }));
         box.insertAdjacentHTML('beforeend', `<span class="stqa_ed_tag_add">${picture('plus')}${own.length ? '' : '<em>태그</em>'}</span>`);

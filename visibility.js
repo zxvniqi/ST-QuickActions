@@ -1,5 +1,5 @@
-// The shortcut button's window for hiding messages and showing them again. One row to start with:
-// numbers from … to …, 숨기기, 보이기. A button at the top right turns the window into a list of
+// The shortcut button's window for hiding messages, showing them again and deleting them. One row
+// to start with: numbers from … to …, 숨기기, 보이기, a bin (asked about first). A button at the top right turns the window into a list of
 // the messages (and back): 전체 / 숨김 / 보임 with their counts to see some of them, the eye on a
 // row flipping that message at once, a tap on its text showing it in full.
 // Hidden: ST keeps the message in the chat but leaves it out of the prompt.
@@ -21,21 +21,22 @@ export async function openVisibility() {
         return;
     }
     const chatId = context.getCurrentChatId();
-    const last = chat.length - 1;
+    const last = () => chat.length - 1;
     const root = document.createElement('div');
     root.className = 'stqa_vis';
     root.innerHTML = `
         <div class="stqa_vis_head">
-            <div class="stqa_vis_count"><i class="fa-solid fa-eye-slash"></i><b></b><span>/ ${chat.length}</span></div>
+            <div class="stqa_vis_count"><i class="fa-solid fa-eye-slash"></i><b></b><span></span></div>
             <div class="stqa_vis_filter" hidden>${FILTERS.map(([id, name]) => `<div data-filter="${id}">${name}<b></b></div>`).join('')}</div>
             <div class="menu_button menu_button_icon stqa_vis_turn"><i class="fa-solid"></i><span></span></div>
         </div>
         <div class="stqa_vis_range">
-            <input class="text_pole" type="number" inputmode="numeric" min="0" max="${last}" placeholder="0" data-end="from">
+            <input class="text_pole" type="number" inputmode="numeric" min="0" placeholder="0" data-end="from">
             <span>~</span>
-            <input class="text_pole" type="number" inputmode="numeric" min="0" max="${last}" placeholder="${last}" data-end="to">
+            <input class="text_pole" type="number" inputmode="numeric" min="0" data-end="to">
             <div class="menu_button" data-act="hide">숨기기</div>
             <div class="menu_button" data-act="show">보이기</div>
+            <div class="menu_button stqa_vis_bin" data-act="delete" title="삭제"><i class="fa-solid fa-trash-can"></i></div>
         </div>
         <div class="stqa_vis_list" hidden><div class="stqa_vis_more"></div></div>`;
     const list = root.querySelector('.stqa_vis_list');
@@ -52,6 +53,9 @@ export async function openVisibility() {
     const showCount = () => {
         const hidden = chat.filter(message => message.is_system).length;
         root.querySelector('.stqa_vis_count b').textContent = hidden;
+        root.querySelector('.stqa_vis_count span').textContent = `/ ${chat.length}`;
+        // (The numbers that can be written: fewer after a deletion)
+        from.max = to.max = to.placeholder = String(Math.max(0, last()));
         const counts = { all: chat.length, hidden, shown: chat.length - hidden };
         for (const button of root.querySelectorAll('[data-filter]')) {
             button.querySelector('b').textContent = counts[button.dataset.filter];
@@ -120,8 +124,9 @@ export async function openVisibility() {
         }
     }
 
-    /** Messages from one number to another hidden or shown (ST's own commands, which save the chat). */
-    async function setHidden(start, end, hidden) {
+    /** Messages from one number to another hidden, shown or deleted (ST's own commands, which save the chat). */
+    const setHidden = (start, end, hidden) => run(hidden ? 'hide' : 'unhide', start, end);
+    async function run(command, start, end) {
         if (busy) {
             return false;
         }
@@ -135,7 +140,7 @@ export async function openVisibility() {
         }
         busy = true;
         try {
-            await SillyTavern.getContext().executeSlashCommandsWithOptions(`/${hidden ? 'hide' : 'unhide'} ${start}-${end}`);
+            await SillyTavern.getContext().executeSlashCommandsWithOptions(`/${command} ${start}-${end}`);
             return true;
         } catch (error) {
             console.error(`[${MODULE}] Hiding messages failed`, error);
@@ -143,7 +148,8 @@ export async function openVisibility() {
             return false;
         } finally {
             busy = false;
-            list.querySelectorAll('.stqa_vis_row').forEach(paint);
+            // (Deleted: the numbers after them are other messages now, so the list is made again)
+            command === 'cut' && listing ? redraw() : list.querySelectorAll('.stqa_vis_row').forEach(paint);
             showCount();
         }
     }
@@ -159,13 +165,19 @@ export async function openVisibility() {
             filter = chosen;
             redraw();
         } else if (act) {
-            const numbers = [from.value.trim() === '' ? 0 : Number(from.value), to.value.trim() === '' ? last : Number(to.value)];
-            if (!numbers.every(number => Number.isInteger(number) && number >= 0 && number <= last)) {
-                toastr.info(`0 ~ ${last} 사이 번호로 적어 주세요.`, TITLE);
+            const numbers = [from.value.trim() === '' ? 0 : Number(from.value), to.value.trim() === '' ? last() : Number(to.value)];
+            if (!chat.length || !numbers.every(number => Number.isInteger(number) && number >= 0 && number <= last())) {
+                toastr.info(chat.length ? `0 ~ ${last()} 사이 번호로 적어 주세요.` : '메시지가 없습니다.', TITLE);
                 return;
             }
             const [start, end] = [Math.min(...numbers), Math.max(...numbers)];
-            if (await setHidden(start, end, act === 'hide')) {
+            if (act === 'delete') {
+                // Asked first, with what it is: nothing is deleted by a slip of the finger
+                if (await Popup.show.confirm(`#${start} ~ #${end} 삭제`, `메시지 ${end - start + 1}개`) && await run('cut', start, end)) {
+                    from.value = to.value = '';
+                    toastr.info(`#${start} ~ #${end}를 지웠습니다.`, TITLE);
+                }
+            } else if (await setHidden(start, end, act === 'hide')) {
                 toastr.info(`#${start} ~ #${end}를 ${act === 'hide' ? '숨겼습니다' : '다시 보이게 했습니다'}.`, TITLE);
             }
         } else if (row) {

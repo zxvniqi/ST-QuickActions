@@ -95,7 +95,7 @@ function tagsChanged() {
     context.printCharactersDebounced?.();
 }
 
-function paintTagChip(chip, tag) {
+export function paintTagChip(chip, tag) {
     chip.style.setProperty('--stqa_tag_color', tag.color || 'var(--SmartThemeBorderColor)');
     chip.style.setProperty('--stqa_tag_fill', tag.color || 'var(--SmartThemeBodyColor)');
     // (No text colour of its own: dark on a light fill, light on a dark one)

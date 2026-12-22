@@ -8305,3 +8305,50 @@ dialog.popup.stqa_ed_dialog {
     -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='2 2 20 20'%3E%3Crect x='8' y='3' width='13' height='13' rx='3.5' opacity='.45'/%3E%3Crect x='3' y='8' width='13' height='13' rx='3.5'/%3E%3C/svg%3E") center / contain no-repeat;
     mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='2 2 20 20'%3E%3Crect x='8' y='3' width='13' height='13' rx='3.5' opacity='.45'/%3E%3Crect x='3' y='8' width='13' height='13' rx='3.5'/%3E%3C/svg%3E") center / contain no-repeat;
 }
+
+/* The hiding window's bin: an icon as tall as the buttons beside it */
+.stqa_vis_range .stqa_vis_bin {
+    width: 30px;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+/* The editor's bar: what was saved at the left, the ✕ at the right */
+.stqa_ed_bar {
+    padding: 0 4px 0 18px;
+}
+
+/* A character's tags in the editor: filled with the tag's own colour */
+.stqa_ed_tags > span:not(.stqa_ed_tag_add) {
+    border-color: transparent;
+    background: var(--stqa_tag_fill);
+    color: var(--stqa_tag_text);
+}
+
+.stqa_ed_tags > span.stqa_ed_tag_plain {
+    background: color-mix(in srgb, var(--SmartThemeBodyColor) 13%, transparent);
+    color: inherit;
+}
+
+/* The QR input window's tools: the icon alone (no box round it), all drawn to one size */
+.popup-controls .stqa_qr_tools .stqa_qr_btn {
+    width: 34px !important;
+    height: 34px;
+    padding: 0 !important;
+    border: 0 !important;
+    background: none !important;
+    box-shadow: none !important;
+    filter: none !important;
+    opacity: .8;
+}
+
+.popup-controls .stqa_qr_tools .stqa_qr_btn.stqa_active {
+    opacity: 1;
+}
+
+.stqa_qr_btn .stqa_svg {
+    width: 19px;
+    height: 19px;
+}
