@@ -7,6 +7,7 @@
 import { MODULE } from './settings.js';
 import { atStartScreen, isGenerating, screenText } from './util.js';
 import { showFullText } from './message-trash.js';
+import { picture } from './icons.js';
 
 const TITLE = '편의성 모음';
 // Rows drawn at a time: earlier ones come as the top of the list scrolls into view
@@ -26,9 +27,9 @@ export async function openVisibility() {
     root.className = 'stqa_vis';
     root.innerHTML = `
         <div class="stqa_vis_head">
-            <div class="stqa_vis_count"><i class="fa-solid fa-eye-slash"></i><b></b><span>/ ${chat.length}</span></div>
+            <div class="stqa_vis_count">${picture('eyeoff')}<b></b><span>/ ${chat.length}</span></div>
             <div class="stqa_vis_filter" hidden>${FILTERS.map(([id, name]) => `<div data-filter="${id}">${name}<b></b></div>`).join('')}</div>
-            <div class="menu_button menu_button_icon stqa_vis_turn"><i class="fa-solid"></i><span></span></div>
+            <div class="menu_button menu_button_icon stqa_vis_turn"></div>
         </div>
         <div class="stqa_vis_range">
             <input class="text_pole" type="number" inputmode="numeric" min="0" max="${last}" placeholder="0" data-end="from">
@@ -111,8 +112,7 @@ export async function openVisibility() {
         root.querySelector('.stqa_vis_range').hidden = listing;
         list.hidden = !listing;
         const turn = root.querySelector('.stqa_vis_turn');
-        turn.querySelector('i').className = `fa-solid ${listing ? 'fa-hashtag' : 'fa-list'}`;
-        turn.querySelector('span').textContent = listing ? '번호로' : '메시지 보기';
+        turn.innerHTML = `${picture(listing ? 'hash' : 'list')}<span>${listing ? '번호로' : '메시지 보기'}</span>`;
         if (listing) {
             redraw();
             // (Laid out by now: the list starts at the latest messages)

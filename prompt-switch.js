@@ -9,6 +9,7 @@
 // picked item off. 묶기: rows ticked and given one name are shown under it as a bundle that folds.
 import { MODULE, getSettings, isOn } from './settings.js';
 import { isGenerating } from './util.js';
+import { picture } from './icons.js';
 import { quickSwitches } from './prompt-toggle-sets.js';
 
 const ctx = () => SillyTavern.getContext();
@@ -32,7 +33,6 @@ export const SWITCH_PLACES = Object.freeze([
 
 const PROMPT_KEY = 'stqa_shared_';
 const PANEL_ID = 'stqa_switch_panel';
-const MANAGER_BUTTON = 'stqa_shared_open';
 const INPUT_BUTTON = 'stqa_switch_input';
 const WAND_BUTTON = 'stqa_switch_wand';
 const LONG_PRESS = 500;
@@ -175,19 +175,9 @@ function publish() {
     published = items.length;
 }
 
-function showCount() {
-    const badge = document.querySelector(`#${MANAGER_BUTTON} b`);
-    if (badge) {
-        const count = sharedItems().filter(item => item.on).length;
-        badge.textContent = count;
-        badge.hidden = !count;
-    }
-}
-
 function changed() {
     publish();
     save();
-    showCount();
     draw();
 }
 
@@ -216,7 +206,7 @@ async function pickItems({ title, hint, ok, presets, ticked = [], listOf }) {
     root.innerHTML = `
         <h3></h3>
         <div class="stqa_switch_hint"></div>
-        <label class="stqa_switch_from"><span><i class="fa-solid fa-file-lines"></i> 프롬프트</span><select class="text_pole" data-field="preset"></select></label>
+        <label class="stqa_switch_from"><span>${picture('file')}프롬프트</span><select class="text_pole" data-field="preset"></select></label>
         <input class="text_pole" type="search" placeholder="찾기">
         <div class="stqa_switch_count"></div>
         <div class="stqa_switch_list"></div>`;
@@ -454,7 +444,7 @@ function drawRows(box, rows, part) {
             const head = document.createElement('div');
             head.className = 'stqa_switch_group';
             head.dataset.group = key;
-            head.innerHTML = `<i class="fa-solid ${shut ? 'fa-chevron-right' : 'fa-chevron-down'}"></i><span></span><small></small>`;
+            head.innerHTML = `${picture(shut ? 'right' : 'down')}<span></span><small></small>`;
             head.querySelector('span').textContent = group;
             head.querySelector('small').textContent = `${list.filter(row => row.on).length} / ${list.length}`;
             box.append(head);
@@ -657,7 +647,7 @@ function closePanel() {
 
 function showOpen() {
     const open = Boolean(panel());
-    for (const id of [MANAGER_BUTTON, INPUT_BUTTON, WAND_BUTTON]) {
+    for (const id of [INPUT_BUTTON, WAND_BUTTON]) {
         document.getElementById(id)?.classList.toggle('stqa_switch_open', open);
     }
     document.querySelector('[data-key="sharedPrompts"]')?.classList.toggle('stqa_switch_open', open);
@@ -702,7 +692,7 @@ export function openShared(from = null) {
             </div>
             <div class="stqa_switch_part" data-part="pin">
                 <div class="stqa_switch_title">
-                    <label class="stqa_switch_preset" title="프롬프트 바꾸기"><span></span><i class="fa-solid fa-chevron-down"></i><select></select></label>
+                    <label class="stqa_switch_preset" title="프롬프트 바꾸기"><span></span>${picture('down')}<select></select></label>
                     <div class="stqa_switch_tools">
                         <div class="menu_button" data-act="pin">고르기</div>
                         <div class="menu_button" data-act="bundle">묶기</div>
@@ -780,28 +770,6 @@ const press = (event) => {
     openShared(event.currentTarget);
 };
 
-/** The icon in the prompt manager's top row (ST draws that row anew often). */
-function mountManagerButton() {
-    const old = document.getElementById(MANAGER_BUTTON);
-    const header = document.querySelector('#completion_prompt_manager .completion_prompt_manager_header_advanced');
-    if (!isOn('sharedPrompts') || !header) {
-        old?.remove();
-        return;
-    }
-    if (old && header.contains(old)) {
-        return;
-    }
-    old?.remove();
-    const button = document.createElement('div');
-    button.id = MANAGER_BUTTON;
-    button.className = 'menu_button menu_button_icon';
-    button.title = NAME;
-    button.innerHTML = '<i class="fa-solid fa-toggle-on"></i><b hidden></b>';
-    button.addEventListener('click', press);
-    header.append(button);
-    showCount();
-}
-
 /** The button by the input or in the wand menu, where it is set to be. */
 function mountPlaceButtons() {
     const on = isOn('sharedPrompts');
@@ -838,22 +806,17 @@ let cleanup = null;
 export function applyPromptSwitch() {
     cleanup?.();
     publish();
-    mountManagerButton();
     mountPlaceButtons();
     if (!isOn('sharedPrompts')) {
         closePanel();
         return;
     }
     const { eventSource, eventTypes } = ctx();
-    const observer = new MutationObserver(mountManagerButton);
-    const managerBox = document.getElementById('completion_prompt_manager');
-    managerBox && observer.observe(managerBox, { childList: true, subtree: true });
     const onChat = () => {
         publish();
         draw();
     };
     const onReady = () => {
-        mountManagerButton();
         mountPlaceButtons();
     };
     const onPreset = () => {
@@ -863,7 +826,6 @@ export function applyPromptSwitch() {
     const events = [[eventTypes.CHAT_CHANGED, onChat], [eventTypes.APP_READY, onReady], [eventTypes.GENERATION_STARTED, publish], [eventTypes.OAI_PRESET_CHANGED_AFTER, onPreset]].filter(([event]) => event);
     events.forEach(([event, handler]) => eventSource.on(event, handler));
     cleanup = () => {
-        observer.disconnect();
         events.forEach(([event, handler]) => eventSource.removeListener(event, handler));
         cleanup = null;
     };

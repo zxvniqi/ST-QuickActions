@@ -6,7 +6,8 @@ import { isOn } from './settings.js';
 import { atStartScreen } from './util.js';
 import { isFav, toggleFav, openTagPopup } from './char-list-tools.js';
 import { openChatPicker } from './chat-picker.js';
-import { withOwnChatDeletes } from './message-trash.js';
+import { picture } from './icons.js';
+import { editCharacterCard, deleteCharacters, duplicateCharacters, pictureVersion } from './character-editor.js';
 
 const ctx = () => SillyTavern.getContext();
 const TITLE = '편의성 모음';
@@ -19,10 +20,10 @@ const RECENT_KEY = 'recentChatsSettings';
 const AMOUNTS = Object.freeze([10, 15, 20, 30, 50, 100]);
 const ORDERS = Object.freeze([['recent', '최근순'], ['name', '이름순'], ['new', '추가순'], ['size', '대화량순'], ['random', '무작위']]);
 const MORE = Object.freeze([
-    ['character_import_button', 'fa-file-import', '파일 불러오기'],
-    ['external_import_button', 'fa-link', 'URL 가져오기'],
-    ['rm_button_create', 'fa-user-plus', '캐릭터 생성'],
-    ['rm_button_group_chats', 'fa-users', '그룹 만들기'],
+    ['character_import_button', 'download', '파일 불러오기'],
+    ['external_import_button', 'link', 'URL 가져오기'],
+    ['rm_button_create', 'person', '캐릭터 생성'],
+    ['rm_button_group_chats', 'group', '그룹 만들기'],
 ]);
 // Those that open ST's own editor (in its character panel, shown straight away: not its list)
 const EDITORS = Object.freeze(['rm_button_create', 'rm_button_group_chats']);
@@ -41,29 +42,13 @@ function readView() {
     }
 }
 
-// Icons that stand beside words, drawn here as pictures (16 × 16, each drawn about its middle). An
-// icon font's glyph is not in the middle of its line, and how far off depends on the phone, so
-// beside words it never sat level with them; a picture is exactly where its box is.
-const LINE = 'fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"';
-const PICTURES = Object.freeze({
-    grid: '<path fill-rule="evenodd" d="M3.2 1h9.6A2.2 2.2 0 0 1 15 3.2v9.6a2.2 2.2 0 0 1-2.2 2.2H3.2A2.2 2.2 0 0 1 1 12.8V3.2A2.2 2.2 0 0 1 3.2 1zM3.6 3.6v3.3h3.3V3.6zM9.1 3.6v3.3h3.3V3.6zM3.6 9.1v3.3h3.3V9.1zM9.1 9.1v3.3h3.3V9.1z"/>',
-    star: '<path d="M8 1.5l1.9 4.3 4.7.5-3.5 3.2 1 4.6L8 11.7l-4.1 2.4 1-4.6L1.4 6.3l4.7-.5z" stroke="currentColor" stroke-width="1" stroke-linejoin="round"/>',
-    group: '<circle cx="5.6" cy="5" r="2.6"/><path d="M1 13.6c0-2.6 2-4.3 4.6-4.3s4.6 1.7 4.6 4.3z"/><circle cx="11.7" cy="5.5" r="2.1"/><path d="M11.4 9.2c2.1 0 3.6 1.5 3.6 4.4h-3.3c0-1.7-.6-3.1-1.6-4 .4-.3.8-.4 1.3-.4z"/>',
-    tag: '<path fill-rule="evenodd" d="M1.5 2.6a1.1 1.1 0 0 1 1.1-1.1h5a1.1 1.1 0 0 1 .8.3l5.9 5.9a1.1 1.1 0 0 1 0 1.6l-5 5a1.1 1.1 0 0 1-1.6 0L1.8 8.4a1.1 1.1 0 0 1-.3-.8zM4.7 3.5a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4z"/>',
-    sort: `<path ${LINE} stroke-width="1.6" d="M4 2.5v11M1.6 11.1L4 13.5l2.4-2.4M9 4h5.5M9 8h4M9 12h2.5"/>`,
-    down: `<path ${LINE} stroke-width="1.8" d="M3.5 5.8L8 10.3l4.5-4.5"/>`,
-    search: `<circle ${LINE} stroke-width="1.8" cx="6.8" cy="6.8" r="4.6"/><path ${LINE} stroke-width="2" d="M10.4 10.4l4 4"/>`,
-    count: `<circle cx="2.6" cy="3.5" r="1.2"/><circle cx="2.6" cy="8" r="1.2"/><circle cx="2.6" cy="12.5" r="1.2"/><path ${LINE} stroke-width="1.6" d="M6.2 3.5h8.3M6.2 8h8.3M6.2 12.5h8.3"/>`,
-});
-const picture = name => `<svg class="stqa_h_svg" viewBox="0 0 16 16" aria-hidden="true">${PICTURES[name]}</svg>`;
-
-/** A button: an icon (one of the pictures above by its name, else an icon font's by its class) and, if any, words. */
+/** A button: a picture (icons.js) and, if any, words. */
 function iconButton(icon, title, text = '') {
     const button = document.createElement('button');
     button.type = 'button';
     button.title = title;
     button.setAttribute('aria-label', title);
-    button.innerHTML = icon in PICTURES ? picture(icon) : `<i class="fa-solid ${icon}"></i>`;
+    button.innerHTML = picture(icon);
     if (text) {
         const words = document.createElement('span');
         words.textContent = text;
@@ -89,56 +74,6 @@ function openEditorPanel() {
     panel?.classList.contains('openDrawer') || document.getElementById('rightNavDrawerIcon')?.click();
 }
 
-// The character whose editor was opened from the home (once its editor is closed, its chat is too)
-let editing = null;
-
-/**
- * A character's editor: ST's own. ST edits only the character it is on, and being on a character
- * is having its chat open, so the character is picked (its chat loads behind the editor), ST's
- * character panel is brought up over it, and once that panel is closed the chat is closed again:
- * back at the home, as if no chat had been opened.
- */
-async function editCharacter(avatar) {
-    const context = ctx();
-    const id = context.characters.findIndex(character => character.avatar === avatar);
-    const panel = document.getElementById('right-nav-panel');
-    if (id < 0 || !panel) {
-        return;
-    }
-    const isOpen = () => panel.classList.contains('openDrawer');
-    const onIt = () => ctx().characters[ctx().characterId]?.avatar === avatar && !ctx().groupId;
-    editing = avatar;
-    await context.selectCharacterById(id);
-    // (Asked for a few times: ST closes its panels while it opens a chat)
-    for (const wait of [0, 250, 600, 1200]) {
-        await new Promise(resolve => setTimeout(resolve, wait));
-        if (editing !== avatar || !onIt()) {
-            return;
-        }
-        openEditorPanel();
-    }
-    if (!isOpen()) {
-        editing = null;
-        return;
-    }
-    const length = ctx().chat.length;
-    const watcher = new MutationObserver(() => {
-        if (isOpen()) {
-            return;
-        }
-        watcher.disconnect();
-        const mine = editing === avatar;
-        editing = null;
-        // Closed again, unless the chat was gone into meanwhile (another character, a new message, a reply being written)
-        const stop = document.getElementById('mes_stop');
-        const writing = Boolean(stop) && getComputedStyle(stop).display !== 'none';
-        if (mine && onIt() && ctx().chat.length === length && !writing) {
-            document.getElementById('option_close_chat')?.click();
-        }
-    });
-    watcher.observe(panel, { attributes: true, attributeFilter: ['class'] });
-}
-
 // The full picture in place of the thumbnail (프로필 사진 고화질 on): fetched once the card is on
 // screen, shown once it is decoded
 const fullPictures = new IntersectionObserver((entries) => {
@@ -159,10 +94,12 @@ function pictureOf(avatar, big) {
     img.loading = 'lazy';
     img.decoding = 'async';
     img.alt = '';
-    img.src = ctx().getThumbnailUrl('avatar', avatar);
+    // (A picture changed in the editor: a new address, or the page keeps the old one)
+    const version = pictureVersion(avatar);
+    img.src = `${ctx().getThumbnailUrl('avatar', avatar)}${version ? `&${version}` : ''}`;
     img.onerror = () => img.remove();
     if (big && isOn('hdAvatars')) {
-        img.dataset.full = `/characters/${encodeURIComponent(avatar)}`;
+        img.dataset.full = `/characters/${encodeURIComponent(avatar)}${version ? `?${version}` : ''}`;
         fullPictures.observe(img);
     }
     return img;
@@ -207,12 +144,12 @@ function build(chat) {
     const save = () => localStorage.setItem(VIEW_KEY, JSON.stringify(view));
 
     // --- top: tabs, layout, more
-    const layout = iconButton('fa-list', '목록으로 보기');
-    const pick = iconButton('fa-square-check', '여러 개 고르기');
-    const extra = iconButton('fa-ellipsis', '캐릭터 관리');
+    const layout = iconButton('list', '목록으로 보기');
+    const pick = iconButton('checkbox', '여러 개 고르기');
+    const extra = iconButton('dots', '캐릭터 관리');
     const amountBox = document.createElement('label');
     amountBox.className = 'stqa_h_select';
-    amountBox.innerHTML = `${picture('count')}<span></span>${picture('down')}<select aria-label="보일 개수"></select>`;
+    amountBox.innerHTML = `${picture('list')}<span></span>${picture('down')}<select aria-label="보일 개수"></select>`;
     find('.stqa_h_top').append(pick, layout, amountBox, extra);
     extra.onclick = () => {
         more.hidden = !more.hidden;
@@ -231,8 +168,8 @@ function build(chat) {
     }
     // What ST's character list did besides: several characters at once, and the tags themselves
     for (const [icon, label, run] of [
-        ['fa-list-check', '일괄 편집', () => setPicking(true)],
-        ['fa-tags', '태그 관리', async () => {
+        ['checklist', '일괄 편집', () => setPicking(true)],
+        ['tag', '태그 관리', async () => {
             await openTagPopup([]);
             update(true);
         }],
@@ -246,7 +183,7 @@ function build(chat) {
     }
     function showLayout() {
         cards.classList.toggle('stqa_h_list', view.list);
-        layout.firstChild.className = `fa-solid ${view.list ? 'fa-table-cells' : 'fa-list'}`;
+        layout.innerHTML = picture(view.list ? 'grid' : 'list');
         layout.title = view.list ? '카드로 보기' : '목록으로 보기';
         layout.setAttribute('aria-label', layout.title);
     }
@@ -295,7 +232,7 @@ function build(chat) {
         return button;
     };
     const pickedCharacters = () => ctx().characters.filter(character => picked.has(character.avatar));
-    barButton('fa-star', '즐겨찾기', async () => {
+    barButton('star', '즐겨찾기', async () => {
         const list = pickedCharacters();
         const star = !list.every(isFav);
         for (const character of list) {
@@ -303,57 +240,31 @@ function build(chat) {
         }
         update(true);
     });
-    barButton('fa-tag', '태그', async () => {
+    barButton('tag', '태그', async () => {
         picked.size && await openTagPopup([...picked]);
         update(true);
     });
-    const editOne = barButton('fa-pen-to-square', '편집', async () => {
-        await editCharacter([...picked][0]);
+    const editOne = barButton('pen', '편집', async () => {
+        await editCharacterCard([...picked][0]);
     });
-    barButton('fa-trash', '삭제', async () => {
+    barButton('trash', '삭제', async () => {
         const list = pickedCharacters();
-        if (!list.length) {
-            return;
+        if (list.length && await deleteCharacters(list)) {
+            setPicking(false);
         }
-        const { Popup, POPUP_TYPE, POPUP_RESULT } = ctx();
-        const content = document.createElement('div');
-        content.innerHTML = '<h3>캐릭터 삭제</h3><div></div>';
-        content.querySelector('div').textContent = `${list.length === 1 ? `"${list[0].name}"` : `${list.length}개`}을(를) 지웁니다. 되돌릴 수 없습니다.`;
-        const popup = new Popup(content, POPUP_TYPE.CONFIRM, '', {
-            okButton: '삭제', cancelButton: '취소',
-            customInputs: [{ id: 'stqa_home_delete_chats', label: '채팅도 삭제', defaultState: true }],
-        });
-        if (await popup.show() !== POPUP_RESULT.AFFIRMATIVE) {
-            return;
-        }
-        const deleteChats = Boolean(popup.inputResults?.get('stqa_home_delete_chats') ?? true);
-        const { deleteCharacter } = await import('../../../../script.js');
-        await withOwnChatDeletes(() => deleteCharacter(list.map(character => character.avatar), { deleteChats }));
-        setPicking(false);
     });
-    barButton('fa-copy', '복제', async () => {
-        const list = pickedCharacters();
-        let made = 0;
-        for (const character of list) {
-            const response = await fetch('/api/characters/duplicate', {
-                method: 'POST',
-                headers: ctx().getRequestHeaders(),
-                body: JSON.stringify({ avatar_url: character.avatar }),
-            });
-            response.ok && made++;
-        }
-        await ctx().getCharacters?.();
-        made === list.length ? toastr.info(`${made}개를 복제했습니다.`, TITLE) : toastr.warning(`${list.length}개 중 ${made}개만 복제했습니다.`, TITLE);
+    barButton('copy', '복제', async () => {
+        await duplicateCharacters(pickedCharacters());
         update(true);
     });
-    const pickAll = barButton('fa-check-double', '보이는 것 모두 고르기', () => {
+    const pickAll = barButton('checklist', '보이는 것 모두 고르기', () => {
         const all = entries.filter(entry => !entry.group).map(entry => entry.item.avatar);
         const every = all.length && all.every(avatar => picked.has(avatar));
         every ? picked.clear() : all.forEach(avatar => picked.add(avatar));
         showPicked();
         update(true);
     });
-    barButton('fa-xmark', '닫기', () => setPicking(false));
+    barButton('close', '닫기', () => setPicking(false));
     root.append(bar);
     function showPicked() {
         bar.querySelector('b').textContent = `${picked.size}개`;
@@ -465,7 +376,7 @@ function build(chat) {
         };
         tile.append(shot, foot);
         if (!group) {
-            const star = iconButton('fa-star', '즐겨찾기');
+            const star = iconButton('star', '즐겨찾기');
             star.className = 'stqa_h_star';
             star.setAttribute('aria-pressed', String(isFav(item)));
             star.onclick = async () => {
@@ -475,22 +386,22 @@ function build(chat) {
                 star.setAttribute('aria-pressed', String(isFav(item)));
                 mode === 'fav' && update(true);
             };
-            const edit = iconButton('fa-tag', '태그');
+            const edit = iconButton('tag', '태그');
             edit.className = 'stqa_h_tag';
             edit.onclick = async () => {
                 await openTagPopup([item.avatar]);
                 update(true);
             };
-            const change = iconButton('fa-user-pen', '캐릭터 편집');
+            const change = iconButton('pen', '캐릭터 편집');
             change.className = 'stqa_h_edit';
-            change.onclick = () => editCharacter(item.avatar).catch((error) => {
+            change.onclick = () => editCharacterCard(item.avatar).catch((error) => {
                 console.error('[st_quick_actions] Character edit failed', error);
                 toastr.error('하지 못했습니다.', TITLE);
             });
             const tools = document.createElement('div');
             tools.className = 'stqa_h_tools';
             tools.append(star, edit, change);
-            const more = iconButton('fa-ellipsis-vertical', '즐겨찾기 · 태그 · 편집');
+            const more = iconButton('vdots', '즐겨찾기 · 태그 · 편집');
             more.className = 'stqa_h_more_button';
             more.onclick = () => {
                 cards.querySelectorAll('.stqa_h_tooling').forEach(other => other.classList.remove('stqa_h_tooling'));

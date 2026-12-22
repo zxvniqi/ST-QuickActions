@@ -7402,37 +7402,6 @@ body:not(.stqa_chat_sort_on) .stqa_chat_sort.stqa_world_sort {
 }
 
 /* ---- Prompt switch: its buttons, the small card over the input, its windows */
-.completion_prompt_manager_header_advanced:has(> #stqa_shared_open) {
-    display: flex;
-    flex-direction: row;
-    align-items: center;
-    gap: 10px;
-}
-
-#stqa_shared_open {
-    position: relative;
-    flex: none;
-    width: 32px;
-    height: 28px;
-    margin: 0;
-}
-
-#stqa_shared_open b {
-    position: absolute;
-    top: -6px;
-    right: -6px;
-    min-width: 16px;
-    height: 16px;
-    border-radius: 8px;
-    font-size: 10px;
-    font-weight: 700;
-    line-height: 16px;
-    text-align: center;
-    color: var(--SmartThemeBlurTintColor);
-    background: var(--SmartThemeQuoteColor);
-}
-
-#stqa_shared_open b[hidden],
 #stqa_switch_panel [hidden],
 .stqa_switch_pick [hidden],
 .stqa_shared_where [hidden] {
@@ -7765,7 +7734,7 @@ body:not(.stqa_chat_sort_on) .stqa_chat_sort.stqa_world_sort {
 }
 
 /* An icon beside words: a picture (see the home's script), exactly in the middle of its box */
-#stqa_home .stqa_h_svg {
+#stqa_home .stqa_svg {
     flex: none;
     display: block;
     width: 1.05em;
@@ -7773,14 +7742,14 @@ body:not(.stqa_chat_sort_on) .stqa_chat_sort.stqa_world_sort {
     fill: currentColor;
 }
 
-#stqa_home .stqa_h_select .stqa_h_svg:last-of-type {
+#stqa_home .stqa_h_select .stqa_svg:last-of-type {
     width: .8em;
     height: .8em;
     opacity: .65;
 }
 
-#stqa_home .stqa_h_select .stqa_h_svg:first-of-type,
-#stqa_home .stqa_h_search label > .stqa_h_svg {
+#stqa_home .stqa_h_select .stqa_svg:first-of-type,
+#stqa_home .stqa_h_search label > .stqa_svg {
     opacity: .75;
 }
 
@@ -7893,4 +7862,350 @@ body:not(.stqa_chat_sort_on) .stqa_chat_sort.stqa_world_sort {
     flex: none;
     font-size: .72em;
     opacity: .5;
+}
+
+/* ---- Icons drawn as pictures (icons.js): exactly in the middle of their box, so level with words beside them */
+.stqa_svg {
+    flex: none;
+    display: block;
+    width: 1.1em;
+    height: 1.1em;
+    fill: currentColor;
+}
+
+:is(.stqa_vis_turn, .stqa_vis_count, .stqa_tag_mode, .stqa_tag_new .menu_button, .stqa_switch_from > span, .stqa_ed_add) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    line-height: 1;
+}
+
+.stqa_vis_count {
+    justify-content: flex-start;
+}
+
+.stqa_tag_popup .stqa_tag_chip {
+    line-height: 1.2;
+}
+
+.stqa_tag_popup .stqa_tag_chip .stqa_svg {
+    display: none;
+    width: .85em;
+    height: .85em;
+}
+
+.stqa_tag_popup .stqa_tag_chip.stqa_active .stqa_svg,
+.stqa_tag_popup.stqa_tag_editing .stqa_tag_chip .stqa_svg {
+    display: block;
+}
+
+.stqa_switch_group > .stqa_svg,
+.stqa_switch_preset > .stqa_svg {
+    width: .8em;
+    height: .8em;
+    opacity: .6;
+}
+
+#stqa_home .stqa_h_more button {
+    line-height: 1;
+}
+
+#stqa_home .stqa_h_top > button .stqa_svg,
+#stqa_home .stqa_h_bar button .stqa_svg {
+    width: 1.2em;
+    height: 1.2em;
+}
+
+/* ---- The character editor: a window like ST's own character panel */
+dialog.popup.stqa_ed_dialog {
+    width: min(640px, calc(100vw - 12px));
+    max-width: none;
+    height: calc(100vh - 12px);
+    height: calc(100dvh - 12px);
+    max-height: none;
+    padding: 0;
+    overflow: hidden;
+}
+
+.stqa_ed_dialog .popup-body {
+    height: 100%;
+    padding: 0;
+    margin: 0;
+}
+
+.stqa_ed_dialog .popup-content {
+    height: 100%;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+}
+
+.stqa_ed_dialog .popup-controls {
+    display: none !important;
+}
+
+.stqa_ed {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    text-align: start;
+}
+
+.stqa_ed_bar {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    height: 46px;
+    padding: 0 4px 0 14px;
+    border-bottom: 1px solid var(--SmartThemeBorderColor);
+    line-height: 1;
+}
+
+.stqa_ed_bar small {
+    flex: 1;
+    opacity: .55;
+}
+
+.stqa_ed_close {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    cursor: pointer;
+}
+
+.stqa_ed_scroll {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 14px 14px 28px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+.stqa_ed_scroll > * {
+    flex: none;
+}
+
+.stqa_ed_top {
+    display: flex;
+    gap: 14px;
+}
+
+.stqa_ed_picture {
+    position: relative;
+    flex: none;
+    width: 92px;
+    height: 138px;
+    border-radius: 10px;
+    overflow: hidden;
+    background: color-mix(in srgb, var(--SmartThemeBodyColor) 8%, transparent);
+    cursor: pointer;
+}
+
+.stqa_ed_picture img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.stqa_ed_picture span {
+    position: absolute;
+    right: 5px;
+    bottom: 5px;
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    font-size: .85em;
+    color: #fff;
+    background: rgba(0, 0, 0, .5);
+}
+
+.stqa_ed_who {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.stqa_ed_name {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 32px;
+    cursor: pointer;
+}
+
+.stqa_ed_name strong {
+    min-width: 0;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    font-size: 1.2em;
+    line-height: 1.25;
+}
+
+.stqa_ed_name .stqa_svg {
+    width: .9em;
+    height: .9em;
+    opacity: .45;
+}
+
+.stqa_ed_total {
+    opacity: .6;
+}
+
+.stqa_ed_tools {
+    display: flex;
+    gap: 6px;
+    margin-top: auto;
+}
+
+.stqa_ed_tools .stqa_ed_tool {
+    flex: 1;
+    max-width: 44px;
+    height: 38px;
+    display: grid;
+    place-items: center;
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+.stqa_ed_tool.stqa_ed_on {
+    color: var(--SmartThemeQuoteColor);
+}
+
+.stqa_ed_tool[data-act="star"].stqa_ed_on {
+    color: #dd9a00;
+}
+
+.stqa_ed_tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    cursor: pointer;
+}
+
+.stqa_ed_tags > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 28px;
+    padding: 0 11px;
+    border: 1.5px solid var(--SmartThemeBorderColor);
+    border-radius: 14px;
+    font-size: .88em;
+    line-height: 1;
+}
+
+.stqa_ed_tags > .stqa_ed_tag_add {
+    padding: 0 8px;
+    border-style: dashed;
+    opacity: .65;
+}
+
+.stqa_ed_tag_add em {
+    font-style: normal;
+}
+
+.stqa_ed_field {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.stqa_ed_label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 24px;
+    line-height: 1;
+}
+
+.stqa_ed_label > span {
+    font-weight: 600;
+}
+
+.stqa_ed_label > .editor_maximize {
+    padding: 4px;
+    font-size: .8em;
+    opacity: .5;
+}
+
+.stqa_ed_label > small {
+    margin-left: auto;
+    opacity: .55;
+}
+
+.stqa_ed_label > .stqa_ed_remove {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 28px;
+    font-size: .95em;
+    cursor: pointer;
+}
+
+.stqa_ed .text_pole {
+    margin: 0;
+}
+
+.stqa_ed textarea {
+    width: 100%;
+    box-sizing: border-box;
+    resize: vertical;
+    line-height: 1.45;
+}
+
+.stqa_ed_drawer .inline-drawer-content > * + *,
+.stqa_ed_greetings > * + * {
+    margin-top: 14px;
+}
+
+.stqa_ed_drawer .inline-drawer-content {
+    padding: 10px 0 4px;
+}
+
+.stqa_ed_greet_count {
+    margin-left: 4px;
+    font-weight: normal;
+    opacity: .6;
+}
+
+.stqa_ed_pair {
+    display: flex;
+    gap: 10px;
+}
+
+.stqa_ed_pair label {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.stqa_ed_pair label > span {
+    font-weight: 600;
+}
+
+.stqa_ed_add {
+    width: fit-content;
+    height: 34px;
+    padding: 0 14px;
+}
+
+.stqa_ed input[type=range] {
+    width: 100%;
 }
