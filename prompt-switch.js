@@ -9,6 +9,7 @@
 // picked item off. 묶기: rows ticked and given one name are shown under it as a bundle that folds.
 import { MODULE, getSettings, isOn } from './settings.js';
 import { isGenerating } from './util.js';
+import { quickSwitches } from './prompt-toggle-sets.js';
 
 const ctx = () => SillyTavern.getContext();
 const TITLE = '편의성 모음';
@@ -66,7 +67,7 @@ function currentItems() {
     const pm = manager();
     return promptOrder().map((entry) => {
         const prompt = pm.getPromptById(entry.identifier);
-        return prompt ? { id: entry.identifier, name: prompt.name ?? entry.identifier, on: entry.enabled, entry } : null;
+        return prompt ? { id: entry.identifier, name: prompt.name ?? entry.identifier, text: prompt.marker ? '' : String(prompt.content ?? ''), on: entry.enabled, entry } : null;
     }).filter(Boolean);
 }
 
@@ -154,12 +155,18 @@ function folded() {
     return settings.sharedFolded;
 }
 
-/** What is switched on handed to ST (and what no longer is, taken back). */
+/** The texts the prompt in use sends itself (its items that are on), to tell a shared text that would be sent twice. */
+function sentByPrompt() {
+    return new Set(manager() ? currentItems().filter(item => item.on && item.text.trim()).map(item => item.text.trim()) : []);
+}
+
+/** What is switched on handed to ST (and what no longer is, taken back). A text the prompt in use already sends is not sent again. */
 function publish() {
     const context = ctx();
     const items = isOn('sharedPrompts') ? sharedItems() : [];
+    const sent = items.some(item => item.on) ? sentByPrompt() : new Set();
     items.forEach((item, index) => {
-        const text = item.on ? item.text : '';
+        const text = item.on && !sent.has(item.text.trim()) ? item.text : '';
         context.setExtensionPrompt(`${PROMPT_KEY}${index}`, text, item.pos === 'f' ? BEFORE_PROMPT : IN_CHAT, item.depth, false, item.role);
     });
     for (let index = items.length; index < published; index++) {
@@ -461,7 +468,7 @@ function drawRows(box, rows, part) {
             line.className = `stqa_switch_row${row.on ? '' : ' stqa_switch_off'}${group ? ' stqa_switch_in' : ''}${ticked ? ' stqa_switch_ticked' : ''}`;
             line.dataset.kind = part;
             line.dataset.key = row.key;
-            line.innerHTML = `${ticking ? `<i class="fa-solid ${ticked ? 'fa-square-check' : 'fa-square'} stqa_switch_tick"></i>` : ''}<span></span><i class="fa-solid ${row.on ? 'fa-toggle-on' : 'fa-toggle-off'}"></i>`;
+            line.innerHTML = `${ticking ? `<i class="fa-solid ${ticked ? 'fa-square-check' : 'fa-square'} stqa_switch_tick"></i>` : ''}<span></span>${row.doubled ? '<small title="지금 프롬프트에 같은 글이 켜져 있어 한 번만 보냅니다.">중복</small>' : ''}<i class="fa-solid ${row.on ? 'fa-toggle-on' : 'fa-toggle-off'}"></i>`;
             line.querySelector('span').textContent = row.name;
             box.append(line);
         }
@@ -483,8 +490,9 @@ function draw() {
     const preset = presetName();
     const current = manager() ? currentItems() : [];
     const top = body.scrollTop;
+    const sent = sentByPrompt();
     const rows = {
-        text: sharedItems().map((item, index) => ({ key: index, name: item.name, on: item.on, group: item.group })),
+        text: sharedItems().map((item, index) => ({ key: index, name: item.name, on: item.on, group: item.group, doubled: item.on && sent.has(item.text.trim()) })),
         pin: pinsOf(preset).map((pin) => {
             const item = current.find(one => one.id === pin.id);
             return item ? { key: pin.id, name: item.name, on: item.on, group: pin.group } : null;
@@ -504,8 +512,23 @@ function draw() {
             box.querySelector('[data-act="bundle-ok"] span').textContent = `묶기 ${bundling.keys.size}`;
         }
     }
-    root.querySelector('[data-part="pin"] .stqa_switch_title small').textContent = preset;
-    root.querySelector('[data-part="pin"]').hidden = !current.length;
+    // The prompt in use, to be changed here; its quick switches (빠른 전환 on), a tap applying one
+    const picker = root.querySelector('.stqa_switch_preset select');
+    const names = presetNames();
+    picker.replaceChildren(...names.map(name => new Option(name, name)));
+    picker.value = preset;
+    root.querySelector('.stqa_switch_preset span').textContent = preset;
+    const quick = root.querySelector('.stqa_switch_quick');
+    const switches = quickSwitches();
+    quick.hidden = !switches.length;
+    quick.replaceChildren(...switches.map((one, index) => {
+        const chip = document.createElement('div');
+        chip.className = `stqa_switch_chip${one.current ? ' stqa_switch_chip_on' : ''}`;
+        chip.dataset.quick = index;
+        chip.textContent = one.name;
+        return chip;
+    }));
+    root.querySelector('[data-part="pin"]').hidden = !manager();
     root.querySelector('[data-act="copy"]').hidden = !manager();
     body.scrollTop = top;
     // (As tall as its rows now: set over the input again)
@@ -534,7 +557,15 @@ async function onPanelClick(event) {
     const part = event.target.closest('[data-part]')?.dataset.part;
     const group = event.target.closest('.stqa_switch_group')?.dataset.group;
     const row = event.target.closest('.stqa_switch_row');
-    if (act === 'new') {
+    const quick = event.target.closest('[data-quick]');
+    if (quick) {
+        if (isGenerating()) {
+            toastr.info('답변 생성 중에는 바꿀 수 없습니다.', TITLE);
+            return;
+        }
+        await quickSwitches()[Number(quick.dataset.quick)]?.apply();
+        draw();
+    } else if (act === 'new') {
         await editText(sharedItems().length);
     } else if (act === 'copy') {
         await copyTexts();
@@ -601,10 +632,23 @@ function placePanel() {
     root.style.left = `${left - origin.left}px`;
 }
 
+/** A touch or a scroll outside the card (and outside a window opened from it) closes it. */
+function onOutside(event) {
+    const target = event.target instanceof Element ? event.target : null;
+    const root = panel();
+    if (!root || root.contains(target) || opener?.contains(target) || target?.closest('dialog, #toast-container')) {
+        return;
+    }
+    // (Its own button closes it by being pressed; a window of its own is open: left as it is)
+    document.querySelector('dialog.popup[open]') || closePanel();
+}
+
 function closePanel() {
     bundling = null;
     panel()?.remove();
     window.removeEventListener('resize', placePanel);
+    document.removeEventListener('pointerdown', onOutside, true);
+    document.removeEventListener('scroll', onOutside, true);
     showOpen();
 }
 
@@ -655,16 +699,28 @@ export function openShared(from = null) {
             </div>
             <div class="stqa_switch_part" data-part="pin">
                 <div class="stqa_switch_title">
-                    <div><b>지금 프롬프트</b><small></small></div>
+                    <label class="stqa_switch_preset" title="프롬프트 바꾸기"><span></span><i class="fa-solid fa-chevron-down"></i><select></select></label>
                     <div class="stqa_switch_tools">
                         <div class="menu_button" data-act="pin">고르기</div>
                         <div class="menu_button" data-act="bundle">묶기</div>
                     </div>
                     ${BUNDLING}
                 </div>
+                <div class="stqa_switch_quick" hidden></div>
                 <div class="stqa_switch_rows"></div>
             </div>
         </div>`;
+    // Another prompt picked: ST's own picker is told, as if it were picked there
+    root.querySelector('.stqa_switch_preset select').addEventListener('change', (event) => {
+        const own = document.getElementById('settings_preset_openai');
+        const option = [...own?.options ?? []].find(one => one.textContent.trim() === event.target.value);
+        if (!option || isGenerating()) {
+            draw();
+            return;
+        }
+        own.value = option.value;
+        own.dispatchEvent(new Event('change', { bubbles: true }));
+    });
     const failed = error => console.error(`[${MODULE}] ${NAME} failed`, error);
     // A long press (a right click on a computer) on a row or a bundle's heading; the tap that ends it is not a tap
     let timer = 0;
@@ -710,6 +766,8 @@ export function openShared(from = null) {
     draw();
     placePanel();
     window.addEventListener('resize', placePanel);
+    document.addEventListener('pointerdown', onOutside, true);
+    document.addEventListener('scroll', onOutside, true);
     showOpen();
 }
 
@@ -736,7 +794,7 @@ function mountManagerButton() {
     button.id = MANAGER_BUTTON;
     button.className = 'menu_button menu_button_icon';
     button.title = NAME;
-    button.innerHTML = '<i class="fa-solid fa-layer-group"></i><b hidden></b>';
+    button.innerHTML = '<i class="fa-solid fa-toggle-on"></i><b hidden></b>';
     button.addEventListener('click', press);
     header.append(button);
     showCount();
@@ -751,7 +809,7 @@ function mountPlaceButtons() {
     if (on && where === 'input' && !input) {
         const button = document.createElement('div');
         button.id = INPUT_BUTTON;
-        button.className = 'fa-solid fa-layer-group interactable';
+        button.className = 'fa-solid fa-toggle-on interactable';
         button.title = NAME;
         button.tabIndex = 0;
         button.addEventListener('click', press);
@@ -765,7 +823,7 @@ function mountPlaceButtons() {
         item.id = WAND_BUTTON;
         item.className = 'list-group-item flex-container flexGap5 interactable';
         item.tabIndex = 0;
-        item.innerHTML = `<div class="fa-fw fa-solid fa-layer-group extensionsMenuExtensionButton"></div><span>${NAME}</span>`;
+        item.innerHTML = `<div class="fa-fw fa-solid fa-toggle-on extensionsMenuExtensionButton"></div><span>${NAME}</span>`;
         item.addEventListener('click', () => openShared(document.getElementById('extensionsMenuButton')));
         document.getElementById('extensionsMenu')?.append(item);
     } else if (wand && !(on && where === 'wand')) {

@@ -248,6 +248,15 @@ function drawBar() {
     list.before(bar);
 }
 
+/** The quick switches of the prompt in use, for another place to show: [{ name, current, apply }]. */
+export function quickSwitches() {
+    if (!isOn('toggleSetChips') || !manager()) {
+        return [];
+    }
+    const order = promptOrder();
+    return setsOf(presetName()).map(set => ({ name: set.name, current: isCurrent(set, order), apply: () => applySet(set, true) }));
+}
+
 export function applyToggleSets() {
     drawBar();
 }

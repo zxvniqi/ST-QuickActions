@@ -41,54 +41,35 @@ function readView() {
     }
 }
 
+// Icons that stand beside words, drawn here as pictures (16 × 16, each drawn about its middle). An
+// icon font's glyph is not in the middle of its line, and how far off depends on the phone, so
+// beside words it never sat level with them; a picture is exactly where its box is.
+const LINE = 'fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"';
+const PICTURES = Object.freeze({
+    grid: '<path fill-rule="evenodd" d="M3.2 1h9.6A2.2 2.2 0 0 1 15 3.2v9.6a2.2 2.2 0 0 1-2.2 2.2H3.2A2.2 2.2 0 0 1 1 12.8V3.2A2.2 2.2 0 0 1 3.2 1zM3.6 3.6v3.3h3.3V3.6zM9.1 3.6v3.3h3.3V3.6zM3.6 9.1v3.3h3.3V9.1zM9.1 9.1v3.3h3.3V9.1z"/>',
+    star: '<path d="M8 1.5l1.9 4.3 4.7.5-3.5 3.2 1 4.6L8 11.7l-4.1 2.4 1-4.6L1.4 6.3l4.7-.5z" stroke="currentColor" stroke-width="1" stroke-linejoin="round"/>',
+    group: '<circle cx="5.6" cy="5" r="2.6"/><path d="M1 13.6c0-2.6 2-4.3 4.6-4.3s4.6 1.7 4.6 4.3z"/><circle cx="11.7" cy="5.5" r="2.1"/><path d="M11.4 9.2c2.1 0 3.6 1.5 3.6 4.4h-3.3c0-1.7-.6-3.1-1.6-4 .4-.3.8-.4 1.3-.4z"/>',
+    tag: '<path fill-rule="evenodd" d="M1.5 2.6a1.1 1.1 0 0 1 1.1-1.1h5a1.1 1.1 0 0 1 .8.3l5.9 5.9a1.1 1.1 0 0 1 0 1.6l-5 5a1.1 1.1 0 0 1-1.6 0L1.8 8.4a1.1 1.1 0 0 1-.3-.8zM4.7 3.5a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4z"/>',
+    sort: `<path ${LINE} stroke-width="1.6" d="M4 2.5v11M1.6 11.1L4 13.5l2.4-2.4M9 4h5.5M9 8h4M9 12h2.5"/>`,
+    down: `<path ${LINE} stroke-width="1.8" d="M3.5 5.8L8 10.3l4.5-4.5"/>`,
+    search: `<circle ${LINE} stroke-width="1.8" cx="6.8" cy="6.8" r="4.6"/><path ${LINE} stroke-width="2" d="M10.4 10.4l4 4"/>`,
+    count: `<circle cx="2.6" cy="3.5" r="1.2"/><circle cx="2.6" cy="8" r="1.2"/><circle cx="2.6" cy="12.5" r="1.2"/><path ${LINE} stroke-width="1.6" d="M6.2 3.5h8.3M6.2 8h8.3M6.2 12.5h8.3"/>`,
+});
+const picture = name => `<svg class="stqa_h_svg" viewBox="0 0 16 16" aria-hidden="true">${PICTURES[name]}</svg>`;
+
+/** A button: an icon (one of the pictures above by its name, else an icon font's by its class) and, if any, words. */
 function iconButton(icon, title, text = '') {
     const button = document.createElement('button');
     button.type = 'button';
     button.title = title;
     button.setAttribute('aria-label', title);
-    const glyph = document.createElement('i');
-    glyph.className = `fa-solid ${icon}`;
-    button.append(glyph);
+    button.innerHTML = icon in PICTURES ? picture(icon) : `<i class="fa-solid ${icon}"></i>`;
     if (text) {
         const words = document.createElement('span');
         words.textContent = text;
         button.append(words);
     }
     return button;
-}
-
-/**
- * How far below the middle of its line a font draws something (px; above: negative). A box is
- * centred by its line, not by what is drawn in it, so an icon and the words beside it sit level
- * only once each is moved back by this much.
- */
-function drawnOff(font, sample) {
-    const measured = document.createElement('canvas').getContext('2d');
-    measured.font = font;
-    const size = measured.measureText(sample);
-    if (!('fontBoundingBoxAscent' in size)) {
-        return 0;
-    }
-    const drawn = (size.actualBoundingBoxAscent - size.actualBoundingBoxDescent) / 2;
-    const line = (size.fontBoundingBoxAscent - size.fontBoundingBoxDescent) / 2;
-    return line - drawn;
-}
-
-/** The home's icons and words set level (measured in the fonts the page really draws them in). */
-function levelIcons(root) {
-    const words = root.querySelector('.stqa_h_filters button');
-    const icon = words?.querySelector('i');
-    if (!words || !icon) {
-        return;
-    }
-    const fontOf = (element) => {
-        const style = getComputedStyle(element);
-        return `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
-    };
-    // (An icon's own glyph, as its font has it; Korean words, as these buttons have)
-    const glyph = getComputedStyle(icon, '::before').content.replace(/["']/g, '');
-    root.style.setProperty('--stqa-icon-nudge', `${(-drawnOff(fontOf(icon), glyph || '\uf005')).toFixed(2)}px`);
-    root.style.setProperty('--stqa-text-nudge', `${(-drawnOff(fontOf(words), '전체즐겨찾기그룹태그')).toFixed(2)}px`);
 }
 
 /** One of ST's own character buttons pressed (the character panel opened first where it lives there). */
@@ -108,107 +89,54 @@ function openEditorPanel() {
     panel?.classList.contains('openDrawer') || document.getElementById('rightNavDrawerIcon')?.click();
 }
 
-// What the home's own editor shows of a card: [field, label, rows, kept only in the card's "data"]
-const EDIT_FIELDS = Object.freeze([
-    ['description', '설명', 8],
-    ['first_mes', '첫 메시지', 8],
-    ['personality', '성격 요약', 3],
-    ['scenario', '시나리오', 3],
-    ['mes_example', '예시 대화', 5],
-    ['creator_notes', '제작자 노트', 3, true],
-    ['system_prompt', '시스템 프롬프트', 3, true],
-    ['post_history_instructions', '마무리 지시', 3, true],
-]);
+// The character whose editor was opened from the home (once its editor is closed, its chat is too)
+let editing = null;
 
-/** ST's own editor for a character: the character is picked (its chat opens), then its panel brought up. */
-async function openNativeEditor(avatar) {
+/**
+ * A character's editor: ST's own. ST edits only the character it is on, and being on a character
+ * is having its chat open, so the character is picked (its chat loads behind the editor), ST's
+ * character panel is brought up over it, and once that panel is closed the chat is closed again:
+ * back at the home, as if no chat had been opened.
+ */
+async function editCharacter(avatar) {
     const context = ctx();
     const id = context.characters.findIndex(character => character.avatar === avatar);
-    if (id < 0) {
+    const panel = document.getElementById('right-nav-panel');
+    if (id < 0 || !panel) {
         return;
     }
+    const isOpen = () => panel.classList.contains('openDrawer');
+    const onIt = () => ctx().characters[ctx().characterId]?.avatar === avatar && !ctx().groupId;
+    editing = avatar;
     await context.selectCharacterById(id);
     // (Asked for a few times: ST closes its panels while it opens a chat)
     for (const wait of [0, 250, 600, 1200]) {
         await new Promise(resolve => setTimeout(resolve, wait));
-        if (ctx().characters[ctx().characterId]?.avatar !== avatar) {
+        if (editing !== avatar || !onIt()) {
             return;
         }
         openEditorPanel();
     }
-}
-
-/**
- * A character's texts edited in a window of the home's own, without opening the character (so no
- * chat is opened): the card is read from the server, and what was changed is written into it. The
- * rest (picture, name, greetings, lorebook…) is ST's editor's, one button away.
- */
-async function editCharacter(avatar) {
-    const context = ctx();
-    const { Popup, POPUP_TYPE, POPUP_RESULT } = context;
-    // (The character that is open is edited in ST's own form: two editors would overwrite each other)
-    if (context.characters[context.characterId]?.avatar === avatar) {
-        openEditorPanel();
+    if (!isOpen()) {
+        editing = null;
         return;
     }
-    const headers = context.getRequestHeaders();
-    const response = await fetch('/api/characters/get', { method: 'POST', headers, body: JSON.stringify({ avatar_url: avatar }) }).catch(() => null);
-    const card = response?.ok ? await response.json().catch(() => null) : null;
-    if (!card) {
-        toastr.error('캐릭터를 읽지 못했습니다.', TITLE);
-        return;
-    }
-    const read = (key, dataOnly) => String((dataOnly ? card.data?.[key] : card[key] ?? card.data?.[key]) ?? '');
-    const form = document.createElement('div');
-    form.className = 'stqa_h_editor';
-    form.innerHTML = '<h3></h3>';
-    form.querySelector('h3').textContent = card.name ?? '';
-    for (const [key, label, rows, dataOnly] of EDIT_FIELDS) {
-        const field = document.createElement('label');
-        field.innerHTML = `<span></span><textarea class="text_pole" rows="${rows}"></textarea>`;
-        field.querySelector('span').textContent = label;
-        const area = field.querySelector('textarea');
-        area.dataset.key = key;
-        area.value = read(key, dataOnly);
-        form.append(field);
-    }
-    const result = await new Popup(form, POPUP_TYPE.CONFIRM, '', {
-        okButton: '저장', cancelButton: '취소', wide: true, large: true, allowVerticalScrolling: true,
-        customButtons: [{ text: 'ST 편집 화면 (채팅 열림)', result: POPUP_RESULT.CUSTOM1 }],
-    }).show();
-    if (result === POPUP_RESULT.CUSTOM1) {
-        await openNativeEditor(avatar);
-        return;
-    }
-    if (result !== POPUP_RESULT.AFFIRMATIVE) {
-        return;
-    }
-    // Only what was changed is sent, to be merged into the card
-    const update = { avatar, data: {} };
-    for (const [key, , , dataOnly] of EDIT_FIELDS) {
-        const value = form.querySelector(`textarea[data-key="${key}"]`).value;
-        if (value === read(key, dataOnly)) {
-            continue;
+    const length = ctx().chat.length;
+    const watcher = new MutationObserver(() => {
+        if (isOpen()) {
+            return;
         }
-        update.data[key] = value;
-        if (key === 'creator_notes') {
-            update.creatorcomment = value;
-        } else if (!dataOnly) {
-            update[key] = value;
+        watcher.disconnect();
+        const mine = editing === avatar;
+        editing = null;
+        // Closed again, unless the chat was gone into meanwhile (another character, a new message, a reply being written)
+        const stop = document.getElementById('mes_stop');
+        const writing = Boolean(stop) && getComputedStyle(stop).display !== 'none';
+        if (mine && onIt() && ctx().chat.length === length && !writing) {
+            document.getElementById('option_close_chat')?.click();
         }
-    }
-    if (!Object.keys(update.data).length) {
-        return;
-    }
-    const saved = await fetch('/api/characters/merge-attributes', { method: 'POST', headers, body: JSON.stringify(update) }).catch(() => null);
-    if (!saved?.ok) {
-        toastr.error('저장하지 못했습니다.', TITLE);
-        return;
-    }
-    // ST's own copy of the card read anew (it would write the old texts back otherwise)
-    const script = await import('../../../../script.js');
-    await (typeof script.getOneCharacter === 'function' ? script.getOneCharacter(avatar) : context.getCharacters());
-    toastr.info('저장했습니다.', TITLE);
+    });
+    watcher.observe(panel, { attributes: true, attributeFilter: ['class'] });
 }
 
 // The full picture in place of the thumbnail (프로필 사진 고화질 on): fetched once the card is on
@@ -254,8 +182,8 @@ function build(chat) {
         <div class="stqa_h_more" hidden></div>
         <div class="stqa_h_pane" data-pane="chars">
             <div class="stqa_h_search">
-                <label><i class="fa-solid fa-magnifying-glass"></i><input type="search" placeholder="이름, 태그" aria-label="이름, 태그로 찾기"></label>
-                <label class="stqa_h_select"><i class="fa-solid fa-arrow-down-wide-short"></i><span></span><i class="fa-solid fa-chevron-down"></i><select aria-label="정렬"></select></label>
+                <label>${picture('search')}<input type="search" placeholder="이름, 태그" aria-label="이름, 태그로 찾기"></label>
+                <label class="stqa_h_select">${picture('sort')}<span></span>${picture('down')}<select aria-label="정렬"></select></label>
             </div>
             <div class="stqa_h_filters"></div>
             <div class="stqa_h_cards"></div>
@@ -284,7 +212,7 @@ function build(chat) {
     const extra = iconButton('fa-ellipsis', '캐릭터 관리');
     const amountBox = document.createElement('label');
     amountBox.className = 'stqa_h_select';
-    amountBox.innerHTML = '<i class="fa-solid fa-list-ol"></i><span></span><i class="fa-solid fa-chevron-down"></i><select aria-label="보일 개수"></select>';
+    amountBox.innerHTML = `${picture('count')}<span></span>${picture('down')}<select aria-label="보일 개수"></select>`;
     find('.stqa_h_top').append(pick, layout, amountBox, extra);
     extra.onclick = () => {
         more.hidden = !more.hidden;
@@ -455,7 +383,7 @@ function build(chat) {
     let entries = [];
     let drawn = 0;
     const ranks = new Map();
-    const modes = [['all', 'fa-border-all', '전체'], ['fav', 'fa-star', '즐겨찾기'], ['group', 'fa-user-group', '그룹']].map(([id, icon, name]) => {
+    const modes = [['all', 'grid', '전체'], ['fav', 'star', '즐겨찾기'], ['group', 'group', '그룹']].map(([id, icon, name]) => {
         const button = iconButton(icon, name, name);
         button.onclick = () => {
             mode = id;
@@ -469,7 +397,7 @@ function build(chat) {
     tagMenu.setAttribute('aria-label', '태그로 거르기');
     const tagBox = document.createElement('label');
     tagBox.className = 'stqa_h_select';
-    tagBox.innerHTML = '<i class="fa-solid fa-tag"></i><span></span><i class="fa-solid fa-chevron-down"></i>';
+    tagBox.innerHTML = `${picture('tag')}<span></span>${picture('down')}`;
     tagBox.append(tagMenu);
     filters.append(tagBox);
     tagMenu.onchange = () => {
@@ -573,11 +501,11 @@ function build(chat) {
         return tile;
     }
 
-    // (A tap anywhere else folds a card's buttons back into its one)
-    root.addEventListener('click', (event) => {
-        event.target.closest('.stqa_h_more_button, .stqa_h_tools')
-            || cards.querySelectorAll('.stqa_h_tooling').forEach(tile => tile.classList.remove('stqa_h_tooling'));
-    });
+    // (A touch anywhere else, or the list scrolled, folds a card's buttons back into its one)
+    const foldTools = () => cards.querySelectorAll('.stqa_h_tooling').forEach(tile => tile.classList.remove('stqa_h_tooling'));
+    const onTouchElsewhere = event => event.target.closest?.('.stqa_h_more_button, .stqa_h_tools, dialog') || foldTools();
+    document.addEventListener('pointerdown', onTouchElsewhere, true);
+    root.addEventListener('scroll', foldTools, { passive: true });
 
     function drawMore() {
         if (drawn >= entries.length) {
@@ -708,7 +636,11 @@ function build(chat) {
     showLayout();
     update();
     showTab();
-    return { root, update, drawRecent: () => view.tab === 'recent' && drawRecent(), stop: () => pager.disconnect() };
+    const stop = () => {
+        pager.disconnect();
+        document.removeEventListener('pointerdown', onTouchElsewhere, true);
+    };
+    return { root, update, drawRecent: () => view.tab === 'recent' && drawRecent(), stop };
 }
 
 export function applyCharacterHome() {
@@ -743,10 +675,6 @@ export function applyCharacterHome() {
         welcome = panel;
         home = build(chat);
         chat.before(home.root);
-        // (Measured once it is in the page, and again when the page's fonts have come)
-        const made = home.root;
-        levelIcons(made);
-        document.fonts?.ready?.then(() => made.isConnected && levelIcons(made));
         recents.observe(panel, { childList: true, subtree: true });
     };
     const refresh = () => home?.update(true);

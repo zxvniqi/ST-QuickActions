@@ -7764,9 +7764,26 @@ body:not(.stqa_chat_sort_on) .stqa_chat_sort.stqa_world_sort {
     border-radius: 8px;
 }
 
-/* An icon beside words: each is centred as a box, but what is drawn in the box is not in its
-   middle (an icon font draws a little low; words sit where the phone's font puts them). How far
-   off each is drawn is measured (in the home's script) and taken back here, so the two sit level. */
+/* An icon beside words: a picture (see the home's script), exactly in the middle of its box */
+#stqa_home .stqa_h_svg {
+    flex: none;
+    display: block;
+    width: 1.05em;
+    height: 1.05em;
+    fill: currentColor;
+}
+
+#stqa_home .stqa_h_select .stqa_h_svg:last-of-type {
+    width: .8em;
+    height: .8em;
+    opacity: .65;
+}
+
+#stqa_home .stqa_h_select .stqa_h_svg:first-of-type,
+#stqa_home .stqa_h_search label > .stqa_h_svg {
+    opacity: .75;
+}
+
 #stqa_home .stqa_h_tabs button,
 #stqa_home .stqa_h_filters button {
     display: inline-flex;
@@ -7783,51 +7800,97 @@ body:not(.stqa_chat_sort_on) .stqa_chat_sort.stqa_world_sort {
     line-height: 1;
 }
 
-#stqa_home :is(.stqa_h_filters button, .stqa_h_more button, .stqa_h_select, .stqa_h_search label) > i {
-    transform: translateY(var(--stqa-icon-nudge, 0px));
-}
-
-#stqa_home :is(.stqa_h_filters button, .stqa_h_more button, .stqa_h_select, .stqa_h_tabs button) > span {
-    transform: translateY(var(--stqa-text-nudge, 0px));
-}
-
-#stqa_home .stqa_h_filters button > span,
-#stqa_home .stqa_h_more button > span {
-    display: inline-block;
-}
-
-/* ---- Character home: its own editor of a card's texts */
-.stqa_h_editor {
+/* ---- Prompt switch: a part's heading stays, its rows scroll; the prompt picker; quick switches */
+.stqa_switch_body {
     display: flex;
     flex-direction: column;
-    gap: 10px;
-    text-align: start;
+    overflow: hidden;
 }
 
-.stqa_h_editor h3 {
-    margin: 0;
-    text-align: center;
-    overflow-wrap: anywhere;
-}
-
-.stqa_h_editor label {
+.stqa_switch_part {
+    flex: 0 1 auto;
     display: flex;
     flex-direction: column;
-    gap: 3px;
+    min-height: 0;
 }
 
-.stqa_h_editor label > span {
-    font-size: .85em;
+.stqa_switch_part > :not(.stqa_switch_rows) {
+    flex: none;
+}
+
+.stqa_switch_rows {
+    flex: 0 1 auto;
+    min-height: 44px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+.stqa_switch_preset {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 28px;
+    cursor: pointer;
+}
+
+.stqa_switch_preset span {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-size: .8em;
     font-weight: 600;
     opacity: .7;
 }
 
-.stqa_h_editor textarea {
-    margin: 0;
-    resize: vertical;
+.stqa_switch_preset i {
+    flex: none;
+    font-size: .6em;
+    opacity: .5;
 }
 
-#stqa_home .stqa_h_more button i {
-    width: 18px;
-    text-align: center;
+.stqa_switch_preset select {
+    position: absolute;
+    inset: 0;
+    width: 100% !important;
+    height: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    opacity: 0;
+    cursor: pointer;
+}
+
+.stqa_switch_quick {
+    display: flex;
+    gap: 5px;
+    padding: 2px 6px 6px;
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+
+.stqa_switch_chip {
+    flex: none;
+    padding: 4px 10px;
+    border: 1px solid var(--SmartThemeBorderColor);
+    border-radius: 13px;
+    font-size: .8em;
+    line-height: 1.3;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.stqa_switch_chip_on {
+    color: var(--SmartThemeBlurTintColor);
+    background: var(--SmartThemeBodyColor);
+    border-color: var(--SmartThemeBodyColor);
+}
+
+.stqa_switch_row > small {
+    flex: none;
+    font-size: .72em;
+    opacity: .5;
 }
