@@ -8165,6 +8165,7 @@ dialog.popup.stqa_ed_dialog {
 
 .stqa_ed textarea.text_pole {
     padding: 10px 12px;
+    font-size: 14px;
     resize: vertical;
     line-height: 1.5;
 }
