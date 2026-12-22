@@ -1,11 +1,11 @@
-// The shortcut button's window for hiding messages, showing them again and deleting them. One row
-// to start with: numbers from … to …, 숨기기, 보이기, a bin (asked about first). A button at the top right turns the window into a list of
+// The shortcut button's window for hiding messages, showing them again and deleting them. To start
+// with: numbers from … to … on one row, 숨기기 / 보이기 / 삭제 on the next (deleting asks first). A button at the top right turns the window into a list of
 // the messages (and back): 전체 / 숨김 / 보임 with their counts to see some of them, the eye on a
-// row flipping that message at once, a tap on its text showing it in full.
+// row flipping that message at once, the bin beside it deleting it, a tap on its text showing it in full.
 // Hidden: ST keeps the message in the chat but leaves it out of the prompt.
 // (The Options menu's "메시지 범위 숨기기" is another thing: picking in the chat itself.)
 import { MODULE } from './settings.js';
-import { atStartScreen, isGenerating, screenText } from './util.js';
+import { atStartScreen, isGenerating, screenText, escapeHtml } from './util.js';
 import { showFullText } from './message-trash.js';
 
 const TITLE = '편의성 모음';
@@ -34,9 +34,11 @@ export async function openVisibility() {
             <input class="text_pole" type="number" inputmode="numeric" min="0" placeholder="0" data-end="from">
             <span>~</span>
             <input class="text_pole" type="number" inputmode="numeric" min="0" data-end="to">
+        </div>
+        <div class="stqa_vis_acts">
             <div class="menu_button" data-act="hide">숨기기</div>
             <div class="menu_button" data-act="show">보이기</div>
-            <div class="menu_button stqa_vis_bin" data-act="delete" title="삭제"><i class="fa-solid fa-trash-can"></i></div>
+            <div class="menu_button" data-act="delete">삭제</div>
         </div>
         <div class="stqa_vis_list" hidden><div class="stqa_vis_more"></div></div>`;
     const list = root.querySelector('.stqa_vis_list');
@@ -68,7 +70,7 @@ export async function openVisibility() {
         const row = document.createElement('div');
         row.className = 'stqa_vis_row';
         row.dataset.id = id;
-        row.innerHTML = '<b></b><div><span></span><p></p></div><div class="stqa_vis_eye"><i class="fa-solid"></i></div>';
+        row.innerHTML = '<b></b><div><span></span><p></p></div><div class="stqa_vis_eye"><i class="fa-solid"></i></div><div class="stqa_vis_bin" title="삭제"><i class="fa-solid fa-trash-can"></i></div>';
         row.querySelector('b').textContent = `#${id}`;
         row.querySelector('span').textContent = message.name ?? '';
         row.querySelector('p').textContent = screenText(message.extra?.display_text ?? message.mes, message.is_user, true).replace(/\s+/g, ' ').slice(0, 160) || '(빈 메시지)';
@@ -79,7 +81,7 @@ export async function openVisibility() {
     function paint(row) {
         const hidden = Boolean(chat[Number(row.dataset.id)]?.is_system);
         row.classList.toggle('stqa_vis_hidden', hidden);
-        row.querySelector('i').className = `fa-solid ${hidden ? 'fa-eye-slash' : 'fa-eye'}`;
+        row.querySelector('.stqa_vis_eye i').className = `fa-solid ${hidden ? 'fa-eye-slash' : 'fa-eye'}`;
     }
 
     /** Earlier rows added above those drawn (the list stays where it is). */
@@ -113,10 +115,11 @@ export async function openVisibility() {
         root.querySelector('.stqa_vis_count').hidden = listing;
         root.querySelector('.stqa_vis_filter').hidden = !listing;
         root.querySelector('.stqa_vis_range').hidden = listing;
+        root.querySelector('.stqa_vis_acts').hidden = listing;
         list.hidden = !listing;
         const turn = root.querySelector('.stqa_vis_turn');
         turn.querySelector('i').className = `fa-solid ${listing ? 'fa-hashtag' : 'fa-list'}`;
-        turn.querySelector('span').textContent = listing ? '번호로' : '메시지 보기';
+        turn.querySelector('span').textContent = listing ? '번호' : '메시지';
         if (listing) {
             redraw();
             // (Laid out by now: the list starts at the latest messages)
@@ -126,6 +129,16 @@ export async function openVisibility() {
 
     /** Messages from one number to another hidden, shown or deleted (ST's own commands, which save the chat). */
     const setHidden = (start, end, hidden) => run(hidden ? 'hide' : 'unhide', start, end);
+    /** Deleted after being asked about, with what it is: nothing goes by a slip of the finger. */
+    async function remove(start, end) {
+        const asked = start === end ? `#${start} 삭제` : `#${start} ~ #${end} 삭제`;
+        const what = start === end ? screenText(chat[start]?.extra?.display_text ?? chat[start]?.mes ?? '', chat[start]?.is_user, true).replace(/\s+/g, ' ').slice(0, 80) : `메시지 ${end - start + 1}개`;
+        if (!await Popup.show.confirm(asked, escapeHtml(what)) || !await run('cut', start, end)) {
+            return false;
+        }
+        toastr.info(start === end ? `#${start}를 지웠습니다.` : `#${start} ~ #${end}를 지웠습니다.`, TITLE);
+        return true;
+    }
     async function run(command, start, end) {
         if (busy) {
             return false;
@@ -172,11 +185,7 @@ export async function openVisibility() {
             }
             const [start, end] = [Math.min(...numbers), Math.max(...numbers)];
             if (act === 'delete') {
-                // Asked first, with what it is: nothing is deleted by a slip of the finger
-                if (await Popup.show.confirm(`#${start} ~ #${end} 삭제`, `메시지 ${end - start + 1}개`) && await run('cut', start, end)) {
-                    from.value = to.value = '';
-                    toastr.info(`#${start} ~ #${end}를 지웠습니다.`, TITLE);
-                }
+                await remove(start, end) && (from.value = to.value = '');
             } else if (await setHidden(start, end, act === 'hide')) {
                 toastr.info(`#${start} ~ #${end}를 ${act === 'hide' ? '숨겼습니다' : '다시 보이게 했습니다'}.`, TITLE);
             }
@@ -186,6 +195,8 @@ export async function openVisibility() {
             const message = chat[id];
             if (event.target.closest('.stqa_vis_eye')) {
                 await setHidden(id, id, !message.is_system);
+            } else if (event.target.closest('.stqa_vis_bin')) {
+                await remove(id, id);
             } else {
                 const translation = message.extra?.display_text || null;
                 showFullText(`#${id} ${message.name ?? ''}`, message.mes, message, { translation, translated: Boolean(translation) });

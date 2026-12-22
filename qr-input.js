@@ -7,7 +7,6 @@
 //    again with the same answers, as many times as set for empty replies
 import { MODULE, getSettings, isOn } from './settings.js';
 import { isGenerating, syncShownSwipe } from './util.js';
-import { picture } from './icons.js';
 import { withoutTrash } from './message-trash.js';
 import { hasNothing, retryLimit, deletesEmpty, tellEmpty } from './empty-reply.js';
 // Whole modules, not names: one ST renames leaves the rest of this extension loading
@@ -143,11 +142,11 @@ function addTools(input) {
     const left = document.createElement('div');
     left.className = 'stqa_qr_tools stqa_qr_tools_left';
     left.innerHTML = `
-        <div class="menu_button stqa_qr_btn" data-tool="clear" title="지금 쓴 내용 지우기">${picture('eraser')}</div>
-        <div class="menu_button stqa_qr_btn" data-tool="copy" title="지금 쓴 내용 복사">${picture('copy')}</div>`;
+        <div class="menu_button stqa_qr_btn" data-tool="clear" title="지금 쓴 내용 지우기"><i class="fa-solid fa-eraser"></i>&#8203;</div>
+        <div class="menu_button stqa_qr_btn" data-tool="copy" title="지금 쓴 내용 복사"><i class="fa-solid fa-copy"></i>&#8203;</div>`;
     const right = document.createElement('div');
     right.className = 'stqa_qr_tools stqa_qr_tools_right';
-    right.innerHTML = `<div class="menu_button stqa_qr_btn" data-tool="history" title="최근 입력">${picture('history')}</div>`;
+    right.innerHTML = `<div class="menu_button stqa_qr_btn" data-tool="history" title="최근 입력"><i class="fa-solid fa-clock-rotate-left"></i>&#8203;</div>`;
     const list = document.createElement('div');
     list.className = 'stqa_qr_history';
     list.hidden = true;

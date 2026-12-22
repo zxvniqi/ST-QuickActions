@@ -8306,15 +8306,6 @@ dialog.popup.stqa_ed_dialog {
     mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='2 2 20 20'%3E%3Crect x='8' y='3' width='13' height='13' rx='3.5' opacity='.45'/%3E%3Crect x='3' y='8' width='13' height='13' rx='3.5'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 
-/* The hiding window's bin: an icon as tall as the buttons beside it */
-.stqa_vis_range .stqa_vis_bin {
-    width: 30px;
-    padding: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-}
-
 /* The editor's bar: what was saved at the left, the ✕ at the right */
 .stqa_ed_bar {
     padding: 0 4px 0 18px;
@@ -8348,7 +8339,77 @@ dialog.popup.stqa_ed_dialog {
     opacity: 1;
 }
 
-.stqa_qr_btn .stqa_svg {
-    width: 19px;
-    height: 19px;
+/* (Its three icons are of an icon font, each drawn to its own size: set so they look alike) */
+.popup-controls .stqa_qr_tools .stqa_qr_btn > i {
+    font-size: 17px;
+    line-height: 1;
+}
+
+.popup-controls .stqa_qr_tools .stqa_qr_btn > i.fa-copy {
+    font-size: 16px;
+}
+
+.popup-controls .stqa_qr_tools .stqa_qr_btn > i.fa-eraser {
+    font-size: 18px;
+}
+
+/* The hiding window: the numbers on a row of their own, what is done to them on the next */
+.stqa_vis_range {
+    gap: 8px;
+}
+
+.stqa_vis_range input {
+    height: 34px;
+}
+
+.stqa_vis_acts {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-top: 8px;
+}
+
+.stqa_vis_acts[hidden] {
+    display: none;
+}
+
+.stqa_vis_acts .menu_button {
+    box-sizing: border-box;
+    width: auto;
+    height: 34px;
+    margin: 0;
+    padding: 0;
+    font-size: .9em;
+    white-space: nowrap;
+}
+
+/* A message of the list: its eye, then its bin */
+.stqa_vis_row {
+    gap: 6px;
+}
+
+.stqa_vis_row > div:not(.stqa_vis_eye):not(.stqa_vis_bin) {
+    flex: 1;
+    min-width: 0;
+    margin-right: 4px;
+    cursor: zoom-in;
+}
+
+.stqa_vis_row > :is(.stqa_vis_eye, .stqa_vis_bin) {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    font-size: 1em;
+    cursor: pointer;
+}
+
+.stqa_vis_row > .stqa_vis_bin {
+    opacity: 1;
+}
+
+.stqa_vis_bin i {
+    opacity: .45;
 }
