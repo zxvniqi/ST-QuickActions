@@ -632,7 +632,11 @@ function placePanel() {
     root.style.left = `${left - origin.left}px`;
 }
 
-/** A touch or a scroll outside the card (and outside a window opened from it) closes it. */
+// What tells of the page being touched or scrolled by hand (the chat scrolling by itself, as a reply
+// is written, is not that)
+const OUTSIDE_EVENTS = Object.freeze(['pointerdown', 'wheel', 'touchmove']);
+
+/** A touch or a scroll by hand outside the card (and outside a window opened from it) closes it. */
 function onOutside(event) {
     const target = event.target instanceof Element ? event.target : null;
     const root = panel();
@@ -647,8 +651,7 @@ function closePanel() {
     bundling = null;
     panel()?.remove();
     window.removeEventListener('resize', placePanel);
-    document.removeEventListener('pointerdown', onOutside, true);
-    document.removeEventListener('scroll', onOutside, true);
+    OUTSIDE_EVENTS.forEach(type => document.removeEventListener(type, onOutside, true));
     showOpen();
 }
 
@@ -766,8 +769,7 @@ export function openShared(from = null) {
     draw();
     placePanel();
     window.addEventListener('resize', placePanel);
-    document.addEventListener('pointerdown', onOutside, true);
-    document.addEventListener('scroll', onOutside, true);
+    OUTSIDE_EVENTS.forEach(type => document.addEventListener(type, onOutside, { capture: true, passive: true }));
     showOpen();
 }
 
