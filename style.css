@@ -8395,7 +8395,7 @@ dialog.popup.stqa_ed_dialog {
     cursor: zoom-in;
 }
 
-.stqa_vis_row > :is(.stqa_vis_eye, .stqa_vis_bin) {
+.stqa_vis_row > div:is(.stqa_vis_eye, .stqa_vis_bin) {
     flex: none;
     display: grid;
     place-items: center;
