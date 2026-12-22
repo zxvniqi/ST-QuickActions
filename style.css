@@ -8082,8 +8082,9 @@ dialog.popup.stqa_ed_dialog {
     padding: 0;
 }
 
-.stqa_ed_tool.stqa_ed_on {
-    color: var(--SmartThemeQuoteColor);
+.stqa_ed_tool.stqa_ed_on:not([data-act="star"]) {
+    color: var(--SmartThemeBlurTintColor);
+    background: var(--SmartThemeBodyColor);
 }
 
 .stqa_ed_tool[data-act="star"].stqa_ed_on {
@@ -8137,10 +8138,15 @@ dialog.popup.stqa_ed_dialog {
     font-weight: 600;
 }
 
-.stqa_ed_label > .editor_maximize {
-    padding: 4px;
+.stqa_ed_label > .stqa_ed_big {
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 24px;
+    margin: 0;
     font-size: .8em;
     opacity: .5;
+    cursor: pointer;
 }
 
 .stqa_ed_label > small {

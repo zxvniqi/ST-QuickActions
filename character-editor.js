@@ -93,7 +93,7 @@ function mergeInto(target, source) {
 
 const area = (key, label, rows, placeholder = '') => `
     <div class="stqa_ed_field">
-        <div class="stqa_ed_label"><span>${label}</span><i class="editor_maximize fa-solid fa-maximize right_menu_button" data-for="stqa_ed_${key}" title="크게 쓰기"></i><small data-count="${key}"></small></div>
+        <div class="stqa_ed_label"><span>${label}</span><div class="editor_maximize stqa_ed_big" data-for="stqa_ed_${key}" title="크게 쓰기">${picture('expand')}</div><small data-count="${key}"></small></div>
         <textarea id="stqa_ed_${key}" class="text_pole mdHotkeys" rows="${rows}" data-field="${key}" placeholder="${placeholder}"></textarea>
     </div>`;
 const drawer = (title, inside, name = '') => `
@@ -242,7 +242,7 @@ export async function editCharacterCard(startAvatar) {
             const block = document.createElement('div');
             block.className = 'stqa_ed_field';
             block.innerHTML = `
-                <div class="stqa_ed_label"><span>#${index + 1}</span><i class="editor_maximize fa-solid fa-maximize right_menu_button" data-for="stqa_ed_greeting_${index}" title="크게 쓰기"></i><small class="stqa_ed_remove" data-act="greeting-off" data-index="${index}" title="지우기">${picture('trash')}</small></div>
+                <div class="stqa_ed_label"><span>#${index + 1}</span><div class="editor_maximize stqa_ed_big" data-for="stqa_ed_greeting_${index}" title="크게 쓰기">${picture('expand')}</div><small class="stqa_ed_remove" data-act="greeting-off" data-index="${index}" title="지우기">${picture('trash')}</small></div>
                 <textarea id="stqa_ed_greeting_${index}" class="text_pole mdHotkeys" rows="6" data-greeting="${index}"></textarea>`;
             block.querySelector('textarea').value = text;
             return block;
