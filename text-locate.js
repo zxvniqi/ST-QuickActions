@@ -111,7 +111,8 @@ const SEGMENT_LEVELS = Object.freeze([
     /[^\n]+/g, // paragraphs
     /[^:：「」『』"“”()（）[\]]+/g, // speaker name / quoted parts
     /[^.。!！?？…]+[.。!！?？…]*/g, // sentences
-    /[^,，、;；]+[,，、;；]*/g, // clauses
+    // clauses (sentences too: one Chinese sentence is often two or three in Korean)
+    /[^,，、;；.。!！?？…]+[,，、;；.。!！?？…]*/g,
 ]);
 
 /** Non-blank pieces of text[span] at one level, as absolute { start, end } (trimmed). */

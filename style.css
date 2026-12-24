@@ -342,6 +342,7 @@ body:not(.stqa_delete_on) .stqa_mes_delete {
 }
 
 .stqa_prep_head button small {
+    color: inherit !important;
     opacity: 0.7;
 }
 
@@ -8599,6 +8600,7 @@ dialog.popup.stqa_ed_dialog {
 
 #stqa_home .stqa_h_sieve small {
     margin-inline-start: 5px;
+    color: inherit !important;
     font-size: .88em;
     opacity: .7;
 }
