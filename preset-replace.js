@@ -3,10 +3,11 @@
 // old one, and everything tied to the old one would stay behind: here its folder, its place in
 // the list, its quick switches and their links follow it to the new name). Started from the button by ST's own import
 // (the prompt in use) or from a prompt's row in 프롬프트 관리 (any prompt, without switching to it).
-// Before anything changes a window shows the two side by side: on the right the item list as it
-// will be (the file's, in its order), on the left what the prompt has now that the right does
-// not. Items are taken across and moved the way ☰ 눌러서 옮기기 works, an item whose text changed
-// can stay as it is now, and each setting that differs is picked from one side. Undone from the notice.
+// Before anything changes a window shows the item list as it will be (the file's, in its order),
+// one row an item: chips above show only what changed, what came new, or what the prompt has now
+// and the list doesn't (put in with one tap). Items are moved the way ☰ 눌러서 옮기기 works, an item
+// whose text changed can stay as it is now, and each setting that differs is picked from one side.
+// Undone from the notice.
 import { MODULE, getSettings, isOn } from './settings.js';
 import { escapeHtml } from './util.js';
 
@@ -694,11 +695,10 @@ async function compare(name, fileName, now, file, newName = name) {
     let rows = newKeys.map(key => ({ key, src: 'new', on: (pairs.get(key).old ?? pairs.get(key).neu).on }));
     // How an item taken out was (its text, on / off), for when it is put back
     let memo = {};
-    // What was tapped and waits for a place: { key, side: 'left' | 'right', swap (asks before its text is put back) }
+    // The item waiting for a place: { key }
     let picked = null;
     let open = null;
-    let whole = false;
-    // The kind the left column shows alone (null: every kind)
+    // What the list shows alone: 'changed', 'added', 'left' (what the list doesn't have), null: the whole list
     let only = null;
     // The item whose text is shown whole (same lines not folded)
     let fullText = null;
@@ -748,19 +748,18 @@ async function compare(name, fileName, now, file, newName = name) {
         <h3>프롬프트 교체</h3>
         <div class="stqa_prep_names"><b></b><i class="fa-solid fa-arrow-right"></i><span></span></div>
         <div class="stqa_prep_tabs">
-            <div class="menu_button" data-tab="items">항목</div>
-            <div class="menu_button" data-tab="set">설정 ${differ.length}</div>
+            <button type="button" data-tab="items">항목</button>
+            <button type="button" data-tab="set">설정 ${differ.length}</button>
         </div>
         <div class="stqa_prep_box">
-            <div class="stqa_prep_items"><div class="stqa_prep_col stqa_prep_left"></div><div class="stqa_prep_col stqa_prep_right"></div></div>
+            <div class="stqa_prep_items"></div>
             <div class="stqa_prep_set"></div>
             <div class="stqa_prep_note"><span></span><a>되돌리기</a></div>
         </div>`;
     content.querySelector('.stqa_prep_names b').textContent = name;
     // (The name it will have: the file's, or its own still when that one is taken)
     content.querySelector('.stqa_prep_names span').textContent = newName !== name ? newName : fileName;
-    const leftBox = content.querySelector('.stqa_prep_left');
-    const rightBox = content.querySelector('.stqa_prep_right');
+    const list = content.querySelector('.stqa_prep_items');
     const setBox = content.querySelector('.stqa_prep_set');
     const note = content.querySelector('.stqa_prep_note');
     let noteTimer = 0;
@@ -786,116 +785,120 @@ async function compare(name, fileName, now, file, newName = name) {
         for (const button of content.querySelectorAll('[data-tab]')) {
             button.classList.toggle('stqa_on', button.dataset.tab === tab);
         }
-        content.querySelector('.stqa_prep_items').style.display = tab === 'items' ? '' : 'none';
+        list.style.display = tab === 'items' ? '' : 'none';
         setBox.style.display = tab === 'set' ? '' : 'none';
-        const scroll = [leftBox.scrollTop, rightBox.scrollTop];
-        const inList = new Map(rows.map(row => [row.key, row]));
+        const scroll = list.scrollTop;
+        const inList = new Set(rows.map(row => row.key));
         const moved = movedKeys();
-
-        // Left: the prompt as it is. What the right does not have (or has with other text) can be tapped
+        const kinds = new Map(rows.map(row => [row.key, kindOf(row.key)]));
+        // What the list doesn't have: the prompt's own items first, then the file's taken out
+        const left = [...oldKeys, ...newKeys.filter(key => !pairs.get(key).old)].filter(key => !inList.has(key));
+        const counts = {
+            changed: rows.filter(row => kinds.get(row.key) === 'changed').length,
+            added: rows.filter(row => kinds.get(row.key) === 'added').length,
+            left: left.length,
+        };
+        // (The last of a kind gone: the whole list again)
+        only && !counts[only] && (only = null);
         const tag = (kind, label) => `<i class="stqa_prep_tag stqa_prep_tag_${kind}">${label}</i>`;
-        const take = (key, kind, label) => `<div class="stqa_prep_row stqa_prep_take${picked?.key === key && picked.side === 'left' ? ' stqa_move_picked' : ''}" data-key="${escapeHtml(key)}"><div class="stqa_prep_line"><div class="stqa_prep_name"><span>${escapeHtml(nameOf(key))}</span><small>${tag(kind, label)}</small></div><i class="stqa_prep_go fa-solid fa-arrow-right"></i></div></div>`;
-        const LABELS = { changed: '이전 내용', mine: '이전에만 있음', out: '뺀 항목' };
-        const entries = [];
-        for (const key of oldKeys) {
-            const row = inList.get(key);
-            if (!row) {
-                entries.push({ key, kind: pairs.get(key).neu ? 'out' : 'mine' });
-            } else if (kindOf(key) === 'changed' && row.src === 'new') {
-                entries.push({ key, kind: 'changed' });
-            } else if (whole) {
-                entries.push({ key, kind: null });
-            }
-        }
-        for (const key of newKeys) {
-            if (!pairs.get(key).old && !inList.has(key)) {
-                entries.push({ key, kind: 'out' });
-            }
-        }
-        const counts = {};
-        entries.forEach(({ kind }) => kind && (counts[kind] = (counts[kind] ?? 0) + 1));
-        const kinds = Object.keys(LABELS).filter(kind => counts[kind]);
-        if (only && !counts[only]) {
-            only = null;
-        }
-        const takes = entries.filter(entry => entry.kind).length;
-        const left = entries.filter(({ kind }) => !only || kind === only).map(({ key, kind }) => kind
-            ? take(key, kind, LABELS[kind])
-            : `<div class="stqa_prep_row stqa_prep_ref"><div class="stqa_prep_line"><div class="stqa_prep_name"><span>${escapeHtml(nameOf(key))}</span></div></div></div>`).join('');
-        // Chips to show one kind alone (tapped again: every kind), there when there is more than one kind
-        const filters = kinds.length > 1
-            ? `<div class="stqa_prep_filters">${kinds.map(kind => `<i class="stqa_prep_tag stqa_prep_tag_${kind}${only === kind ? ' stqa_on' : only ? ' stqa_dim' : ''}" data-only="${kind}">${LABELS[kind]} ${counts[kind]}</i>`).join('')}</div>`
-            : '';
-        leftBox.innerHTML = `<div class="stqa_prep_head"><b>이전</b><div class="menu_button${whole ? ' stqa_on' : ''}" data-do="whole">전체</div>${filters}</div>${left}${takes ? '' : '<div class="stqa_prep_none">옮길 항목 없음</div>'}`;
+        const text = html => (html ? `<div class="stqa_prep_text">${html}</div>` : '');
+        const act = (data, label, on = false) => `<button type="button" class="stqa_prep_act${on ? ' stqa_on' : ''}" ${data}>${label}</button>`;
+        // One of two, side by side
+        const either = (first, second) => `<span class="stqa_prep_seg">${first}${second}</span>`;
 
-        // Right: the list as it will be
-        const head = picked && !picked.swap
-            ? '<b class="stqa_prep_cue">넣을 자리 누르기</b><div class="menu_button fa-solid fa-angles-up" data-do="top" title="맨 위에 넣기"></div><div class="menu_button fa-solid fa-angles-down" data-do="bottom" title="맨 아래에 넣기"></div><div class="menu_button" data-do="cancel">취소</div>'
-            : `<b>교체 후</b><small>${rows.length}개</small>`;
-        rightBox.innerHTML = `<div class="stqa_prep_head">${head}</div>` + (hasItems ? '' : '<div class="stqa_prep_none">파일에 항목이 없어 이전 항목을 그대로 둡니다</div>') + rows.map((row) => {
-            const kind = kindOf(row.key);
+        let head;
+        if (picked) {
+            head = `<b class="stqa_prep_cue">넣을 자리 누르기</b>${act('data-do="top" title="맨 위에 넣기"', '<i class="fa-solid fa-angles-up"></i>')}${act('data-do="bottom" title="맨 아래에 넣기"', '<i class="fa-solid fa-angles-down"></i>')}${act('data-do="cancel"', '취소')}`;
+        } else {
+            const chip = (id, label, count) => `<button type="button" data-only="${id}" aria-pressed="${(only ?? '') === id}">${label} <small>${count}</small></button>`;
+            head = [chip('', '전체', rows.length), counts.changed && chip('changed', '바뀜', counts.changed), counts.added && chip('added', '추가', counts.added), counts.left && chip('left', '빠짐', counts.left)].filter(Boolean).join('');
+        }
+        // The changed ones alone: all of them from one side at once
+        const src = side => rows.every(row => kinds.get(row.key) !== 'changed' || row.src === side);
+        const bulk = only === 'changed' && !picked
+            ? `<div class="stqa_prep_bulk"><b>한꺼번에</b>${either(act('data-bulk="old"', '모두 이전', src('old')), act('data-bulk="new"', '모두 새 내용', src('new')))}</div>`
+            : '';
+
+        const leftRow = (key) => {
+            const pair = pairs.get(key);
+            const kind = pair.neu ? tag('out', '뺀 항목') : '';
+            const more = open === key ? `<div class="stqa_prep_detail">${text(escapeHtml(plain(textOf(key, pair.neu ? 'new' : 'old'))))}</div>` : '';
+            return `<div class="stqa_prep_row stqa_prep_item stqa_prep_lack${open === key ? ' stqa_open' : ''}" data-key="${escapeHtml(key)}">
+                <div class="stqa_prep_line">
+                    <div class="stqa_prep_name">${escapeHtml(nameOf(key))}${kind}</div>
+                    <i class="stqa_prep_put fa-solid fa-plus" title="목록에 넣기"></i>
+                </div>${more}</div>`;
+        };
+        const itemRow = (row) => {
+            const kind = kinds.get(row.key);
             const tags = [];
-            kind === 'changed' && tags.push(row.src === 'old' ? tag('kept', '이전 내용 유지') : tag('changed', '내용 바뀜'));
-            kind === 'added' && tags.push(tag('added', '추가'));
-            kind === 'mine' && tags.push(tag('mine', '이전에서 가져옴'));
-            moved.has(row.key) && tags.push(tag('moved', '자리 바뀜'));
+            kind === 'changed' && tags.push(row.src === 'old' ? tag('kept', '이전 유지') : only ? '' : tag('changed', '바뀜'));
+            !only && kind === 'added' && tags.push(tag('added', '추가'));
+            kind === 'mine' && tags.push(tag('mine', '이전 것'));
+            !only && moved.has(row.key) && tags.push(tag('moved', '자리 바뀜'));
             let more = '';
-            if (picked?.swap && picked.key === row.key) {
-                more = '<div class="stqa_prep_detail"><div class="stqa_prep_acts"><div class="menu_button stqa_on" data-ask="yes">이전 내용으로 바꾸기</div><div class="menu_button" data-ask="no">취소</div></div></div>';
-            } else if (open === row.key) {
+            if (open === row.key) {
                 const pair = pairs.get(row.key);
                 const changed = kind === 'changed';
                 const sameText = changed && bare(pair.old.item?.content) === bare(pair.neu.item?.content);
-                const text = changed && !sameText
+                const body = changed && !sameText
                     ? comparedOnce(row.key, fullText === row.key)
                     : escapeHtml(plain(textOf(row.key, row.src)));
                 // (Which color is which side, and what differs besides the text)
                 const above = changed
-                    ? `${sameText ? '' : '<div class="stqa_prep_key"><i class="stqa_prep_gone">이전</i><i class="stqa_prep_come">업데이트</i></div>'}${otherChanges(pair.old.item, pair.neu.item).map(line => `<div class="stqa_prep_also">${escapeHtml(line)}</div>`).join('')}`
+                    ? `${sameText ? '' : '<div class="stqa_prep_key"><i class="stqa_prep_gone">이전</i><i class="stqa_prep_come">새 내용</i></div>'}${otherChanges(pair.old.item, pair.neu.item).map(line => `<div class="stqa_prep_also">${escapeHtml(line)}</div>`).join('')}`
                     : '';
-                const acts = changed
-                    ? `<div class="menu_button${row.src === 'old' ? ' stqa_on' : ''}" data-src="old">이전 내용</div><div class="menu_button${row.src === 'new' ? ' stqa_on' : ''}" data-src="new">업데이트 내용</div>`
-                    : '';
-                more = `<div class="stqa_prep_detail">${above}${text ? `<div class="stqa_prep_text">${text}</div>` : ''}<div class="stqa_prep_acts">${acts}<div class="menu_button" data-do="out">빼기</div></div></div>`;
+                const acts = changed ? either(act('data-src="old"', '이전 내용', row.src === 'old'), act('data-src="new"', '새 내용', row.src === 'new')) : '';
+                more = `<div class="stqa_prep_detail">${above}${text(body)}<div class="stqa_prep_acts">${acts}<button type="button" class="stqa_prep_out" data-do="out">목록에서 빼기</button></div></div>`;
             }
-            const marked = picked?.key === row.key && (picked.side === 'right' || picked.swap);
-            return `<div class="stqa_prep_row stqa_prep_item${open === row.key ? ' stqa_open' : ''}${row.on ? '' : ' stqa_off'}${marked ? ' stqa_move_picked' : ''}${flash === row.key ? ' stqa_prep_flash' : ''}" data-key="${escapeHtml(row.key)}">
+            return `<div class="stqa_prep_row stqa_prep_item${open === row.key ? ' stqa_open' : ''}${row.on ? '' : ' stqa_off'}${picked?.key === row.key ? ' stqa_move_picked' : ''}${flash === row.key ? ' stqa_prep_flash' : ''}" data-key="${escapeHtml(row.key)}">
                 <div class="stqa_prep_line">
-                    <i class="stqa_prep_handle fa-solid fa-grip-lines" title="눌러서 옮기기"></i>
-                    <div class="stqa_prep_name"><span>${escapeHtml(nameOf(row.key))}</span>${tags.length ? `<small>${tags.join('')}</small>` : ''}</div>
-                    <i class="stqa_prep_fold fa-solid fa-chevron-down"></i>
+                    ${only ? '' : '<i class="stqa_prep_handle fa-solid fa-grip-lines" title="눌러서 옮기기"></i>'}
+                    <div class="stqa_prep_name">${escapeHtml(nameOf(row.key))}${tags.join('')}</div>
                     <i class="stqa_prep_toggle fa-solid ${row.on ? 'fa-toggle-on' : 'fa-toggle-off'}" title="켜기 / 끄기"></i>
                 </div>${more}</div>`;
-        }).join('');
-        leftBox.scrollTop = scroll[0];
-        rightBox.scrollTop = scroll[1];
+        };
+        list.innerHTML = `<div class="stqa_prep_head">${head}</div>${bulk}`
+            + (hasItems ? '' : '<div class="stqa_prep_none">파일에 항목이 없어 이전 항목을 그대로 둡니다</div>')
+            + (only === 'left' ? left.map(leftRow) : rows.filter(row => !only || kinds.get(row.key) === only).map(itemRow)).join('');
+        list.scrollTop = scroll;
 
         const all = side => (differ.length && differ.every(({ field }) => pick[field] === side) ? ' stqa_on' : '');
         setBox.innerHTML = differ.length
-            ? `<div class="stqa_prep_srow stqa_prep_shead"><span>값이 다른 설정</span><div class="menu_button${all('old')}" data-all="old">이전</div><div class="menu_button${all('new')}" data-all="new">업데이트</div></div>`
+            ? `<div class="stqa_prep_srow stqa_prep_shead"><span>값이 다른 설정</span><button type="button" class="stqa_prep_act${all('old')}" data-all="old">이전</button><button type="button" class="stqa_prep_act${all('new')}" data-all="new">새 값</button></div>`
                 + differ.map(({ field, label }) => `<div class="stqa_prep_srow"><span>${label}</span>
-                    <div class="menu_button${pick[field] === 'old' ? ' stqa_on' : ''}" data-field="${field}" data-side="old">${escapeHtml(shown(field, now[field]))}</div>
-                    <div class="menu_button${pick[field] === 'new' ? ' stqa_on' : ''}" data-field="${field}" data-side="new">${escapeHtml(shown(field, file[field]))}</div></div>`).join('')
+                    <button type="button" class="stqa_prep_act${pick[field] === 'old' ? ' stqa_on' : ''}" data-field="${field}" data-side="old">${escapeHtml(shown(field, now[field]))}</button>
+                    <button type="button" class="stqa_prep_act${pick[field] === 'new' ? ' stqa_on' : ''}" data-field="${field}" data-side="new">${escapeHtml(shown(field, file[field]))}</button></div>`).join('')
             : '<div class="stqa_prep_none">값이 다른 설정이 없습니다</div>';
 
-        const show = flash ? rightBox.querySelector('.stqa_prep_flash') : picked?.swap ? rightBox.querySelector('.stqa_move_picked') : null;
-        show?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        flash && list.querySelector('.stqa_prep_flash')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
         flash = null;
     };
 
-    /** What was picked goes to a place in the list (moved there, or put in from the left). */
+    /** What was picked goes to a place in the list. */
     const place = (index) => {
-        keep(`${nameOf(picked.key)}: ${picked.side === 'right' ? '옮겼습니다' : '넣었습니다'}`);
-        if (picked.side === 'right') {
-            const [moving] = rows.splice(rows.findIndex(other => other.key === picked.key), 1);
-            rows.splice(Math.min(index, rows.length), 0, moving);
-        } else {
-            const was = memo[picked.key] ?? {};
-            const pair = pairs.get(picked.key);
-            rows.splice(Math.min(index, rows.length), 0, { key: picked.key, src: pair.neu ? was.src ?? 'new' : 'old', on: was.on ?? (pair.old ?? pair.neu).on });
-        }
+        keep(`${nameOf(picked.key)}: 옮겼습니다`);
+        const [moving] = rows.splice(rows.findIndex(other => other.key === picked.key), 1);
+        rows.splice(Math.min(index, rows.length), 0, moving);
         flash = picked.key;
         picked = null;
+    };
+
+    /** An item the list doesn't have put in: after the one it followed (in its own list), as near as there is. */
+    const putIn = (key) => {
+        const own = pairs.get(key).old ? oldKeys : newKeys;
+        let index = 0;
+        for (let at = own.indexOf(key) - 1; at >= 0; at--) {
+            const found = rows.findIndex(row => row.key === own[at]);
+            if (found !== -1) {
+                index = found + 1;
+                break;
+            }
+        }
+        keep(`${nameOf(key)}: 넣었습니다`);
+        const was = memo[key] ?? {};
+        const pair = pairs.get(key);
+        rows.splice(index, 0, { key, src: pair.neu ? was.src ?? 'new' : 'old', on: was.on ?? (pair.old ?? pair.neu).on });
     };
 
     content.addEventListener('click', (event) => {
@@ -917,25 +920,24 @@ async function compare(name, fileName, now, file, newName = name) {
             picked = null;
         } else if (at('[data-do="cancel"]')) {
             picked = null;
-        } else if (picked && !picked.swap && (at('[data-do="top"]') || at('[data-do="bottom"]'))) {
+        } else if (picked && (at('[data-do="top"]') || at('[data-do="bottom"]'))) {
             // Straight to the top or the bottom (the bottom has no row whose place to take)
             place(at('[data-do="top"]') ? 0 : Infinity);
-        } else if (at('[data-do="whole"]')) {
-            whole = !whole;
         } else if (at('[data-only]')) {
-            only = only === at('[data-only]').dataset.only ? null : at('[data-only]').dataset.only;
-            picked = null;
+            only = at('[data-only]').dataset.only || null;
+            open = null;
+            list.scrollTop = 0;
+        } else if (at('[data-bulk]')) {
+            const side = at('[data-bulk]').dataset.bulk;
+            keep(side === 'old' ? '모두 이전 내용으로 바꿨습니다' : '모두 새 내용으로 바꿨습니다');
+            rows.forEach(other => kindOf(other.key) === 'changed' && (other.src = side));
+        } else if (at('.stqa_prep_put')) {
+            putIn(item.dataset.key);
+            open = null;
         } else if (at('[data-all]')) {
             differ.forEach(({ field }) => (pick[field] = at('[data-all]').dataset.all));
         } else if (at('[data-field]')) {
             pick[at('[data-field]').dataset.field] = at('[data-field]').dataset.side;
-        } else if (at('[data-ask]')) {
-            if (at('[data-ask]').dataset.ask === 'yes') {
-                keep(`${nameOf(row.key)}: 이전 내용으로 바꿨습니다`);
-                row.src = 'old';
-                flash = row.key;
-            }
-            picked = null;
         } else if (at('[data-src]')) {
             row.src = at('[data-src]').dataset.src;
             forget();
@@ -951,29 +953,15 @@ async function compare(name, fileName, now, file, newName = name) {
         } else if (at('.stqa_prep_toggle')) {
             row.on = !row.on;
             forget();
-        } else if (picked?.swap && !at('.stqa_prep_take')) {
-            // Asked about one item: a tap anywhere else lets go
-            picked = null;
         } else if (row && picked && picked.key !== row.key) {
             // As ☰ 눌러서 옮기기 does: what was picked goes to the tapped row's place
             place(index);
         } else if (at('.stqa_prep_handle')) {
-            picked = picked?.key === row.key ? null : { key: row.key, side: 'right' };
-        } else if (row) {
+            picked = picked?.key === row.key ? null : { key: row.key };
+            open = null;
+        } else if (item) {
             picked = null;
-            open = open === row.key ? null : row.key;
-        } else if (at('.stqa_prep_take')) {
-            const key = at('.stqa_prep_take').dataset.key;
-            const same = picked?.key === key && picked.side === 'left';
-            // Its text as it is now has one place to go, the item itself, which asks first
-            picked = same ? null : { key, side: 'left', swap: rows.some(other => other.key === key) };
-            // With nothing in the list yet there is no row to tap: it goes in
-            if (picked && !picked.swap && !rows.length) {
-                keep(`${nameOf(key)}: 넣었습니다`);
-                const was = memo[key] ?? {};
-                rows.push({ key, src: pairs.get(key).neu ? was.src ?? 'new' : 'old', on: was.on ?? (pairs.get(key).old ?? pairs.get(key).neu).on });
-                picked = null;
-            }
+            open = open === item.dataset.key ? null : item.dataset.key;
         } else if (picked) {
             // A tap outside the lists lets go
             picked = null;

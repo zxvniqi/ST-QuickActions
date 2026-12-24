@@ -504,12 +504,11 @@ function draw() {
     if (!root) {
         return;
     }
-    // (Once everything below is drawn)
-    requestAnimationFrame(balance);
     const body = root.querySelector('.stqa_switch_body');
     const preset = presetName();
     const current = manager() ? currentItems() : [];
-    const top = body.scrollTop;
+    // (Each list scrolls by itself: it stays as far down as it was)
+    const tops = [...body.querySelectorAll('.stqa_switch_rows')].map(list => list.scrollTop);
     const sent = sentByPrompt();
     const rows = {
         text: sharedItems().map((item, index) => ({ key: index, name: item.name, on: item.on, group: item.group, doubled: item.on && sent.has(item.text.trim()) })),
@@ -550,9 +549,9 @@ function draw() {
     }));
     root.querySelector('[data-part="pin"]').hidden = !manager();
     root.querySelector('[data-act="copy"]').hidden = !manager();
-    body.scrollTop = top;
     // (As tall as its rows now: set over the input again)
     placePanel();
+    body.querySelectorAll('.stqa_switch_rows').forEach((list, index) => (list.scrollTop = tops[index]));
 }
 
 /** A row or a bundle's heading pressed long: a text edited, a picked item taken off, a bundle renamed. */
@@ -636,8 +635,10 @@ function placePanel() {
     if (!root || !form) {
         return;
     }
-    // (Where "top: 0" puts it tells where the box it is placed against begins)
-    root.style.top = '0px';
+    // (Its lists as long as they are: a height left from before it was folded would be measured)
+    root.querySelectorAll('.stqa_switch_rows').forEach(list => (list.style.maxHeight = ''));
+    // (Where "bottom: 0" puts it tells where the box it is placed against ends)
+    root.style.bottom = '0px';
     root.style.left = '0px';
     const origin = root.getBoundingClientRect();
     const bar = form.getBoundingClientRect();
@@ -645,12 +646,30 @@ function placePanel() {
     // its left edge on the button's, or (a button in the right half) its right edge on the button's
     const button = opener?.isConnected && opener.getClientRects().length ? opener.getBoundingClientRect() : null;
     const over = button && button.top > window.innerHeight / 2 ? Math.min(bar.top, button.top) : bar.top;
-    const top = Math.max(8, over - 6 - root.offsetHeight);
     const wanted = !button ? 8 : button.left + button.width / 2 > window.innerWidth / 2 ? button.right - root.offsetWidth : button.left;
     const left = Math.max(8, Math.min(wanted, window.innerWidth - 8 - root.offsetWidth));
-    root.style.top = `${top - origin.top}px`;
+    // Held by its lower edge: it grows and shrinks upward, as far as there is room
+    root.style.bottom = `${origin.bottom - (over - 6)}px`;
+    root.style.maxHeight = `min(56vh, 440px, ${Math.max(120, Math.floor(over - 14))}px)`;
     root.style.left = `${left - origin.left}px`;
     balance();
+    standing = whereabouts();
+}
+
+// What the card's place hangs on, as it was when placed
+let standing = '';
+
+function whereabouts() {
+    const spot = element => (element?.isConnected ? Object.values(element.getBoundingClientRect().toJSON()).map(Math.round).join() : '');
+    return [window.innerWidth, window.innerHeight, spot(document.getElementById('send_form')), spot(opener)].join('|');
+}
+
+/** While the card is open it goes where the bar goes (a phone's keyboard coming or going, the input growing). */
+function follow() {
+    if (panel()) {
+        whereabouts() === standing || placePanel();
+        requestAnimationFrame(follow);
+    }
 }
 
 // What tells of the page being touched or scrolled by hand (the chat scrolling by itself, as a reply
@@ -674,7 +693,6 @@ function onOutside(event) {
 function closePanel() {
     bundling = null;
     panel()?.remove();
-    window.removeEventListener('resize', placePanel);
     OUTSIDE_EVENTS.forEach(type => document.removeEventListener(type, onOutside, true));
     showOpen();
 }
@@ -801,7 +819,7 @@ export function openShared(from = null) {
     document.body.append(root);
     draw();
     placePanel();
-    window.addEventListener('resize', placePanel);
+    requestAnimationFrame(follow);
     OUTSIDE_EVENTS.forEach(type => document.addEventListener(type, onOutside, { capture: true, passive: true }));
     showOpen();
 }

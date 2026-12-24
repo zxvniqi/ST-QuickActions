@@ -229,12 +229,12 @@ body:not(.stqa_delete_on) .stqa_mes_delete {
     margin: 0;
 }
 
-/* 프롬프트 교체: the prompt as it is on the left, the item list as it will be on the right.
-   Plain rows in the theme's own colors, like ST's prompt list */
+/* 프롬프트 교체: the item list as it will be, chips above to show a part of it. Soft fields in the
+   theme's own colors, no boxes and lines */
 .stqa_prep {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 6px;
     text-align: left;
 }
 
@@ -243,12 +243,24 @@ body:not(.stqa_delete_on) .stqa_mes_delete {
     text-align: center;
 }
 
+.stqa_prep button {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    color: inherit;
+    background: none;
+    font: inherit;
+    cursor: pointer;
+}
+
 .stqa_prep_names {
     display: flex;
     align-items: center;
     justify-content: center;
     gap: 8px;
-    font-size: 0.9em;
+    padding: 0 12px;
+    font-size: 0.86em;
+    opacity: 0.75;
 }
 
 /* The two names together in the middle, the arrow between them */
@@ -256,72 +268,47 @@ body:not(.stqa_delete_on) .stqa_mes_delete {
 .stqa_prep_names span {
     flex: 0 1 auto;
     min-width: 0;
+    font-weight: inherit;
     text-align: center;
     overflow-wrap: anywhere;
-}
-
-.stqa_prep_names span {
-    opacity: 0.8;
 }
 
 .stqa_prep_names i {
     flex: none;
     font-size: 0.85em;
-    color: var(--SmartThemeQuoteColor);
-}
-
-.stqa_prep .menu_button {
-    margin: 0;
-    width: auto;
-    min-width: 0;
-}
-
-.stqa_prep .menu_button.stqa_on {
-    border-color: var(--SmartThemeQuoteColor);
-    background: color-mix(in srgb, var(--SmartThemeQuoteColor) 20%, transparent);
-    font-weight: 600;
 }
 
 .stqa_prep_tabs {
     display: flex;
-    gap: 6px;
+    justify-content: center;
+    gap: 24px;
 }
 
-.stqa_prep_tabs .menu_button {
-    flex: 1;
+.stqa_prep_tabs button {
+    padding: 6px 3px;
+    opacity: 0.5;
+}
+
+.stqa_prep_tabs button.stqa_on {
+    font-weight: 700;
+    opacity: 1;
+    box-shadow: 0 2px 0 var(--SmartThemeBodyColor);
 }
 
 .stqa_prep_box {
     position: relative;
-    height: min(58vh, 560px);
-    height: min(58dvh, 560px);
-    border: 1px solid var(--SmartThemeBorderColor);
-    border-radius: 5px;
+    height: min(60vh, 580px);
+    height: min(60dvh, 580px);
     overflow: hidden;
 }
 
-.stqa_prep_items {
-    display: flex;
-    height: 100%;
-}
-
-.stqa_prep_col,
+.stqa_prep_items,
 .stqa_prep_set {
     height: 100%;
     overflow-y: auto;
 }
 
-.stqa_prep_left {
-    flex: 0 0 38%;
-    min-width: 0;
-    border-right: 1px solid var(--SmartThemeBorderColor);
-}
-
-.stqa_prep_right {
-    flex: 1;
-    min-width: 0;
-}
-
+/* The chips; while an item is picked, where to put it */
 .stqa_prep_head {
     position: sticky;
     top: 0;
@@ -329,126 +316,118 @@ body:not(.stqa_delete_on) .stqa_mes_delete {
     display: flex;
     align-items: center;
     gap: 6px;
-    min-height: 34px;
-    padding: 0 8px;
-    font-size: 0.9em;
-    background: var(--SmartThemeBlurTintColor);
-    /* (A theme's tint may be see-through: the rows scrolled under it are blurred away) */
-    -webkit-backdrop-filter: blur(12px);
-    backdrop-filter: blur(12px);
-    border-bottom: 1px solid var(--SmartThemeBorderColor);
+    min-height: 48px;
+    padding: 0 12px;
+    background: rgb(from var(--SmartThemeBlurTintColor) r g b / 1);
 }
 
-.stqa_prep_head b {
+.stqa_prep_head button {
+    flex: none;
+    height: 32px;
+    padding: 0 12px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--SmartThemeBodyColor) 7%, transparent);
+    font-size: 0.88em;
+    white-space: nowrap;
+}
+
+.stqa_prep_head button small {
+    color: inherit !important;
+    font-size: 0.9em;
+    opacity: 0.7;
+}
+
+.stqa_prep_head button[aria-pressed=true] {
+    color: var(--SmartThemeBlurTintColor);
+    background: var(--SmartThemeBodyColor);
+}
+
+.stqa_prep_cue {
     flex: 1;
+    font-size: 0.94em;
 }
 
-/* Under 이전: one chip per kind, tapped to show that kind alone */
-.stqa_prep_left .stqa_prep_head {
-    flex-wrap: wrap;
-}
-
-.stqa_prep_filters {
-    flex: 0 0 100%;
+/* All the changed ones from one side */
+.stqa_prep_bulk {
     display: flex;
-    flex-wrap: wrap;
-    gap: 4px;
-    padding: 2px 0 6px;
-    font-size: 0.9em;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 12px 8px;
+    font-size: 0.92em;
 }
 
-.stqa_prep_filters .stqa_prep_tag {
-    padding: 2px 8px;
-    cursor: pointer;
+.stqa_prep_bulk b {
+    font-weight: normal;
 }
 
-.stqa_prep_filters .stqa_prep_tag.stqa_on {
-    background: color-mix(in srgb, var(--stqa_tag) 55%, transparent);
-    font-weight: 600;
+/* One of two */
+.stqa_prep_seg {
+    display: inline-flex;
+    padding: 3px;
+    border-radius: 11px;
+    background: color-mix(in srgb, var(--SmartThemeBodyColor) 8%, transparent);
 }
 
-.stqa_prep_filters .stqa_prep_tag.stqa_dim {
-    opacity: 0.45;
-}
-
-.stqa_prep_head small {
+.stqa_prep_seg .stqa_prep_act {
+    height: 30px;
+    padding: 0 12px;
+    border-radius: 8px;
+    font-size: 0.86rem;
+    white-space: nowrap;
     opacity: 0.6;
 }
 
-.stqa_prep_head .menu_button {
-    padding: 1px 8px;
-    font-size: 0.95em;
+.stqa_prep_act.stqa_on {
+    color: var(--SmartThemeBlurTintColor) !important;
+    background: var(--SmartThemeBodyColor) !important;
+    opacity: 1 !important;
 }
 
-/* Something is picked: what to do next */
-.stqa_prep_cue {
-    color: var(--SmartThemeQuoteColor);
-}
-
-/* (맨 위 / 맨 아래: icons, so the three fit beside the cue on a phone) */
-.stqa_prep_head .menu_button.fa-solid {
-    padding: 4px 8px;
-}
-
-.stqa_prep_row {
-    border-bottom: 1px solid var(--SmartThemeBorderColor);
+.stqa_prep_row.stqa_open {
+    background: color-mix(in srgb, var(--SmartThemeBodyColor) 5%, transparent);
 }
 
 .stqa_prep_line {
     display: flex;
     align-items: center;
-    min-height: 38px;
+    min-height: 46px;
     cursor: pointer;
 }
 
+/* (A name breaks between words, not inside one) */
 .stqa_prep_name {
     flex: 1;
     min-width: 0;
-    padding: 5px 4px 5px 0;
+    padding: 6px 4px 6px 0;
+    word-break: keep-all;
     overflow-wrap: anywhere;
 }
 
-.stqa_prep_left .stqa_prep_name {
-    padding-left: 8px;
+.stqa_prep_line > .stqa_prep_name:first-child {
+    padding-left: 14px;
 }
 
-.stqa_prep_name span,
-.stqa_prep_name small {
-    display: block;
+.stqa_prep_item.stqa_off .stqa_prep_name {
+    opacity: 0.45;
 }
 
-/* (Narrow columns: a name breaks between words, not inside one) */
-.stqa_prep_name span {
-    word-break: keep-all;
-}
-
-.stqa_prep_name small {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 3px;
-    margin-top: 2px;
-    font-size: 0.78em;
-}
-
-/* What an item is: a chip in its own color (tinted, so it reads on a light and on a dark theme) */
+/* What an item is: a word in its own color after the name */
 .stqa_prep_tag {
     --stqa_tag: #8a8f98;
-    padding: 0 6px;
-    border: 1px solid color-mix(in srgb, var(--stqa_tag) 75%, transparent);
-    border-radius: 999px;
+    margin-inline-start: 7px;
+    color: color-mix(in srgb, var(--stqa_tag) 72%, var(--SmartThemeBodyColor));
+    font-size: 0.8em;
     font-style: normal;
-    line-height: 1.5;
     white-space: nowrap;
-    background: color-mix(in srgb, var(--stqa_tag) 24%, transparent);
 }
 
 .stqa_prep_tag_changed,
 .stqa_prep_tag_kept {
-    --stqa_tag: #e0902a;
+    --stqa_tag: #c98208;
 }
 
 .stqa_prep_tag_added {
-    --stqa_tag: #2fa866;
+    --stqa_tag: #1f9a5b;
 }
 
 .stqa_prep_tag_mine {
@@ -459,31 +438,13 @@ body:not(.stqa_delete_on) .stqa_mes_delete {
     --stqa_tag: #8b62e0;
 }
 
-.stqa_prep_tag_kept {
-    border-style: dashed;
-}
-
-.stqa_prep_item.stqa_off .stqa_prep_name span {
-    opacity: 0.5;
-}
-
-.stqa_prep_ref {
-    opacity: 0.4;
-}
-
-.stqa_prep_ref .stqa_prep_line {
-    cursor: default;
-}
-
-/* Picked (the same look as a row picked with ☰ in 메뉴 정리) */
+/* Picked */
 .stqa_prep_row.stqa_move_picked {
     background: color-mix(in srgb, var(--SmartThemeQuoteColor) 22%, transparent);
-    box-shadow: inset 0 0 0 1px var(--SmartThemeQuoteColor);
 }
 
 .stqa_prep_handle,
-.stqa_prep_go,
-.stqa_prep_fold,
+.stqa_prep_put,
 .stqa_prep_toggle {
     flex: none;
     display: grid;
@@ -492,39 +453,29 @@ body:not(.stqa_delete_on) .stqa_mes_delete {
 }
 
 .stqa_prep_handle {
-    width: 32px;
-    opacity: 0.6;
-}
-
-.stqa_prep_go {
-    width: 26px;
-    opacity: 0.4;
-    font-size: 0.85em;
-}
-
-.stqa_prep_fold {
-    width: 20px;
+    width: 38px;
     opacity: 0.35;
-    font-size: 0.75em;
 }
 
-.stqa_prep_item.stqa_open .stqa_prep_fold {
-    transform: rotate(180deg);
+.stqa_prep_put,
+.stqa_prep_toggle {
+    width: 54px;
+}
+
+.stqa_prep_put {
+    color: var(--SmartThemeQuoteColor);
 }
 
 .stqa_prep_toggle {
-    width: 38px;
-    font-size: 1.15em;
+    font-size: 1.3em;
 }
 
 .stqa_prep_toggle.fa-toggle-off {
-    opacity: 0.45;
+    opacity: 0.4;
 }
 
-.stqa_move_picked .stqa_prep_handle,
-.stqa_move_picked .stqa_prep_go {
+.stqa_move_picked .stqa_prep_handle {
     opacity: 1;
-    color: var(--SmartThemeQuoteColor);
 }
 
 .stqa_prep_flash {
@@ -542,34 +493,35 @@ body:not(.stqa_delete_on) .stqa_mes_delete {
 }
 
 .stqa_prep_none {
-    padding: 14px 8px;
+    padding: 14px;
     font-size: 0.88em;
     opacity: 0.65;
 }
 
 .stqa_prep_detail {
-    padding: 0 8px 8px;
+    padding: 0 12px 12px;
 }
 
 .stqa_prep_text {
-    max-height: 220px;
-    padding: 6px 8px;
-    border: 1px solid var(--SmartThemeBorderColor);
-    border-radius: 5px;
+    max-height: 230px;
+    margin-bottom: 9px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--SmartThemeBodyColor) 5%, transparent);
     font-size: 0.88em;
     line-height: 1.55;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
     overflow-y: auto;
-    margin-bottom: 6px;
 }
 
 /* Only in the prompt as it is / only in the file */
 .stqa_prep_gone,
 .stqa_prep_come {
     display: block;
-    margin: 0 -8px;
-    padding: 0 8px;
+    margin: 0 -5px 2px;
+    padding: 0 5px;
+    border-radius: 5px;
 }
 
 .stqa_prep_gone {
@@ -609,13 +561,13 @@ body:not(.stqa_delete_on) .stqa_mes_delete {
 .stqa_prep_key {
     display: flex;
     gap: 5px;
-    margin-bottom: 4px;
+    margin-bottom: 5px;
     font-size: 0.8em;
 }
 
 .stqa_prep_key i {
     margin: 0;
-    padding: 0 7px;
+    padding: 0 8px;
     border-radius: 999px;
     font-style: normal;
 }
@@ -629,27 +581,32 @@ body:not(.stqa_delete_on) .stqa_mes_delete {
 
 .stqa_prep_acts {
     display: flex;
-    flex-wrap: wrap;
-    gap: 5px;
+    align-items: center;
+    justify-content: space-between;
 }
 
-.stqa_prep_acts .menu_button {
-    padding: 3px 8px;
-    font-size: 0.9em;
+.stqa_prep .stqa_prep_out {
+    margin-inline-start: auto;
+    padding: 7px 4px;
+    font-size: 0.86em;
+    opacity: 0.65;
 }
 
 /* A setting a line: its name, then the value now and the file's under their heads (a head picks its whole column) */
 .stqa_prep_srow {
     display: grid;
-    grid-template-columns: 1fr 84px 84px;
+    grid-template-columns: 1fr 88px 88px;
     gap: 6px;
     align-items: center;
-    padding: 5px 8px;
-    border-bottom: 1px solid var(--SmartThemeBorderColor);
+    padding: 5px 12px;
 }
 
-.stqa_prep_srow .menu_button {
-    padding: 4px 2px;
+.stqa_prep_srow .stqa_prep_act {
+    min-height: 34px;
+    padding: 5px 4px;
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--SmartThemeBodyColor) 7%, transparent);
+    font-size: 0.9em;
     overflow-wrap: anywhere;
 }
 
@@ -657,37 +614,31 @@ body:not(.stqa_delete_on) .stqa_mes_delete {
     position: sticky;
     top: 0;
     z-index: 2;
-    font-size: 0.9em;
-    font-weight: 600;
-    background: var(--SmartThemeBlurTintColor);
-    -webkit-backdrop-filter: blur(12px);
-    backdrop-filter: blur(12px);
+    background: rgb(from var(--SmartThemeBlurTintColor) r g b / 1);
 }
 
 /* What was just done, with a way back */
 .stqa_prep_note {
     position: absolute;
-    left: 8px;
-    right: 8px;
+    left: 10px;
+    right: 10px;
     bottom: 8px;
     z-index: 3;
     display: none;
     align-items: center;
     gap: 12px;
-    padding: 6px 12px;
-    border: 1px solid var(--SmartThemeBorderColor);
-    border-radius: 5px;
+    padding: 9px 14px;
+    border-radius: 12px;
     font-size: 0.9em;
-    background: var(--SmartThemeBlurTintColor);
-    -webkit-backdrop-filter: blur(12px);
-    backdrop-filter: blur(12px);
+    background: rgb(from var(--SmartThemeBlurTintColor) r g b / 1);
+    box-shadow: 0 3px 16px rgb(0 0 0 / 0.24);
     /* (Tapped: put away) */
     cursor: pointer;
 }
 
 /* (While it is up the last rows can still be scrolled clear of it) */
-.stqa_prep_box:has(.stqa_prep_note.stqa_shown) .stqa_prep_col {
-    padding-bottom: 46px;
+.stqa_prep_box:has(.stqa_prep_note.stqa_shown) .stqa_prep_items {
+    padding-bottom: 52px;
 }
 
 .stqa_prep_note.stqa_shown {
@@ -704,11 +655,34 @@ body:not(.stqa_delete_on) .stqa_mes_delete {
     flex: none;
     font-weight: 600;
     color: var(--SmartThemeQuoteColor);
-    text-decoration: underline;
     cursor: pointer;
 }
 
-/* A phone: the window's own side room given to the two columns */
+/* 취소 and 교체 side by side, as wide as the window */
+.popup:has(.stqa_prep) .popup-controls {
+    gap: 8px;
+    padding: 0 12px;
+}
+
+.popup:has(.stqa_prep) .popup-controls .menu_button {
+    flex: 1;
+    height: 42px;
+    margin: 0;
+    border: 0 !important;
+    border-radius: 12px;
+    color: var(--SmartThemeBodyColor) !important;
+    background: color-mix(in srgb, var(--SmartThemeBodyColor) 8%, transparent) !important;
+    box-shadow: none !important;
+}
+
+.popup:has(.stqa_prep) .popup-controls .popup-button-ok {
+    order: 1;
+    color: var(--SmartThemeBlurTintColor) !important;
+    background: var(--SmartThemeBodyColor) !important;
+    font-weight: 700;
+}
+
+/* A phone: the window's own side room given to the list */
 @media (max-width: 768px) {
     .popup:has(.stqa_prep) {
         padding-left: 6px !important;
@@ -721,21 +695,6 @@ body:not(.stqa_delete_on) .stqa_mes_delete {
         margin-right: 0 !important;
         padding-left: 0 !important;
         padding-right: 0 !important;
-    }
-
-    /* The names and tabs keep the window's usual side room; only the columns are wider */
-    .stqa_prep_names,
-    .stqa_prep_tabs {
-        padding-left: 17px;
-        padding-right: 17px;
-    }
-
-    .stqa_prep_handle {
-        width: 28px;
-    }
-
-    .stqa_prep_toggle {
-        width: 34px;
     }
 }
 
@@ -7289,7 +7248,8 @@ body:not(.stqa_chat_sort_on) .stqa_chat_sort.stqa_world_sort {
 
 #stqa_switch_panel {
     position: fixed;
-    top: 0;
+    top: auto;
+    bottom: 0;
     left: 0;
     z-index: 4000;
     display: flex;
@@ -7303,6 +7263,7 @@ body:not(.stqa_chat_sort_on) .stqa_chat_sort.stqa_world_sort {
     color: var(--SmartThemeBodyColor);
     background: var(--SmartThemeBlurTintColor);
     box-shadow: 0 8px 28px rgba(0, 0, 0, .32);
+    transition: none !important;
 }
 
 .stqa_switch_body {
@@ -8288,6 +8249,20 @@ dialog.popup.stqa_ed_dialog {
 }
 
 /* (The icon font alone: a text font put before it by a theme sets the icon below the middle) */
+/* (The same height whatever a theme makes of its buttons) */
+.stqa_vis :is(.stqa_vis_pick, .stqa_vis_turn) {
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    align-self: center;
+    height: 34px !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    font-size: .9rem !important;
+    line-height: 1 !important;
+}
+
 .stqa_vis .stqa_vis_pick > i,
 .stqa_vis .stqa_vis_deed > i {
     font-family: "Font Awesome 6 Free" !important;
