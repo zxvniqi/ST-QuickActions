@@ -8478,50 +8478,47 @@ dialog.popup.stqa_ed_dialog {
     filter: none !important;
 }
 
-.stqa_vis .stqa_vis_pick[hidden],
-.stqa_vis_many[hidden] {
-    display: none !important;
+/* The round tick: a soft disc; ticked, the theme's accent with the tick cut out of it (so it shows on any colour) */
+.stqa_vis_dot {
+    flex: none;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--SmartThemeBodyColor) 15%, transparent);
 }
 
-.stqa_vis .stqa_vis_pick.stqa_vis_on {
-    background: var(--SmartThemeBodyColor) !important;
-    color: var(--SmartThemeBlurTintColor);
+.stqa_vis_ticked .stqa_vis_dot {
+    --stqa_tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 22'%3E%3Cpath fill-rule='evenodd' d='M11 0a11 11 0 1 0 0 22a11 11 0 1 0 0-22zM5.6 11.4L7.1 9.9L9.7 12.5L15 7.2L16.5 8.7L9.7 15.5z'/%3E%3C/svg%3E");
+    background: var(--SmartThemeQuoteColor);
+    -webkit-mask: var(--stqa_tick) center / 100% 100% no-repeat;
+    mask: var(--stqa_tick) center / 100% 100% no-repeat;
 }
 
 .stqa_vis .stqa_vis_row > div.stqa_vis_tick {
     flex: none;
     display: none;
-    place-items: center;
-    width: 36px;
-    height: 36px;
     margin: 0;
-    cursor: pointer;
-}
-
-/* The tick's box: a soft square, filled with a tick in it once ticked (no line round it) */
-.stqa_vis_tick i {
-    display: grid;
-    place-items: center;
-    width: 22px;
-    height: 22px;
-    border-radius: 7px;
-    font-size: 12px;
-    background: color-mix(in srgb, var(--SmartThemeBodyColor) 14%, transparent);
-    color: transparent !important;
     opacity: 1;
 }
 
-.stqa_vis_ticked .stqa_vis_tick i {
-    background: var(--SmartThemeBodyColor);
-    color: var(--SmartThemeBlurTintColor) !important;
-}
-
 .stqa_vis.stqa_vis_picking .stqa_vis_row > div.stqa_vis_tick {
-    display: grid;
+    display: block;
 }
 
 .stqa_vis_picking .stqa_vis_row > :is(.stqa_vis_eye, .stqa_vis_bin) {
     display: none;
+}
+
+/* While ticking: no lines between the rows, each a soft rounded piece once ticked */
+.stqa_vis_picking .stqa_vis_list {
+    border-top: 0;
+}
+
+.stqa_vis_picking .stqa_vis_row {
+    margin-bottom: 3px;
+    padding: 9px 12px 9px 10px;
+    border-bottom: 0;
+    border-radius: 12px;
 }
 
 .stqa_vis_picking .stqa_vis_row,
@@ -8529,40 +8526,50 @@ dialog.popup.stqa_ed_dialog {
     cursor: pointer;
 }
 
-.stqa_vis_picking .stqa_vis_ticked {
-    background: color-mix(in srgb, var(--SmartThemeBodyColor) 7%, transparent);
+.stqa_vis_picking .stqa_vis_row.stqa_vis_ticked {
+    background: color-mix(in srgb, var(--SmartThemeQuoteColor) 13%, transparent);
 }
 
+/* What is done to the ticked ones: one soft bar, its icons plain in it */
 .stqa_vis_many {
     display: flex;
     align-items: center;
-    gap: 6px;
-    padding-top: 8px;
+    height: 46px;
+    padding: 0 4px 0 12px;
+    border-radius: 14px;
+    background: color-mix(in srgb, var(--SmartThemeBodyColor) 8%, transparent);
+}
+
+.stqa_vis_whole {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 100%;
+    font-size: .9em;
+    white-space: nowrap;
+    cursor: pointer;
 }
 
 .stqa_vis_many b {
     flex: 1;
+    padding-left: 12px;
     font-size: .9em;
+    font-weight: 600;
+    white-space: nowrap;
 }
 
-.stqa_vis_many .menu_button {
+.stqa_vis_deed {
     flex: none;
-    width: 40px;
-    height: 34px;
-    margin: 0;
-    padding: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border: 0 !important;
-    border-radius: 9px;
-    background: color-mix(in srgb, var(--SmartThemeBodyColor) 11%, transparent) !important;
-    box-shadow: none !important;
-    filter: none !important;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 100%;
+    font-size: 1.05em;
+    cursor: pointer;
+    transition: opacity .15s;
 }
 
-/* (The tick itself: the opposite of the box it is in, light on dark or dark on light, whatever the theme) */
-.stqa_vis_ticked .stqa_vis_tick i::before {
-    color: var(--SmartThemeBodyColor) !important;
-    filter: invert(1) grayscale(1) contrast(9);
+.stqa_vis_none .stqa_vis_deed {
+    opacity: .3;
+    pointer-events: none;
 }

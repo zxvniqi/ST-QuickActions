@@ -30,7 +30,7 @@ export async function openVisibility() {
         <div class="stqa_vis_head">
             <div class="stqa_vis_count"><i class="fa-solid fa-eye-slash"></i><b></b><span></span></div>
             <div class="stqa_vis_filter" hidden>${FILTERS.map(([id, name]) => `<div data-filter="${id}">${name}<b></b></div>`).join('')}</div>
-            <div class="menu_button stqa_vis_pick" title="여러 개 고르기" hidden><i class="fa-solid fa-square-check"></i></div>
+            <div class="menu_button stqa_vis_pick" title="여러 개 고르기" hidden><i class="fa-solid fa-circle-check"></i></div>
             <div class="menu_button menu_button_icon stqa_vis_turn"><i class="fa-solid"></i><span></span></div>
         </div>
         <div class="stqa_vis_range">
@@ -52,11 +52,11 @@ export async function openVisibility() {
         </div>
         <div class="stqa_vis_list" hidden><div class="stqa_vis_more"></div></div>
         <div class="stqa_vis_many" hidden>
+            <div class="stqa_vis_whole" data-many="all" title="전체 고르기"><div class="stqa_vis_dot"></div>전체</div>
             <b></b>
-            <div class="menu_button" data-many="all" title="전체 고르기"><i class="fa-solid fa-check-double"></i></div>
-            <div class="menu_button" data-many="hide" title="숨기기"><i class="fa-solid fa-eye-slash"></i></div>
-            <div class="menu_button" data-many="show" title="보이기"><i class="fa-solid fa-eye"></i></div>
-            <div class="menu_button" data-many="delete" title="삭제"><i class="fa-solid fa-trash-can"></i></div>
+            <div class="stqa_vis_deed" data-many="hide" title="숨기기"><i class="fa-solid fa-eye-slash"></i></div>
+            <div class="stqa_vis_deed" data-many="show" title="보이기"><i class="fa-solid fa-eye"></i></div>
+            <div class="stqa_vis_deed" data-many="delete" title="삭제"><i class="fa-solid fa-trash-can"></i></div>
         </div>`;
     const list = root.querySelector('.stqa_vis_list');
     const more = root.querySelector('.stqa_vis_more');
@@ -72,9 +72,15 @@ export async function openVisibility() {
         const on = picking && listing;
         root.classList.toggle('stqa_vis_picking', on);
         root.querySelector('.stqa_vis_pick').hidden = !listing;
-        root.querySelector('.stqa_vis_pick').classList.toggle('stqa_vis_on', on);
-        root.querySelector('.stqa_vis_many').hidden = !on;
-        root.querySelector('.stqa_vis_many b').textContent = `${ticked.size}개`;
+        // (While ticking, the button is the way out of it, alone in the corner)
+        root.querySelector('.stqa_vis_pick').title = on ? '고르기 끝내기' : '여러 개 고르기';
+        root.querySelector('.stqa_vis_pick i').className = `fa-solid ${on ? 'fa-xmark' : 'fa-circle-check'}`;
+        root.querySelector('.stqa_vis_turn').hidden = on;
+        const many = root.querySelector('.stqa_vis_many');
+        many.hidden = !on;
+        many.classList.toggle('stqa_vis_none', !ticked.size);
+        many.querySelector('b').textContent = ticked.size ? `${ticked.size}개` : '';
+        many.querySelector('.stqa_vis_whole').classList.toggle('stqa_vis_ticked', ids.length > 0 && ids.every(id => ticked.has(id)));
     };
 
     const same = () => SillyTavern.getContext().getCurrentChatId() === chatId && SillyTavern.getContext().chat === chat;
@@ -99,7 +105,7 @@ export async function openVisibility() {
         const row = document.createElement('div');
         row.className = 'stqa_vis_row';
         row.dataset.id = id;
-        row.innerHTML = '<b></b><div><span></span><p></p></div><div class="stqa_vis_eye"><i class="fa-solid"></i></div><div class="stqa_vis_bin" title="삭제"><i class="fa-solid fa-trash-can"></i></div><div class="stqa_vis_tick"><i class="fa-solid fa-check"></i></div>';
+        row.innerHTML = '<b></b><div><span></span><p></p></div><div class="stqa_vis_eye"><i class="fa-solid"></i></div><div class="stqa_vis_bin" title="삭제"><i class="fa-solid fa-trash-can"></i></div><div class="stqa_vis_tick"><div class="stqa_vis_dot"></div></div>';
         row.querySelector('b').textContent = `#${id}`;
         row.querySelector('span').textContent = message.name ?? '';
         row.querySelector('p').textContent = screenText(message.extra?.display_text ?? message.mes, message.is_user, true).replace(/\s+/g, ' ').slice(0, 160) || '(빈 메시지)';
