@@ -229,11 +229,14 @@ function build(chat) {
     const search = find('input');
     const line = find('.stqa_h_line');
     const order = line.querySelector('select');
-    // What is shown, one tap each: all, the favourites, the groups, every tag
+    // What is shown: all, the favourites, or what is picked from the folded list (the groups, every tag)
     const sieve = document.createElement('div');
     sieve.className = 'stqa_h_sieve';
     sieve.setAttribute('role', 'radiogroup');
     sieve.setAttribute('aria-label', '걸러 보기');
+    const tagList = document.createElement('div');
+    tagList.className = 'stqa_h_tags';
+    tagList.hidden = true;
     const go = find('.stqa_h_go');
     const cards = find('.stqa_h_cards');
     const more = find('.stqa_h_more');
@@ -269,7 +272,7 @@ function build(chat) {
     amountBox.innerHTML = `<span></span>${picture('down')}<select aria-label="보일 개수"></select>`;
     find('.stqa_h_head').append(recent, extra);
     line.prepend(sieve);
-    line.append(layout, pick);
+    line.append(layout, pick, tagList);
     find('[data-pane="recent"] .stqa_h_line').prepend(back);
     find('[data-pane="recent"] .stqa_h_line').append(amountBox);
     extra.onclick = () => {
@@ -400,14 +403,29 @@ function build(chat) {
     let drawn = 0;
     const ranks = new Map();
     let sieveDrawn = '';
-    /** The filters, the chosen one filled, with how many it shows (one that is gone: all again); a tap on it takes it off. */
+    const tagButton = document.createElement('button');
+    tagButton.type = 'button';
+    tagButton.className = 'stqa_h_tagged';
+    tagButton.innerHTML = `<span></span><small></small>${picture('down')}`;
+    tagButton.onclick = () => foldTags(!tagList.hidden);
+    const outside = event => tagList.contains(event.target) || tagButton.contains(event.target) || foldTags(true);
+    /** The list of tags put away or shown (a tap elsewhere puts it away). */
+    function foldTags(hidden) {
+        tagList.hidden = hidden;
+        tagButton.setAttribute('aria-expanded', String(!hidden));
+        document[hidden ? 'removeEventListener' : 'addEventListener']('pointerdown', outside, true);
+    }
+    foldTags(true);
+
+    /** The filters, the chosen one filled (one that is gone: all again); a tap on it takes it off. */
     function drawSieve(tags) {
-        const choices = [['all', '전체'], ['fav', '즐겨찾기'], ['group', '그룹'], ...tags.map(one => [`tag:${one.id}`, one.name])];
-        choices.some(([id]) => id === filter) || (filter = 'all');
-        const drawing = JSON.stringify(choices);
+        const main = [['all', '전체'], ['fav', '즐겨찾기']];
+        const folded = [['group', '그룹'], ...tags.map(one => [`tag:${one.id}`, one.name])];
+        [...main, ...folded].some(([id]) => id === filter) || (filter = 'all');
+        const drawing = JSON.stringify(folded);
         if (drawing !== sieveDrawn) {
             sieveDrawn = drawing;
-            sieve.replaceChildren(...choices.map(([id, name]) => {
+            const choice = ([id, name]) => {
                 const button = document.createElement('button');
                 button.type = 'button';
                 button.dataset.filter = id;
@@ -415,18 +433,20 @@ function build(chat) {
                 button.append(name, document.createElement('small'));
                 button.onclick = () => {
                     filter = filter === id ? 'all' : id;
+                    foldTags(true);
                     update();
                 };
                 return button;
-            }));
+            };
+            sieve.replaceChildren(...main.map(choice), tagButton);
+            tagList.replaceChildren(...folded.map(choice));
         }
-        for (const button of sieve.children) {
-            const chosen = button.dataset.filter === filter;
-            if (chosen && button.getAttribute('aria-checked') === 'false') {
-                // (One half out of sight comes in whole)
-                sieve.scrollTo({ left: button.offsetLeft - (sieve.clientWidth - button.offsetWidth) / 2, behavior: 'smooth' });
-            }
-            button.setAttribute('aria-checked', String(chosen));
+        // (The one picked from the list is named on its button)
+        const named = folded.find(([id]) => id === filter);
+        tagButton.dataset.filter = named ? filter : '';
+        tagButton.querySelector('span').textContent = named ? named[1] : '태그';
+        for (const button of [...sieve.children, ...tagList.children]) {
+            button.setAttribute('aria-checked', String(button.dataset.filter === filter));
         }
     }
 
@@ -599,7 +619,7 @@ function build(chat) {
             return Number(b.item[field] || 0) - Number(a.item[field] || 0);
         });
         for (const button of sieve.children) {
-            button.lastChild.textContent = button.dataset.filter === filter ? entries.length : '';
+            button.querySelector('small').textContent = button.dataset.filter === filter ? entries.length : '';
         }
         // (Characters gone meanwhile are no longer picked)
         for (const avatar of [...picked]) {

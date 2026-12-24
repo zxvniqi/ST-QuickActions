@@ -229,7 +229,7 @@ body:not(.stqa_delete_on) .stqa_mes_delete {
     margin: 0;
 }
 
-/* 프롬프트 교체: the item list as it will be, chips above to show a part of it.
+/* 프롬프트 교체: the prompt as it is on the left, the item list as it will be on the right.
    Plain rows in the theme's own colors, like ST's prompt list */
 .stqa_prep {
     display: flex;
@@ -300,10 +300,26 @@ body:not(.stqa_delete_on) .stqa_mes_delete {
     overflow: hidden;
 }
 
-.stqa_prep_items,
+.stqa_prep_items {
+    display: flex;
+    height: 100%;
+}
+
+.stqa_prep_col,
 .stqa_prep_set {
     height: 100%;
     overflow-y: auto;
+}
+
+.stqa_prep_left {
+    flex: 0 0 38%;
+    min-width: 0;
+    border-right: 1px solid var(--SmartThemeBorderColor);
+}
+
+.stqa_prep_right {
+    flex: 1;
+    min-width: 0;
 }
 
 .stqa_prep_head {
@@ -313,8 +329,8 @@ body:not(.stqa_delete_on) .stqa_mes_delete {
     display: flex;
     align-items: center;
     gap: 6px;
-    min-height: 44px;
-    padding: 0 10px;
+    min-height: 34px;
+    padding: 0 8px;
     font-size: 0.9em;
     background: var(--SmartThemeBlurTintColor);
     /* (A theme's tint may be see-through: the rows scrolled under it are blurred away) */
@@ -327,57 +343,51 @@ body:not(.stqa_delete_on) .stqa_mes_delete {
     flex: 1;
 }
 
-.stqa_prep_head button {
-    flex: none;
-    height: 30px;
-    margin: 0;
-    padding: 0 11px;
-    border: 0;
-    border-radius: 999px;
-    color: var(--SmartThemeBodyColor);
-    background: color-mix(in srgb, var(--SmartThemeBodyColor) 7%, transparent);
-    font-size: 0.95em;
-    white-space: nowrap;
-    cursor: pointer;
+/* Under 이전: one chip per kind, tapped to show that kind alone */
+.stqa_prep_left .stqa_prep_head {
+    flex-wrap: wrap;
 }
 
-.stqa_prep_head button small {
-    color: inherit !important;
-    opacity: 0.7;
-}
-
-.stqa_prep_head button[aria-pressed=true] {
-    color: var(--SmartThemeBlurTintColor);
-    background: var(--SmartThemeBodyColor);
-}
-
-.stqa_prep_head .menu_button {
-    padding: 4px 9px;
-    font-size: 0.95em;
-}
-
-/* All the changed ones from one side */
-.stqa_prep_bulk {
+.stqa_prep_filters {
+    flex: 0 0 100%;
     display: flex;
-    align-items: center;
-    gap: 6px;
-    padding: 7px 10px;
-    border-bottom: 1px solid var(--SmartThemeBorderColor);
+    flex-wrap: wrap;
+    gap: 4px;
+    padding: 2px 0 6px;
     font-size: 0.9em;
 }
 
-.stqa_prep_bulk span {
-    flex: 1;
-    opacity: 0.7;
+.stqa_prep_filters .stqa_prep_tag {
+    padding: 2px 8px;
+    cursor: pointer;
 }
 
-.stqa_prep_bulk .menu_button {
-    padding: 3px 9px;
+.stqa_prep_filters .stqa_prep_tag.stqa_on {
+    background: color-mix(in srgb, var(--stqa_tag) 55%, transparent);
+    font-weight: 600;
+}
+
+.stqa_prep_filters .stqa_prep_tag.stqa_dim {
+    opacity: 0.45;
+}
+
+.stqa_prep_head small {
+    opacity: 0.6;
+}
+
+.stqa_prep_head .menu_button {
+    padding: 1px 8px;
+    font-size: 0.95em;
 }
 
 /* Something is picked: what to do next */
 .stqa_prep_cue {
     color: var(--SmartThemeQuoteColor);
+}
+
+/* (맨 위 / 맨 아래: icons, so the three fit beside the cue on a phone) */
+.stqa_prep_head .menu_button.fa-solid {
+    padding: 4px 8px;
 }
 
 .stqa_prep_row {
@@ -387,7 +397,7 @@ body:not(.stqa_delete_on) .stqa_mes_delete {
 .stqa_prep_line {
     display: flex;
     align-items: center;
-    min-height: 44px;
+    min-height: 38px;
     cursor: pointer;
 }
 
@@ -398,8 +408,8 @@ body:not(.stqa_delete_on) .stqa_mes_delete {
     overflow-wrap: anywhere;
 }
 
-.stqa_prep_line > .stqa_prep_name:first-child {
-    padding-left: 10px;
+.stqa_prep_left .stqa_prep_name {
+    padding-left: 8px;
 }
 
 .stqa_prep_name span,
@@ -407,7 +417,7 @@ body:not(.stqa_delete_on) .stqa_mes_delete {
     display: block;
 }
 
-/* (A name breaks between words, not inside one) */
+/* (Narrow columns: a name breaks between words, not inside one) */
 .stqa_prep_name span {
     word-break: keep-all;
 }
@@ -457,6 +467,14 @@ body:not(.stqa_delete_on) .stqa_mes_delete {
     opacity: 0.5;
 }
 
+.stqa_prep_ref {
+    opacity: 0.4;
+}
+
+.stqa_prep_ref .stqa_prep_line {
+    cursor: default;
+}
+
 /* Picked (the same look as a row picked with ☰ in 메뉴 정리) */
 .stqa_prep_row.stqa_move_picked {
     background: color-mix(in srgb, var(--SmartThemeQuoteColor) 22%, transparent);
@@ -464,7 +482,7 @@ body:not(.stqa_delete_on) .stqa_mes_delete {
 }
 
 .stqa_prep_handle,
-.stqa_prep_put,
+.stqa_prep_go,
 .stqa_prep_fold,
 .stqa_prep_toggle {
     flex: none;
@@ -478,9 +496,10 @@ body:not(.stqa_delete_on) .stqa_mes_delete {
     opacity: 0.6;
 }
 
-.stqa_prep_put {
-    width: 42px;
-    color: var(--SmartThemeQuoteColor);
+.stqa_prep_go {
+    width: 26px;
+    opacity: 0.4;
+    font-size: 0.85em;
 }
 
 .stqa_prep_fold {
@@ -502,7 +521,8 @@ body:not(.stqa_delete_on) .stqa_mes_delete {
     opacity: 0.45;
 }
 
-.stqa_move_picked .stqa_prep_handle {
+.stqa_move_picked .stqa_prep_handle,
+.stqa_move_picked .stqa_prep_go {
     opacity: 1;
     color: var(--SmartThemeQuoteColor);
 }
@@ -666,7 +686,7 @@ body:not(.stqa_delete_on) .stqa_mes_delete {
 }
 
 /* (While it is up the last rows can still be scrolled clear of it) */
-.stqa_prep_box:has(.stqa_prep_note.stqa_shown) .stqa_prep_items {
+.stqa_prep_box:has(.stqa_prep_note.stqa_shown) .stqa_prep_col {
     padding-bottom: 46px;
 }
 
@@ -688,7 +708,7 @@ body:not(.stqa_delete_on) .stqa_mes_delete {
     cursor: pointer;
 }
 
-/* A phone: the window's own side room given to the list */
+/* A phone: the window's own side room given to the two columns */
 @media (max-width: 768px) {
     .popup:has(.stqa_prep) {
         padding-left: 6px !important;
@@ -703,7 +723,7 @@ body:not(.stqa_delete_on) .stqa_mes_delete {
         padding-right: 0 !important;
     }
 
-    /* The names and tabs keep the window's usual side room; only the list is wider */
+    /* The names and tabs keep the window's usual side room; only the columns are wider */
     .stqa_prep_names,
     .stqa_prep_tabs {
         padding-left: 17px;
@@ -8564,27 +8584,62 @@ dialog.popup.stqa_ed_dialog {
     background: none;
 }
 
-/* (The filters, a row passed sideways that stays with the heading) */
+/* (The filters; the tags in a list that opens over the cards) */
 #stqa_home .stqa_h_sieve {
     position: relative;
     flex: 1;
     min-width: 0;
     display: flex;
     gap: 6px;
-    margin: 0 4px 0 -12px;
-    padding: 0 18px 0 12px;
-    overflow-x: auto;
-    scrollbar-width: none;
-    /* (Fading out before the icons: there is more) */
-    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 22px), transparent);
-    mask-image: linear-gradient(to right, #000 calc(100% - 22px), transparent);
+    margin-inline-end: 4px;
 }
 
-#stqa_home .stqa_h_sieve::-webkit-scrollbar {
+#stqa_home .stqa_h_sieve .stqa_h_tagged {
+    display: flex;
+    align-items: center;
+    flex: 0 1 auto;
+    min-width: 0;
+}
+
+#stqa_home .stqa_h_tagged span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+#stqa_home .stqa_h_tagged .stqa_svg {
+    flex: none;
+    width: 11px;
+    height: 11px;
+    margin-inline-start: 5px;
+    opacity: .6;
+}
+
+#stqa_home .stqa_h_tagged[aria-expanded=true] .stqa_svg {
+    transform: rotate(180deg);
+}
+
+#stqa_home .stqa_h_tags {
+    position: absolute;
+    z-index: 3;
+    top: 100%;
+    left: 0;
+    right: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+    max-height: 46vh;
+    padding: 14px;
+    overflow-y: auto;
+    border-radius: 16px;
+    background: rgb(from var(--SmartThemeBlurTintColor) r g b / 1);
+    box-shadow: 0 6px 24px rgb(0 0 0 / .22);
+}
+
+#stqa_home .stqa_h_tags[hidden] {
     display: none;
 }
 
-#stqa_home .stqa_h_sieve button {
+#stqa_home :is(.stqa_h_sieve, .stqa_h_tags) button {
     flex: none;
     height: 32px;
     margin: 0;
@@ -8605,7 +8660,7 @@ dialog.popup.stqa_ed_dialog {
     opacity: .7;
 }
 
-#stqa_home .stqa_h_sieve small:empty {
+#stqa_home :is(.stqa_h_sieve, .stqa_h_tags) small:empty {
     display: none;
 }
 
@@ -8621,7 +8676,7 @@ dialog.popup.stqa_ed_dialog {
     opacity: 1;
 }
 
-#stqa_home .stqa_h_sieve button[aria-checked=true] {
+#stqa_home :is(.stqa_h_sieve, .stqa_h_tags) button[aria-checked=true] {
     color: var(--SmartThemeBlurTintColor);
     background: var(--SmartThemeBodyColor);
 }
