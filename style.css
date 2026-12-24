@@ -8626,7 +8626,7 @@ dialog.popup.stqa_ed_dialog {
     white-space: nowrap;
 }
 
-#stqa_home .stqa_h_title span {
+#stqa_home .stqa_h_title strong {
     font-weight: 600;
     overflow: hidden;
     text-overflow: ellipsis;

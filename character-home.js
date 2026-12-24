@@ -217,7 +217,7 @@ function build(chat) {
             <div class="stqa_h_go" hidden></div>
             <div class="stqa_h_favs" hidden></div>
             <div class="stqa_h_line">
-                <div class="stqa_h_title"><span></span><small></small></div>
+                <div class="stqa_h_title"><strong></strong><small></small></div>
                 <label class="stqa_h_select"><span></span>${picture('down')}<select aria-label="정렬"></select></label>
                 <label class="stqa_h_select stqa_h_sieve" title="걸러 보기">${picture('tag')}<select aria-label="걸러 보기"></select></label>
             </div>
@@ -225,7 +225,7 @@ function build(chat) {
             <div class="stqa_h_end"></div>
         </div>
         <div class="stqa_h_pane" data-pane="recent" hidden>
-            <div class="stqa_h_line"><div class="stqa_h_title"><span>최근 채팅</span></div></div>
+            <div class="stqa_h_line"><div class="stqa_h_title"><strong>최근 채팅</strong></div></div>
             <div class="stqa_h_chats"></div>
         </div>`;
     const find = selector => root.querySelector(selector);
@@ -603,7 +603,7 @@ function build(chat) {
             const field = view.order === 'size' ? 'chat_size' : 'date_last_chat';
             return Number(b.item[field] || 0) - Number(a.item[field] || 0);
         });
-        line.querySelector('.stqa_h_title span').textContent = sieve.selectedOptions[0].textContent;
+        line.querySelector('.stqa_h_title strong').textContent = sieve.selectedOptions[0].textContent;
         line.querySelector('.stqa_h_title small').textContent = entries.length;
         // (Characters gone meanwhile are no longer picked)
         for (const avatar of [...picked]) {
@@ -655,7 +655,8 @@ function build(chat) {
             console.warn('[st_quick_actions] Start screen not drawn anew', error);
             toastr.info('새로고침하면 바뀝니다.', TITLE);
         } finally {
-            reopenRecent = false;
+            // (The home is made anew a moment after ST's screen is)
+            setTimeout(() => (reopenRecent = false), 1500);
         }
     };
 
