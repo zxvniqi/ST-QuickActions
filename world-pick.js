@@ -296,7 +296,7 @@ async function openPicker() {
                 const { entry } = asking;
                 const ask = document.createElement('div');
                 ask.className = 'stqa_world_ask';
-                ask.innerHTML = '<span></span><div class="menu_button" data-go="yes"><i class="fa-solid fa-arrow-right"></i>가기</div><div class="menu_button" data-go="no">취소</div>';
+                ask.innerHTML = '<span></span><div class="menu_button" data-go="yes"><i class="fa-solid fa-arrow-right"></i>이동</div><div class="menu_button" data-go="no">취소</div>';
                 ask.querySelector('span').textContent = entry.chat ? `${entry.name} · ${entry.chat}` : entry.name;
                 ask.addEventListener('click', (event) => {
                     event.stopPropagation();
