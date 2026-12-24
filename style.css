@@ -8781,6 +8781,10 @@ dialog.popup.stqa_ed_dialog {
     --stqa-ed-fill: color-mix(in srgb, var(--SmartThemeBodyColor) 7%, transparent);
 }
 
+.stqa_ed_dialog .popup-body {
+    max-height: none !important;
+}
+
 .stqa_ed_bar {
     height: 44px;
 }
@@ -8865,8 +8869,8 @@ dialog.popup.stqa_ed_dialog {
     display: flex;
     margin: 14px -16px 0;
     padding: 0 16px;
+    border-bottom: 1px solid var(--stqa-ed-line);
     background: var(--SmartThemeBlurTintColor);
-    box-shadow: inset 0 -1px var(--stqa-ed-line);
 }
 
 .stqa_ed_tabs > div {
@@ -8886,8 +8890,9 @@ dialog.popup.stqa_ed_dialog {
 }
 
 .stqa_ed_tabs > .stqa_ed_tab_on {
+    margin-bottom: -1px;
+    border-bottom: 2px solid var(--SmartThemeBodyColor);
     color: var(--SmartThemeBodyColor);
-    box-shadow: inset 0 -2px var(--SmartThemeBodyColor);
 }
 
 .stqa_ed_tab_on strong {
@@ -8916,7 +8921,7 @@ dialog.popup.stqa_ed_dialog {
         field-sizing: content;
         min-height: 92px;
         max-height: 62vh;
-        resize: none;
+        resize: none !important;
     }
 
     .stqa_ed :is(#stqa_ed_description, #stqa_ed_first).text_pole {

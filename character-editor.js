@@ -130,7 +130,7 @@ const LAYOUT = `
             ${act('star', 'star', '즐겨찾기')}${act('world', 'world', '로어북')}${act('persona', 'face', '페르소나')}${act('export', 'upload', '내보내기')}${act('more', 'dots', '더 보기')}
         </div>
         <div class="stqa_ed_deeds" hidden>
-            ${deed('copy', 'copy', '복제')}${deed('replace', 'refresh', '카드 교체')}${deed('card-tags', 'tag', '카드 태그 가져오기')}${deed('to-persona', 'person', '페르소나로 만들기')}${deed('helper', 'home', '시작 화면 도우미')}${deed('source', 'link', '받은 곳 열기')}${deed('delete', 'trash', '삭제')}
+            ${deed('copy', 'copy', '복제')}${deed('replace', 'refresh', '카드 교체')}${deed('card-tags', 'tag', '카드 태그 가져오기')}${deed('to-persona', 'person', '페르소나로 만들기')}${deed('helper', 'home', '시작 화면 도우미')}${deed('source', 'link', '받은 곳 열기').replace('data-act', 'hidden data-act')}${deed('delete', 'trash', '삭제')}
         </div>
         <div class="stqa_ed_tabs">${TABS.map(([id, name], index) => `<div data-act="tab" data-tab="${id}"${index ? '' : ' class="stqa_ed_tab_on"'}><strong>${name}</strong></div>`).join('')}</div>
         ${page('who', `
@@ -566,6 +566,14 @@ export async function editCharacterCard(startAvatar) {
         drawHead();
     }
 
+    /** What the ⋯ rows depend on: whether it is the start screen's helper, and where the card came from. */
+    async function readDeeds() {
+        const welcome = await import('../../../welcome-screen.js');
+        find('[data-act="helper"]').classList.toggle('stqa_ed_on', welcome.getPermanentAssistantAvatar() === avatar);
+        const id = await refreshed();
+        find('[data-act="source"]').hidden = id < 0 || !ctx().getCharacterSource(id);
+    }
+
     /** Another card in this one's place: its chats stay, with the star; what was written here goes. */
     async function replaceCard() {
         const id = await refreshed();
@@ -658,17 +666,12 @@ export async function editCharacterCard(startAvatar) {
         },
         persona: pickPersonas,
         replace: replaceCard,
-        more: async (target) => {
+        more: (target) => {
             const deeds = find('.stqa_ed_deeds');
             deeds.hidden = !deeds.hidden;
             target.classList.toggle('stqa_ed_open', !deeds.hidden);
-            if (deeds.hidden) {
-                return;
-            }
-            const welcome = await import('../../../welcome-screen.js');
-            find('[data-act="helper"]').classList.toggle('stqa_ed_on', welcome.getPermanentAssistantAvatar() === avatar);
-            const id = await refreshed();
-            find('[data-act="source"]').hidden = id < 0 || !ctx().getCharacterSource(id);
+            // (Not waited for: the sheet can be used meanwhile)
+            deeds.hidden || readDeeds().catch(error => console.warn(`[${MODULE}] Card not looked up`, error));
         },
         'card-tags': async () => {
             const id = await refreshed();
