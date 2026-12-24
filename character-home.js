@@ -251,12 +251,23 @@ function build(chat) {
     const pick = iconButton('checkbox', '여러 개 고르기');
     const extra = iconButton('dots', '캐릭터 관리');
     const back = iconButton('left', '돌아가기');
-    pick.className = extra.className = back.className = 'stqa_h_icon';
+    const recent = iconButton('clock', '최근 채팅');
+    const layout = iconButton('list', '목록으로 보기');
+    for (const button of [pick, extra, back, recent, layout]) {
+        button.className = 'stqa_h_icon';
+    }
+    recent.onclick = () => showPane('recent');
+    layout.onclick = () => {
+        view.list = !view.list;
+        save();
+        showLayout();
+        update();
+    };
     const amountBox = document.createElement('label');
     amountBox.className = 'stqa_h_select';
     amountBox.innerHTML = `<span></span>${picture('down')}<select aria-label="보일 개수"></select>`;
-    find('.stqa_h_head').append(extra);
-    line.append(pick);
+    find('.stqa_h_head').append(recent, extra);
+    line.append(layout, pick);
     find('[data-pane="recent"] .stqa_h_line').prepend(back);
     find('[data-pane="recent"] .stqa_h_line').append(amountBox);
     extra.onclick = () => {
@@ -274,21 +285,12 @@ function build(chat) {
         };
         more.append(button);
     }
-    // What ST's character list did besides: several characters at once, and the tags themselves; the
-    // recent chats as a list; cards or a list
-    let layout;
+    // What ST's character list did besides: several characters at once, and the tags themselves
     for (const [icon, label, run] of [
         ['checklist', '일괄 편집', () => setPicking(true)],
         ['tag', '태그 관리', async () => {
             await openTagPopup([]);
             update(true);
-        }],
-        ['clock', '최근 채팅', () => showPane('recent')],
-        ['list', '목록으로 보기', () => {
-            view.list = !view.list;
-            save();
-            showLayout();
-            update();
         }],
     ]) {
         const button = iconButton(icon, label, label);
@@ -297,13 +299,12 @@ function build(chat) {
             Promise.resolve(run()).catch(error => console.error('[st_quick_actions] Character home menu failed', error));
         };
         more.append(button);
-        layout = button;
     }
     function showLayout() {
         cards.classList.toggle('stqa_h_list', view.list);
         layout.title = view.list ? '카드로 보기' : '목록으로 보기';
         layout.setAttribute('aria-label', layout.title);
-        layout.innerHTML = `${picture(view.list ? 'grid' : 'list')}<span>${layout.title}</span>`;
+        layout.innerHTML = picture(view.list ? 'grid' : 'list');
     }
     let shownPane = 'chars';
     function showPane(name) {
@@ -418,6 +419,14 @@ function build(chat) {
         }
     }
 
+    /** The star on a favourite's picture. */
+    function markOf() {
+        const mark = document.createElement('i');
+        mark.className = 'stqa_h_mark';
+        mark.innerHTML = picture('star');
+        return mark;
+    }
+
     // The favourites in a row, the ones talked to last first
     let favsDrawn = null;
     function drawFavs(hidden) {
@@ -434,7 +443,8 @@ function build(chat) {
             button.title = item.name;
             button.innerHTML = '<span class="stqa_h_pic"></span><span></span>';
             fillPicture(button.firstChild, item.avatar, item.name, true);
-            button.lastChild.textContent = item.name;
+            button.append(markOf());
+            button.children[1].textContent = item.name;
             button.onclick = () => openItem(item, false);
             return button;
         }));
@@ -488,6 +498,8 @@ function build(chat) {
         };
         tile.append(shot, foot);
         if (!group) {
+            shot.append(markOf());
+            tile.classList.toggle('stqa_h_fav', isFav(item));
             const star = iconButton('star', '즐겨찾기');
             star.className = 'stqa_h_star';
             star.setAttribute('aria-pressed', String(isFav(item)));
@@ -496,6 +508,7 @@ function build(chat) {
                 await toggleFav(item);
                 star.disabled = false;
                 star.setAttribute('aria-pressed', String(isFav(item)));
+                tile.classList.toggle('stqa_h_fav', isFav(item));
                 if (filter === 'fav') {
                     update(true);
                     return;
