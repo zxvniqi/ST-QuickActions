@@ -1,8 +1,9 @@
 // A character edited from the home without opening it (ST's own editor edits only the character it
 // is on, which has its chat open). A full sheet: the picture, name and tags; a row of things to do
-// with the card; description; the first messages (the card's own and its further ones, by number);
-// then what is less often touched, folded. What is typed is saved by itself a moment later, as in ST. The card is read from and written to the server, only
-// what changed being sent; ST's own copy of it is brought up to date when the window closes.
+// with the card (the less common ones behind ⋯); then what is written in it, on four tabs. All that
+// ST's editor and its "advanced definitions" can do is here, but for what belongs to a chat (its
+// lorebook, its overrides). What is typed is saved by itself a moment later, as in ST. The card is
+// read from and written to the server, only what changed being sent; ST's own copy of it is brought up to date when the window closes.
 import { MODULE } from './settings.js';
 import { escapeHtml } from './util.js';
 import { picture } from './icons.js';
@@ -106,12 +107,13 @@ const area = (key, label, rows, placeholder = '') => `
         <div class="stqa_ed_label"><span>${label}</span><small data-count="${key}"></small><div class="editor_maximize stqa_ed_big" data-for="stqa_ed_${key}" title="크게 쓰기">${picture('expand')}</div></div>
         <textarea id="stqa_ed_${key}" class="text_pole mdHotkeys" rows="${rows}" data-field="${key}" placeholder="${placeholder}"></textarea>
     </div>`;
-const fold = (title, inside) => `
-    <div class="stqa_ed_fold">
-        <div class="stqa_ed_fold_head" data-act="fold"><span>${title}</span>${picture('down')}</div>
-        <div class="stqa_ed_fold_body" hidden>${inside}</div>
-    </div>`;
 const act = (name, icon, label) => `<div class="stqa_ed_act" data-act="${name}">${picture(icon)}<span>${label}</span></div>`;
+
+const deed = (name, icon, label) => `<div class="stqa_ed_deed" data-act="${name}">${picture(icon)}<span>${label}</span></div>`;
+const TABS = Object.freeze([['who', '설명'], ['talk', '대사'], ['more', '고급'], ['card', '카드 정보']]);
+const page = (id, inside) => `<div class="stqa_ed_part" data-part="${id}"${id === TABS[0][0] ? '' : ' hidden'}>${inside}</div>`;
+const choice = (name, label, options) => `
+    <label class="stqa_ed_row" data-row="${name}"><span>${label}</span><select class="text_pole" data-set="${name}">${options.map(([id, word]) => `<option value="${id}">${word}</option>`).join('')}</select></label>`;
 
 const LAYOUT = `
     <div class="stqa_ed_bar"><small></small><div class="stqa_ed_close" data-act="close" title="닫기">${picture('close')}</div></div>
@@ -125,38 +127,90 @@ const LAYOUT = `
             </div>
         </div>
         <div class="stqa_ed_acts">
-            ${act('star', 'star', '즐겨찾기')}${act('world', 'world', '로어북')}${act('export', 'upload', '내보내기')}${act('copy', 'copy', '복제')}${act('delete', 'trash', '삭제')}
+            ${act('star', 'star', '즐겨찾기')}${act('world', 'world', '로어북')}${act('persona', 'face', '페르소나')}${act('export', 'upload', '내보내기')}${act('more', 'dots', '더 보기')}
         </div>
-        ${area('description', '설명', 10, '캐릭터의 겉모습과 성격')}
-        <div class="stqa_ed_field">
-            <div class="stqa_ed_label"><span>첫 메시지</span><small data-count="first"></small><div class="editor_maximize stqa_ed_big" data-for="stqa_ed_first" title="크게 쓰기">${picture('expand')}</div></div>
-            <div class="stqa_ed_pager"></div>
-            <textarea id="stqa_ed_first" class="text_pole mdHotkeys" rows="9" placeholder="새 채팅을 여는 캐릭터의 첫 메시지"></textarea>
+        <div class="stqa_ed_deeds" hidden>
+            ${deed('copy', 'copy', '복제')}${deed('replace', 'refresh', '카드 교체')}${deed('card-tags', 'tag', '카드 태그 가져오기')}${deed('to-persona', 'person', '페르소나로 만들기')}${deed('helper', 'home', '시작 화면 도우미')}${deed('source', 'link', '받은 곳 열기')}${deed('delete', 'trash', '삭제')}
         </div>
-        <div class="stqa_ed_folds">
-            ${fold('제작자 노트', area('creator_notes', '제작자 노트', 6))}
-            ${fold('고급 정의', `
-                ${area('personality', '성격 요약', 4)}
-                ${area('scenario', '시나리오', 4)}
-                ${area('note_prompt', '캐릭터 노트', 4)}
-                <div class="stqa_ed_pair">
-                    <label><span>깊이</span><input class="text_pole" type="number" min="0" max="9999" inputmode="numeric" data-field="note_depth"></label>
-                    <label><span>역할</span><select class="text_pole" data-field="note_role">${ROLES.map(([id, name]) => `<option value="${id}">${name}</option>`).join('')}</select></label>
-                </div>
-                ${area('mes_example', '예시 대화', 7, '&lt;START&gt;')}
-                <div class="stqa_ed_field">
-                    <div class="stqa_ed_label"><span>그룹 채팅에서 말하는 정도</span><small data-talk></small></div>
-                    <input type="range" min="0" max="1" step="0.05" data-field="talkativeness">
-                </div>`)}
-            ${fold('프롬프트 덮어쓰기', `${area('system_prompt', '메인 프롬프트', 4)}${area('post_history_instructions', '채팅 기록 뒤 지시문', 4)}`)}
-            ${fold('카드 정보', `
-                <div class="stqa_ed_pair">
-                    <label><span>제작자</span><input class="text_pole" data-field="creator"></label>
-                    <label><span>버전</span><input class="text_pole" data-field="character_version"></label>
-                </div>
-                <div class="stqa_ed_field"><div class="stqa_ed_label"><span>카드에 넣을 태그 (쉼표로 나눔)</span></div><input class="text_pole" data-field="tags"></div>`)}
-        </div>
+        <div class="stqa_ed_tabs">${TABS.map(([id, name], index) => `<div data-act="tab" data-tab="${id}"${index ? '' : ' class="stqa_ed_tab_on"'}><strong>${name}</strong></div>`).join('')}</div>
+        ${page('who', `
+            ${area('description', '설명', 14, '캐릭터의 겉모습과 성격')}
+            ${area('personality', '성격 요약', 3)}
+            ${area('scenario', '시나리오', 3)}`)}
+        ${page('talk', `
+            <div class="stqa_ed_field">
+                <div class="stqa_ed_label"><span>첫 메시지</span><small data-count="first"></small><div class="editor_maximize stqa_ed_big" data-for="stqa_ed_first" title="크게 쓰기">${picture('expand')}</div></div>
+                <div class="stqa_ed_pager"></div>
+                <textarea id="stqa_ed_first" class="text_pole mdHotkeys" rows="12" placeholder="새 채팅을 여는 캐릭터의 첫 메시지"></textarea>
+            </div>
+            ${area('mes_example', '예시 대화', 6, '&lt;START&gt;')}`)}
+        ${page('more', `
+            ${area('note_prompt', '캐릭터 노트', 4)}
+            <div class="stqa_ed_pair">
+                <label><span>깊이</span><input class="text_pole" type="number" min="0" max="9999" inputmode="numeric" data-field="note_depth"></label>
+                <label><span>역할</span><select class="text_pole" data-field="note_role">${ROLES.map(([id, name]) => `<option value="${id}">${name}</option>`).join('')}</select></label>
+            </div>
+            ${area('system_prompt', '메인 프롬프트 덮어쓰기', 4, '{{original}} 자리에 원래 프롬프트가 들어갑니다')}
+            ${area('post_history_instructions', '채팅 기록 뒤 지시문 덮어쓰기', 4, '{{original}} 자리에 원래 지시문이 들어갑니다')}
+            <div class="stqa_ed_field">
+                <div class="stqa_ed_label"><span>그룹 채팅에서 말하는 정도</span><small data-talk></small></div>
+                <input type="range" min="0" max="1" step="0.05" data-field="talkativeness">
+            </div>
+            ${choice('media', '외부 이미지·영상', [['', '전체 설정대로'], ['allowed', '허용'], ['forbidden', '차단']])}
+            ${choice('styles', '제작자 노트의 스타일', [['false', '노트에만'], ['true', '앱 전체']])}`)}
+        ${page('card', `
+            <div class="stqa_ed_field">
+                <div class="stqa_ed_label"><span>제작자 노트</span><div class="stqa_ed_big" data-act="note" title="고치기">${picture('pen')}</div><div class="editor_maximize stqa_ed_big" data-for="stqa_ed_creator_notes" title="크게 쓰기">${picture('expand')}</div></div>
+                <div class="stqa_ed_note"></div>
+                <textarea id="stqa_ed_creator_notes" class="text_pole mdHotkeys" rows="8" data-field="creator_notes"></textarea>
+            </div>
+            <div class="stqa_ed_pair">
+                <label><span>제작자</span><input class="text_pole" data-field="creator"></label>
+                <label><span>버전</span><input class="text_pole" data-field="character_version"></label>
+            </div>
+            <div class="stqa_ed_field"><div class="stqa_ed_label"><span>카드에 넣을 태그 (쉼표로 나눔)</span></div><input class="text_pole" data-field="tags"></div>`)}
     </div>`;
+
+/** The file a person picks (null: none). */
+function pickFile(accept) {
+    return new Promise((resolve) => {
+        const input = document.createElement('input');
+        input.type = 'file';
+        input.accept = accept;
+        input.onchange = () => resolve(input.files[0] ?? null);
+        input.oncancel = () => resolve(null);
+        input.click();
+    });
+}
+
+/** Rows to tick, the ticked first; where there are many, with a box to find one in. */
+function tickList(items, ticked) {
+    const box = document.createElement('div');
+    box.className = 'stqa_ed_ticks';
+    const on = new Set(ticked);
+    const rows = [...items].sort((a, b) => on.has(b.id) - on.has(a.id)).map((item) => {
+        const row = document.createElement('label');
+        row.innerHTML = `${item.image ? '<img alt="" loading="lazy">' : ''}<span></span><input type="checkbox">`;
+        row.querySelector('span').textContent = item.name;
+        item.image && (row.querySelector('img').src = item.image);
+        const tick = row.querySelector('input');
+        tick.checked = on.has(item.id);
+        tick.onchange = () => (tick.checked ? on.add(item.id) : on.delete(item.id));
+        return { row, name: item.name.toLowerCase() };
+    });
+    const list = document.createElement('div');
+    list.append(...rows.map(one => one.row));
+    if (rows.length > 8) {
+        const search = document.createElement('input');
+        search.type = 'search';
+        search.className = 'text_pole';
+        search.placeholder = '이름으로 찾기';
+        search.oninput = () => rows.forEach(one => (one.row.hidden = !one.name.includes(search.value.trim().toLowerCase())));
+        box.append(search);
+    }
+    box.append(list);
+    return { box, chosen: () => items.map(item => item.id).filter(id => on.has(id)) };
+}
 
 /** The editor for one character (its avatar file); resolves when it is closed. */
 export async function editCharacterCard(startAvatar) {
@@ -168,6 +222,8 @@ export async function editCharacterCard(startAvatar) {
         toastr.error('캐릭터를 읽지 못했습니다.', TITLE);
         return;
     }
+    const worldInfo = await import('../../../world-info.js');
+    const chatsApi = await import('../../../chats.js');
     const root = document.createElement('div');
     root.className = 'stqa_ed';
     root.innerHTML = LAYOUT;
@@ -180,6 +236,7 @@ export async function editCharacterCard(startAvatar) {
     let popup = null;
     let gone = false;
     let touched = false;
+    let afterwards = null;
 
     // --- saving: what changed, a moment after the last change, one save at a time
     let waiting = {};
@@ -233,6 +290,37 @@ export async function editCharacterCard(startAvatar) {
     // (Only the card's own first message is sent with every chat: the further ones are counted, not summed)
     const firstKey = () => (shown ? 'first_other' : 'first_mes');
 
+    // --- what ST keeps of a character outside its card
+    const bookKey = () => avatar.replace(/\.[^/.]+$/, '');
+    const extraBooks = () => worldInfo.world_info?.charLore?.find(one => one.name === bookKey())?.extraBooks ?? [];
+    function setExtraBooks(names) {
+        const others = (worldInfo.world_info.charLore ?? []).filter(one => one.name !== bookKey());
+        worldInfo.world_info.charLore = names.length ? [...others, { name: bookKey(), extraBooks: names }] : others;
+        ctx().saveSettingsDebounced();
+    }
+    const settings = () => ctx().powerUserSettings;
+    const isMine = one => one.type === 'character' && one.id === avatar;
+    const connected = () => Object.entries(settings().persona_descriptions ?? {}).filter(([, about]) => about?.connections?.some(isMine)).map(([id]) => id);
+    const LISTS = Object.freeze({ allowed: 'external_media_allowed_overrides', forbidden: 'external_media_forbidden_overrides' });
+    const mediaNow = () => Object.keys(LISTS).find(one => settings()[LISTS[one]]?.includes(avatar)) ?? '';
+    function setMedia(value) {
+        for (const [one, list] of Object.entries(LISTS)) {
+            const others = (settings()[list] ?? []).filter(entry => entry !== avatar);
+            settings()[list] = one === value ? [...others, avatar] : others;
+        }
+        ctx().saveSettingsDebounced();
+    }
+    const stylesKey = () => `AllowGlobalStyles-${avatar}`;
+    /** ST's own copy of the card as it is now (what ST's own functions work on); its number, or -1. */
+    async function refreshed() {
+        if (!await flush()) {
+            return -1;
+        }
+        const script = await import('../../../../script.js');
+        await script.getOneCharacter(avatar);
+        return ctx().characters.findIndex(character => character.avatar === avatar);
+    }
+
     // --- the parts that are not plain fields
     function drawHead() {
         find('.stqa_ed_name strong').textContent = card.name ?? '';
@@ -241,8 +329,9 @@ export async function editCharacterCard(startAvatar) {
         const character = mine();
         find('[data-act="star"]').classList.toggle('stqa_ed_on', Boolean(character && isFav(character)));
         const world = KEPT.world.read(card);
-        find('[data-act="world"]').classList.toggle('stqa_ed_on', Boolean(world));
+        find('[data-act="world"]').classList.toggle('stqa_ed_on', Boolean(world || extraBooks().length));
         find('[data-act="world"]').title = world ? `로어북: ${world}` : '로어북';
+        find('[data-act="persona"]').classList.toggle('stqa_ed_on', connected().length > 0);
     }
     function drawTags() {
         const { tagMap = {}, tags = [] } = ctx();
@@ -260,13 +349,34 @@ export async function editCharacterCard(startAvatar) {
     /** The row of numbers over the first message: one for each, + for another, a bin for the one shown (not the card's own). */
     function drawPager() {
         const pager = find('.stqa_ed_pager');
-        pager.innerHTML = `${firsts.map((_, index) => `<div class="stqa_ed_page${index === shown ? ' stqa_ed_page_on' : ''}" data-act="first" data-index="${index}">${index + 1}</div>`).join('')}
-            <div class="stqa_ed_page stqa_ed_page_add" data-act="first-add" title="첫 메시지 추가">${picture('plus')}</div>
+        pager.innerHTML = `<div class="stqa_ed_pages">${firsts.map((_, index) => `<div class="stqa_ed_page${index === shown ? ' stqa_ed_page_on' : ''}" data-act="first" data-index="${index}">${index + 1}</div>`).join('')}
+            <div class="stqa_ed_page stqa_ed_page_add" data-act="first-add" title="첫 메시지 추가">${picture('plus')}</div></div>
+            ${firsts.length > 1 ? `<div class="stqa_ed_page_off${shown ? '' : ' stqa_ed_off'}" data-act="first-move" data-by="-1" title="앞으로 옮기기">${picture('left')}</div>
+            <div class="stqa_ed_page_off${shown < firsts.length - 1 ? '' : ' stqa_ed_off'}" data-act="first-move" data-by="1" title="뒤로 옮기기">${picture('right')}</div>` : ''}
             ${shown ? `<div class="stqa_ed_page_off" data-act="first-off" title="이 첫 메시지 지우기">${picture('trash')}</div>` : ''}`;
+        pager.querySelector('.stqa_ed_page_on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
         first.value = firsts[shown];
         count(firstKey(), first.value, 'first').catch(() => {});
     }
     const saveFirsts = () => change('alternate_greetings', firsts.slice(1));
+
+    /** The creator's notes as they are meant to be read (their styles kept inside); written in once the pen is pressed. */
+    const note = find('.stqa_ed_note');
+    const noteField = find('#stqa_ed_creator_notes');
+    function drawNote(writing = false) {
+        const text = noteField.value;
+        const reading = !writing && Boolean(text.trim());
+        note.hidden = !reading;
+        noteField.hidden = reading;
+        find('[data-act="note"]').hidden = !text.trim();
+        find('[data-act="note"]').classList.toggle('stqa_ed_on', writing);
+        if (reading) {
+            // (Written by whoever made the card: cleaned by ST's own means, as where ST shows it)
+            const html = chatsApi.formatCreatorNotes(text.replace(/{{char}}/gi, () => card.name ?? ''), null);
+            note.innerHTML = html.replaceAll('#creator_notes_spoiler ', '.stqa_ed_note ');
+        }
+        find('[data-row="styles"]').hidden = !/<style/i.test(text);
+    }
 
     // --- fields
     for (const field of root.querySelectorAll('[data-field]')) {
@@ -281,6 +391,11 @@ export async function editCharacterCard(startAvatar) {
     drawHead();
     drawTags();
     drawPager();
+    drawNote();
+    find('[data-set="media"]').value = mediaNow();
+    find('[data-set="media"]').onchange = event => setMedia(event.target.value);
+    find('[data-set="styles"]').value = String(ctx().accountStorage.getItem(stylesKey()) === 'true');
+    find('[data-set="styles"]').onchange = event => ctx().accountStorage.setItem(stylesKey(), event.target.value);
     // (jQuery's own listener: ST's big-writing window tells of its changes through jQuery only)
     $(root).on('input change', '[data-field], #stqa_ed_first', (event) => {
         const field = event.target;
@@ -296,17 +411,11 @@ export async function editCharacterCard(startAvatar) {
         change(field.dataset.field, field.value);
         field.matches('textarea') && countSoon(field.dataset.field, field.value);
         field.dataset.field === 'talkativeness' && showTalk();
+        field === noteField && field.hidden && drawNote();
     });
 
     async function changePicture() {
-        const file = await new Promise((resolve) => {
-            const input = document.createElement('input');
-            input.type = 'file';
-            input.accept = 'image/*';
-            input.onchange = () => resolve(input.files[0] ?? null);
-            input.oncancel = () => resolve(null);
-            input.click();
-        });
+        const file = await pickFile('image/*');
         if (!file) {
             return;
         }
@@ -350,6 +459,10 @@ export async function editCharacterCard(startAvatar) {
             throw new Error(`HTTP ${response.status}`);
         }
         const old = avatar;
+        const media = mediaNow();
+        const styles = ctx().accountStorage.getItem(stylesKey());
+        const personas = connected();
+        setMedia('');
         const [oldKey, newKey] = [old, renamed].map(file => file.replace(/\.[^/.]+$/, ''));
         const tagsApi = await import('../../../tags.js');
         tagsApi.renameTagKey?.(old, renamed);
@@ -357,8 +470,13 @@ export async function editCharacterCard(startAvatar) {
         for (const entry of [worlds.world_info?.charLore?.find(one => one.name === oldKey), ctx().extensionSettings.note?.chara?.find(one => one.name === oldKey)]) {
             entry && (entry.name = newKey);
         }
-        ctx().saveSettingsDebounced();
         avatar = renamed;
+        setMedia(media);
+        styles !== null && ctx().accountStorage.setItem(stylesKey(), styles);
+        for (const id of personas) {
+            settings().persona_descriptions[id].connections.forEach(one => one.type === 'character' && one.id === old && (one.id = renamed));
+        }
+        ctx().saveSettingsDebounced();
         card.name = name;
         versions.has(old) && versions.set(renamed, versions.get(old));
         const { eventSource, eventTypes } = ctx();
@@ -369,20 +487,128 @@ export async function editCharacterCard(startAvatar) {
         status('저장됨');
     }
 
+    /** The card's own lorebook and those used along with it; from here one is opened, or the one inside the card taken out. */
     async function pickWorld() {
         const names = ctx().getWorldInfoNames?.() ?? [];
         const now = KEPT.world.read(card) ?? '';
+        const inside = card.data?.character_book;
         const box = document.createElement('div');
-        box.innerHTML = '<h3>로어북</h3><select class="text_pole"></select>';
+        box.className = 'stqa_ed_pick';
+        box.innerHTML = '<h3>로어북</h3><strong>기본</strong><select class="text_pole"></select><strong>함께 쓰기</strong>';
         const select = box.querySelector('select');
         select.append(new Option('없음', ''), ...[...new Set([...names, ...(now ? [now] : [])])].map(name => new Option(name, name)));
         select.value = now;
-        if (await new Popup(box, POPUP_TYPE.CONFIRM, '', { okButton: '확인', cancelButton: '취소' }).show() !== POPUP_RESULT.AFFIRMATIVE || select.value === now) {
+        const before = extraBooks();
+        const extra = tickList([...new Set([...names, ...before])].map(name => ({ id: name, name })), before);
+        box.append(extra.box);
+        const answer = await new Popup(box, POPUP_TYPE.CONFIRM, '', {
+            okButton: '확인', cancelButton: '취소',
+            customButtons: [
+                ...(now && names.includes(now) ? [{ text: '열기', result: POPUP_RESULT.CUSTOM1 }] : []),
+                ...(inside ? [{ text: '카드에서 꺼내기', result: POPUP_RESULT.CUSTOM2 }] : []),
+            ],
+        }).show();
+        if (answer === POPUP_RESULT.CUSTOM2) {
+            await takeBookOut(inside, names);
             return;
         }
-        mergeInto(card, KEPT.world.write(select.value));
-        change('world', select.value);
+        if (answer !== POPUP_RESULT.AFFIRMATIVE && answer !== POPUP_RESULT.CUSTOM1) {
+            return;
+        }
+        const chosen = extra.chosen();
+        JSON.stringify(chosen) === JSON.stringify(before) || setExtraBooks(chosen);
+        select.value === now || linkWorld(select.value);
         drawHead();
+        if (answer === POPUP_RESULT.CUSTOM1 && select.value) {
+            afterwards = () => worldInfo.openWorldInfoEditor(select.value);
+            await popup.completeAffirmative();
+        }
+    }
+    function linkWorld(name) {
+        mergeInto(card, KEPT.world.write(name));
+        change('world', name);
+    }
+    async function takeBookOut(book, names) {
+        const name = book.name || `${card.name}'s Lorebook`;
+        if (names.includes(name) && !await Popup.show.confirm('같은 이름의 로어북이 있습니다', `${escapeHtml(name)} 로어북을 덮어씁니다.`)) {
+            return;
+        }
+        await ctx().saveWorldInfo(name, ctx().convertCharacterBook(book), true);
+        await ctx().updateWorldInfoList();
+        linkWorld(name);
+        drawHead();
+        toastr.success(`"${escapeHtml(name)}" 로어북을 꺼내 연결했습니다.`, TITLE);
+    }
+
+    /** The personas that come with this character. */
+    async function pickPersonas() {
+        const about = settings().persona_descriptions ?? {};
+        const items = Object.entries(settings().personas ?? {}).filter(([id]) => about[id])
+            .map(([id, name]) => ({ id, name: name || id, image: ctx().getThumbnailUrl('persona', id) }));
+        const before = connected();
+        const list = tickList(items, before);
+        const box = document.createElement('div');
+        box.className = 'stqa_ed_pick';
+        box.innerHTML = '<h3>연결할 페르소나</h3>';
+        box.append(list.box);
+        if (await new Popup(box, POPUP_TYPE.CONFIRM, '', { okButton: '확인', cancelButton: '취소' }).show() !== POPUP_RESULT.AFFIRMATIVE) {
+            return;
+        }
+        const chosen = list.chosen();
+        for (const { id } of items) {
+            if (chosen.includes(id) !== before.includes(id)) {
+                const others = (about[id].connections ?? []).filter(one => !isMine(one));
+                about[id].connections = chosen.includes(id) ? [...others, { type: 'character', id: avatar }] : others;
+            }
+        }
+        ctx().saveSettingsDebounced();
+        (await import('../../../personas.js')).updatePersonaConnectionsAvatarList?.();
+        drawHead();
+    }
+
+    /** Another card in this one's place: its chats stay, with the star; what was written here goes. */
+    async function replaceCard() {
+        const id = await refreshed();
+        if (id < 0) {
+            return;
+        }
+        const source = ctx().getCharacterSource(id);
+        const choice = await new Popup('<h3>카드 교체</h3><div>채팅은 그대로 두고 카드 내용만 새 카드로 바뀝니다. 여기서 고친 내용은 사라집니다.</div>', POPUP_TYPE.TEXT, '', {
+            okButton: '취소',
+            customButtons: [{ text: '파일', result: POPUP_RESULT.CUSTOM1 }, { text: '주소', result: POPUP_RESULT.CUSTOM2 }],
+        }).show();
+        const kept = { chat: ctx().characters[id].chat, fav: isFav(ctx().characters[id]) };
+        if (choice === POPUP_RESULT.CUSTOM1) {
+            const file = await pickFile('.png,.json,.yaml,.yml,.charx,.byaf');
+            if (!file) {
+                return;
+            }
+            const form = new FormData();
+            form.append('avatar', file);
+            form.append('file_type', file.name.split('.').pop().toLowerCase());
+            form.append('user_name', ctx().name1);
+            form.append('preserved_name', avatar);
+            const response = await fetch('/api/characters/import', { method: 'POST', headers: ctx().getRequestHeaders({ omitContentType: true }), body: form });
+            const result = response.ok ? await response.json() : null;
+            if (!result?.file_name || result.error) {
+                throw new Error(result?.error ? 'The card could not be read' : `HTTP ${response.status}`);
+            }
+        } else if (choice === POPUP_RESULT.CUSTOM2) {
+            const url = String(await Popup.show.input('카드 주소', '', source) || '').trim();
+            if (!url) {
+                return;
+            }
+            await ctx().importFromExternalUrl(url, { preserveFileName: avatar });
+        } else {
+            return;
+        }
+        await post('/api/characters/merge-attributes', { avatar, chat: kept.chat, fav: kept.fav, data: { extensions: { fav: kept.fav } } });
+        await fetch(ctx().getThumbnailUrl('avatar', avatar), { cache: 'reload' }).catch(() => {});
+        await fetch(`/characters/${encodeURIComponent(avatar)}`, { cache: 'reload' }).catch(() => {});
+        versions.set(avatar, Date.now().toString(36));
+        touched = true;
+        afterwards = () => editCharacterCard(avatar);
+        await popup.completeAffirmative();
     }
 
     async function exportCard() {
@@ -430,10 +656,78 @@ export async function editCharacterCard(startAvatar) {
                 await popup.completeAffirmative();
             }
         },
-        fold: (target) => {
-            const body = target.nextElementSibling;
-            body.hidden = !body.hidden;
-            target.parentElement.classList.toggle('stqa_ed_open', !body.hidden);
+        persona: pickPersonas,
+        replace: replaceCard,
+        more: async (target) => {
+            const deeds = find('.stqa_ed_deeds');
+            deeds.hidden = !deeds.hidden;
+            target.classList.toggle('stqa_ed_open', !deeds.hidden);
+            if (deeds.hidden) {
+                return;
+            }
+            const welcome = await import('../../../welcome-screen.js');
+            find('[data-act="helper"]').classList.toggle('stqa_ed_on', welcome.getPermanentAssistantAvatar() === avatar);
+            const id = await refreshed();
+            find('[data-act="source"]').hidden = id < 0 || !ctx().getCharacterSource(id);
+        },
+        'card-tags': async () => {
+            const id = await refreshed();
+            const names = id < 0 ? [] : (ctx().characters[id].tags ?? []).map(tag => tag.trim()).filter(Boolean);
+            const { tagMap = {}, tags = [] } = ctx();
+            const own = new Set((tagMap[avatar] ?? []).map(one => tags.find(tag => tag.id === one)?.name.toLowerCase()));
+            if (!names.some(name => !own.has(name.toLowerCase()))) {
+                toastr.info('카드에서 더 가져올 태그가 없습니다.', TITLE);
+                return;
+            }
+            const { tag_import_setting: ways } = await import('../../../tags.js');
+            await ctx().importTags(ctx().characters[id], { importSetting: ways.ASK });
+            drawTags();
+        },
+        'to-persona': async () => {
+            const id = await refreshed();
+            id >= 0 && await (await import('../../../personas.js')).convertCharacterToPersona(id);
+        },
+        helper: async (target) => {
+            const welcome = await import('../../../welcome-screen.js');
+            welcome.assignCharacterAsAssistant(ctx().characters.findIndex(character => character.avatar === avatar));
+            target.classList.toggle('stqa_ed_on', welcome.getPermanentAssistantAvatar() === avatar);
+        },
+        source: async () => {
+            const url = ctx().getCharacterSource(ctx().characters.findIndex(character => character.avatar === avatar));
+            if (/^https?:\/\//i.test(url) && await Popup.show.confirm('받은 곳 열기', escapeHtml(url))) {
+                window.open(url, '_blank', 'noopener');
+            }
+        },
+        note: () => {
+            drawNote(noteField.hidden);
+            noteField.hidden || noteField.focus();
+        },
+        tab: (target) => {
+            const { tab } = target.dataset;
+            for (const one of root.querySelectorAll('[data-tab]')) {
+                one.classList.toggle('stqa_ed_tab_on', one.dataset.tab === tab);
+            }
+            for (const part of root.querySelectorAll('[data-part]')) {
+                part.hidden = part.dataset.part !== tab;
+            }
+            // (Scrolled down: the new tab from its top)
+            const scroll = find('.stqa_ed_scroll');
+            const top = target.parentElement.previousElementSibling.offsetHeight ? target.parentElement.previousElementSibling : find('.stqa_ed_acts');
+            scroll.scrollTop = Math.min(scroll.scrollTop, top.offsetTop + top.offsetHeight - scroll.offsetTop);
+        },
+        'first-move': (target) => {
+            const to = shown + Number(target.dataset.by);
+            if (to < 0 || to >= firsts.length) {
+                return;
+            }
+            [firsts[shown], firsts[to]] = [firsts[to], firsts[shown]];
+            shown = to;
+            if (!Math.min(to, to - Number(target.dataset.by))) {
+                change('first_mes', firsts[0]);
+                countSoon('first_mes', firsts[0], 'first_own');
+            }
+            saveFirsts();
+            drawPager();
         },
         first: (target) => {
             shown = Number(target.dataset.index);
@@ -480,7 +774,11 @@ export async function editCharacterCard(startAvatar) {
     });
     popup.dlg.classList.add('stqa_ed_dialog');
     await popup.show();
-    if (gone || !touched) {
+    if (gone) {
+        return;
+    }
+    if (!touched) {
+        await afterwards?.();
         return;
     }
     const script = await import('../../../../script.js');
@@ -488,4 +786,5 @@ export async function editCharacterCard(startAvatar) {
     const { eventSource, eventTypes, characters } = ctx();
     const id = characters.findIndex(character => character.avatar === avatar);
     id >= 0 && await eventSource.emit(eventTypes.CHARACTER_EDITED, { detail: { id, character: characters[id] } });
+    await afterwards?.();
 }
