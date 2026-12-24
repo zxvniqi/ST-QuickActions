@@ -6560,12 +6560,6 @@ body:not(.stqa_chat_sort_on) .stqa_chat_sort.stqa_world_sort {
     font-size: .65em;
 }
 
-#stqa_home .stqa_h_select.stqa_h_picked {
-    color: var(--SmartThemeBlurTintColor);
-    background: var(--SmartThemeBodyColor);
-    border-color: var(--SmartThemeBodyColor);
-}
-
 /* ---- Tavern Helper: a script's code replaced from a file */
 #tavern_helper .stqa_runner_open > .TH-handle {
     display: none;
@@ -8608,21 +8602,44 @@ dialog.popup.stqa_ed_dialog {
     background: none;
 }
 
-#stqa_home .stqa_h_line .stqa_h_sieve {
-    justify-content: center;
-    width: 40px;
-    padding: 0;
-    color: inherit;
+/* (The filters, a row passed sideways that stays with the heading) */
+#stqa_home .stqa_h_line:has(> .stqa_h_sieve) {
+    flex-wrap: wrap;
 }
 
-#stqa_home .stqa_h_line .stqa_h_sieve .stqa_svg {
-    width: 18px;
-    height: 18px;
-    opacity: 1;
+#stqa_home .stqa_h_sieve {
+    position: relative;
+    flex: 0 0 calc(100% + 16px);
+    box-sizing: border-box;
+    display: flex;
+    gap: 6px;
+    margin: 4px -4px 2px -12px;
+    padding: 0 12px;
+    overflow-x: auto;
+    scrollbar-width: none;
 }
 
-#stqa_home .stqa_h_line .stqa_h_sieve.stqa_h_picked {
-    background: color-mix(in srgb, var(--SmartThemeBodyColor) 12%, transparent);
+#stqa_home .stqa_h_sieve::-webkit-scrollbar {
+    display: none;
+}
+
+#stqa_home .stqa_h_sieve button {
+    flex: none;
+    height: 32px;
+    margin: 0;
+    padding: 0 13px;
+    border: 0;
+    border-radius: 999px;
+    color: var(--SmartThemeBodyColor);
+    background: color-mix(in srgb, var(--SmartThemeBodyColor) 7%, transparent);
+    font-size: .88em;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+#stqa_home .stqa_h_sieve button[aria-checked=true] {
+    color: var(--SmartThemeBlurTintColor);
+    background: var(--SmartThemeBodyColor);
 }
 
 #stqa_home .stqa_h_cards {
@@ -8744,8 +8761,7 @@ dialog.popup.stqa_ed_dialog {
 }
 
 /* The home's icons: closer to one another */
-#stqa_home .stqa_h_icon,
-#stqa_home .stqa_h_line .stqa_h_sieve {
+#stqa_home .stqa_h_icon {
     width: 34px;
 }
 
@@ -8762,7 +8778,7 @@ dialog.popup.stqa_ed_dialog {
     padding-right: 4px;
 }
 
-#stqa_home .stqa_h_line .stqa_h_select:not(.stqa_h_sieve) {
+#stqa_home .stqa_h_line .stqa_h_select {
     padding: 0 6px;
 }
 

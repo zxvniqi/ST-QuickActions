@@ -219,7 +219,6 @@ function build(chat) {
             <div class="stqa_h_line">
                 <div class="stqa_h_title"><strong></strong><small></small></div>
                 <label class="stqa_h_select"><span></span>${picture('down')}<select aria-label="정렬"></select></label>
-                <label class="stqa_h_select stqa_h_sieve" title="걸러 보기">${picture('tag')}<select aria-label="걸러 보기"></select></label>
             </div>
             <div class="stqa_h_cards"></div>
             <div class="stqa_h_end"></div>
@@ -232,7 +231,11 @@ function build(chat) {
     const search = find('input');
     const line = find('.stqa_h_line');
     const order = line.querySelector('select');
-    const sieve = find('.stqa_h_sieve select');
+    // What is shown, one tap each: all, the favourites, the groups, every tag
+    const sieve = document.createElement('div');
+    sieve.className = 'stqa_h_sieve';
+    sieve.setAttribute('role', 'radiogroup');
+    sieve.setAttribute('aria-label', '걸러 보기');
     const go = find('.stqa_h_go');
     const favs = find('.stqa_h_favs');
     const cards = find('.stqa_h_cards');
@@ -267,7 +270,7 @@ function build(chat) {
     amountBox.className = 'stqa_h_select';
     amountBox.innerHTML = `<span></span>${picture('down')}<select aria-label="보일 개수"></select>`;
     find('.stqa_h_head').append(recent, extra);
-    line.append(layout, pick);
+    line.append(layout, pick, sieve);
     find('[data-pane="recent"] .stqa_h_line').prepend(back);
     find('[data-pane="recent"] .stqa_h_line').append(amountBox);
     extra.onclick = () => {
@@ -397,10 +400,37 @@ function build(chat) {
     let entries = [];
     let drawn = 0;
     const ranks = new Map();
-    sieve.onchange = () => {
-        filter = sieve.value;
-        update();
-    };
+    let sieveDrawn = '';
+    /** The filters, the chosen one filled (one that is gone: all again); a tap on it takes it off. */
+    function drawSieve(tags) {
+        const choices = [['all', '전체'], ['fav', '즐겨찾기'], ['group', '그룹'], ...tags.map(one => [`tag:${one.id}`, one.name])];
+        choices.some(([id]) => id === filter) || (filter = 'all');
+        const drawing = JSON.stringify(choices);
+        if (drawing !== sieveDrawn) {
+            sieveDrawn = drawing;
+            sieve.replaceChildren(...choices.map(([id, name]) => {
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.dataset.filter = id;
+                button.setAttribute('role', 'radio');
+                button.textContent = name;
+                button.onclick = () => {
+                    filter = filter === id ? 'all' : id;
+                    update();
+                };
+                return button;
+            }));
+        }
+        for (const button of sieve.children) {
+            const chosen = button.dataset.filter === filter;
+            if (chosen && button.getAttribute('aria-checked') === 'false') {
+                // (One half out of sight comes in whole)
+                sieve.scrollTo({ left: button.offsetLeft - (sieve.clientWidth - button.offsetWidth) / 2, behavior: 'smooth' });
+            }
+            button.setAttribute('aria-checked', String(chosen));
+        }
+        return choices.find(([id]) => id === filter)[1];
+    }
 
     /** A character (its chats to pick from, where that is on) or a group opened. */
     async function openItem(item, group) {
@@ -562,16 +592,7 @@ function build(chat) {
         const shown = keep === true ? Math.max(drawn, STEP) : STEP;
         const { characters, groups = [], tagMap = {}, tags = [] } = ctx();
         const names = new Map(tags.map(one => [String(one.id), one.name]));
-        const tagged = document.createElement('optgroup');
-        tagged.label = '태그';
-        tagged.append(...tags.map(one => new Option(one.name, `tag:${one.id}`)));
-        sieve.replaceChildren(new Option('전체', 'all'), new Option('즐겨찾기', 'fav'), new Option('그룹', 'group'), ...(tags.length ? [tagged] : []));
-        sieve.value = filter;
-        if (!sieve.selectedOptions.length) {
-            // (The tag is gone)
-            sieve.value = filter = 'all';
-        }
-        sieve.parentElement.classList.toggle('stqa_h_picked', filter !== 'all');
+        const heading = drawSieve(tags);
         const tag = filter.startsWith('tag:') ? filter.slice(4) : '';
         const query = search.value.trim().toLowerCase();
         const group = filter === 'group';
@@ -610,7 +631,7 @@ function build(chat) {
             const field = view.order === 'size' ? 'chat_size' : 'date_last_chat';
             return Number(b.item[field] || 0) - Number(a.item[field] || 0);
         });
-        line.querySelector('.stqa_h_title strong').textContent = sieve.selectedOptions[0].textContent;
+        line.querySelector('.stqa_h_title strong').textContent = heading;
         line.querySelector('.stqa_h_title small').textContent = entries.length;
         // (Characters gone meanwhile are no longer picked)
         for (const avatar of [...picked]) {

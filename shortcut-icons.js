@@ -110,18 +110,17 @@ const dome = p('M7.2 10.4Q10.6 6.7 13.5 6.4H18.5Q21.4 6.7 24.8 10.4Q21 8.1 16 8T
 const solid = (d, skin, top = 0) => p(d, skin) + p(d, 'url(#stqa_i_dim)') + g(`translate(0 ${top})`, dome) + p(d, null, Q, 1.7);
 const cat = (skin, face) => solid(head, skin) + face;
 const mouth = (y = 20.5) => p(`M13.3 ${y}Q14.6 ${y + 2.2} 16 ${y}Q17.4 ${y + 2.2} 18.7 ${y}`, null, Q, 1.3);
-const cheeks = (y, col = '#ffb3c6') => e(7.2, y, 1.9, 1.2, col) + e(24.8, y, 1.9, 1.2, col);
-const happy = p('M8 18Q9.5 15.3 11 18M21 18Q22.5 15.3 24 18', null, Q, 1.6) + mouth();
+const happy = p('M5.5 19Q7.1 16.2 8.7 19M23.3 19Q24.9 16.2 26.5 19', null, Q, 1.7) + mouth();
 const lined = (d, col, w) => p(d, null, Q, w) + p(d, null, col, w - 3.2);
 const cats = {
     up: lined('M6.5 20.5L16 11L25.5 20.5', '#ffc2d3', 8.6), down: lined('M6.5 11.5L16 21L25.5 11.5', '#bcd6fa', 8.6),
     top: lined('M7.5 26L16 17.5L24.5 26', '#ffc2d3', 7.3) + lined('M7.5 14.5L16 6L24.5 14.5', '#ffc2d3', 7.3),
     bottom: lined('M7.5 6L16 14.5L24.5 6', '#bcd6fa', 7.3) + lined('M7.5 17.5L16 26L24.5 17.5', '#bcd6fa', 7.3),
-    jump: cat('#fff', c(9.3, 19, 1.7, Q) + c(22.7, 19, 1.7, Q) + e(16, 23, 1.7, 1.9, '#f7a5bb', Q, 1.1)) + c(24, 8, 7, '#ffd873', Q, 1.4) + hash(24, 8, .62, Q, 2.2),
-    hide: fit(cat('#fff', p('M7.5 17.5Q9.5 20.3 11.5 17.5M20.5 17.5Q22.5 20.3 24.5 17.5', null, Q, 1.8) + cheeks(21.5) + e(16, 22.3, 1.3, 1.1, Q)), .9, 14.5, 18.3) + p('M22.3 2.2h6.7l-6.7 7h6.7', null, '#fff', 4.6) + p('M22.3 2.2h6.7l-6.7 7h6.7', null, '#7450c8', 2.5),
-    names: fit(cat('#fff', happy + cheeks(21)), .8, 16, 12) + r(6, 21.5, 20, 8.5, 2.5, '#ffd9e3', Q, 1.5) + p('M10 25.8h8M21 25.8h1', null, Q, 1.7),
-    trash: cat('url(#stqa_i_red)', p('M6.6 15.2L12.6 18.8M25.4 15.2L19.4 18.8', null, Q, 2.1)),
-    swap: fit(cat('#ffdc9a', p('M20.5 17.5h3.5', null, Q, 1.8)), .72, 20.5, 11.5) + fit(cat('#fff', happy), .74, 11.8, 20),
+    jump: cat('#fff', c(7, 19.3, 1.7, Q) + c(25, 19.3, 1.7, Q) + e(16, 22.5, 1.7, 1.9, '#f7a5bb', Q, 1.1)) + c(24, 8, 7, '#ffd873', Q, 1.4) + hash(24, 8, .62, Q, 2.2),
+    hide: fit(cat('#fff', p('M5.3 18.3Q7.3 21.1 9.3 18.3M22.7 18.3Q24.7 21.1 26.7 18.3', null, Q, 1.8) + e(16, 22.3, 1.3, 1.1, Q)), .9, 14.5, 18.3) + p('M22.3 2.2h6.7l-6.7 7h6.7', null, '#fff', 4.6) + p('M22.3 2.2h6.7l-6.7 7h6.7', null, '#7450c8', 2.5),
+    names: fit(cat('#fff', happy), .8, 16, 12) + r(6, 21.5, 20, 8.5, 2.5, '#ffd9e3', Q, 1.5) + p('M10 25.8h8M21 25.8h1', null, Q, 1.7),
+    trash: cat('url(#stqa_i_red)', p('M6.8 15.6L25.2 22.6M25.2 15.6L6.8 22.6', null, Q, 2)),
+    swap: fit(cat('#ffdc9a', p('M22.8 18.5h3.6', null, Q, 1.8)), .72, 20.5, 11.5) + fit(cat('#fff', happy), .74, 11.8, 20),
     more: solid('M6.4 3.6L12.5 6.6H19.5L25.6 3.6Q27.3 7.5 28 11Q29.9 13.5 29.8 16.5Q29.5 25.5 16 25.5H12.5L6.8 29.5V24.3Q2.3 22 2.2 16.5Q2.1 13.5 4 11Q4.7 7.5 6.4 3.6z', '#fff', -.5) + c(9.3, 16.7, 2.1, Q) + c(16, 16.7, 2.1, Q) + c(22.7, 16.7, 2.1, Q),
 };
 
