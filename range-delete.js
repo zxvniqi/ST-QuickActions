@@ -74,12 +74,10 @@ function showSteps() {
         sides[side].append(button);
     }
     steps.append(...sides);
-    document.body.append(steps);
-    // A row right above the bar standing in for the input. Measured: some themes make the page a box a fixed
-    // button can't be put at the bottom of
-    const barTop = document.getElementById('dialogue_del_mes')?.getBoundingClientRect().top ?? window.innerHeight;
-    const origin = steps.getBoundingClientRect().top - steps.offsetTop;
-    steps.style.top = `${Math.max(8, barTop - steps.offsetHeight - 12) - origin}px`;
+    // A row of its own right above the bar standing in for the input, as the shortcuts are above
+    // the input: part of the page, so the chat ends above it and nothing lies over the messages
+    const bar = document.getElementById('dialogue_del_mes');
+    bar ? bar.before(steps) : document.body.append(steps);
 }
 
 /**

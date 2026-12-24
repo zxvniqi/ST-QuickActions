@@ -470,11 +470,41 @@ function drawRows(box, rows, part) {
     }
 }
 
+/**
+ * The card's room shared by its two lists when they don't both fit: each is sure of half; one
+ * that needs less leaves the rest to the other. (Left to the page, the longer list took nearly
+ * all of it and the other was squeezed to a row.)
+ */
+function balance() {
+    const root = panel();
+    const body = root?.querySelector('.stqa_switch_body');
+    const lists = [...(root?.querySelectorAll('.stqa_switch_rows') ?? [])];
+    if (!body || lists.length !== 2) {
+        return;
+    }
+    lists.forEach(list => (list.style.maxHeight = ''));
+    const wanted = lists.map(list => list.scrollHeight);
+    // What is not a list: the parts' headings, chips and the space between the parts
+    const fixed = lists.reduce((sum, list) => {
+        const part = list.closest('.stqa_switch_part');
+        return sum + part.offsetHeight - list.offsetHeight + (parseFloat(getComputedStyle(part).marginTop) || 0);
+    }, 0);
+    const room = body.clientHeight - fixed;
+    if (room <= 0 || wanted[0] + wanted[1] <= room) {
+        return;
+    }
+    const half = room / 2;
+    const heights = wanted[0] <= half ? [wanted[0], room - wanted[0]] : wanted[1] <= half ? [room - wanted[1], wanted[1]] : [half, half];
+    lists.forEach((list, index) => (list.style.maxHeight = `${Math.floor(heights[index])}px`));
+}
+
 function draw() {
     const root = panel();
     if (!root) {
         return;
     }
+    // (Once everything below is drawn)
+    requestAnimationFrame(balance);
     const body = root.querySelector('.stqa_switch_body');
     const preset = presetName();
     const current = manager() ? currentItems() : [];
@@ -619,6 +649,7 @@ function placePanel() {
     const left = Math.max(8, Math.min(wanted, window.innerWidth - 8 - root.offsetWidth));
     root.style.top = `${top - origin.top}px`;
     root.style.left = `${left - origin.left}px`;
+    balance();
 }
 
 // What tells of the page being touched or scrolled by hand (the chat scrolling by itself, as a reply

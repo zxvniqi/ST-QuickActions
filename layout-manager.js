@@ -226,7 +226,8 @@ function labelOf(element, key = element.id) {
 
 /** Font Awesome classes of the item's own icon (the button itself, or its menu icon). */
 function iconOf(element) {
-    const iconClasses = node => [...node.classList].filter(cls => cls.startsWith('fa')).join(' ');
+    // (Font Awesome's classes, and this extension's own drawn icons)
+    const iconClasses = node => [...node.classList].filter(cls => cls.startsWith('fa') || cls.startsWith('stqa_icon_')).join(' ');
     if ([...element.classList].some(cls => cls.startsWith('fa-'))) {
         return iconClasses(element);
     }
@@ -440,6 +441,7 @@ function applyCrossArea(area) {
         return false;
     }
     const { selectors, containers, parent } = state;
+    yieldOwnOrder(parent, ...containers);
     const parentSelector = `#${CSS.escape(parent.id)}`;
     // Items are in a side or (loose ones) right in the bar
     const scope = `:is(${selectors.join(', ')}, ${parentSelector})`;
@@ -492,17 +494,17 @@ function applyCrossArea(area) {
             if (side === -1) {
                 const [left, right] = measured.margins.get(child);
                 const [before, after] = extra.get(child);
-                rules.push(`${parentSelector} > :nth-child(${index + 1}) { order: ${next}; margin-left: ${left + before}px !important; margin-right: ${right + after}px !important; }`);
+                rules.push(`${parentSelector} > :nth-child(${index + 1}) { order: ${next} !important; margin-left: ${left + before}px !important; margin-right: ${right + after}px !important; }`);
                 next += 1;
                 return;
             }
             const keys = crossOrder(state, side);
             // Items not in the list (shown only now and then) stay at the end of their own side
-            rules.push(`${selectors[side]} > * { order: ${next + keys.length}; }`);
+            rules.push(`${selectors[side]} > * { order: ${next + keys.length} !important; }`);
             keys.forEach((key, at) => {
                 const members = spotMembers(key).map(member => `${scope} > ${itemSelector(member)}`);
                 const inner = members.filter(item => [...measured.wrappers].some(wrapper => wrapper.matches(item))).map(item => `${item} > *`);
-                rules.push(`${[...members, ...inner].join(', ')} { order: ${next + at}; }`);
+                rules.push(`${[...members, ...inner].join(', ')} { order: ${next + at} !important; }`);
             });
             next += keys.length + 1;
         });
@@ -575,11 +577,24 @@ function distancesToButtons(element, containers, loose = []) {
     return [left.length ? box.left - Math.max(...left) : null, right.length ? Math.min(...right) - box.right : null];
 }
 
+/**
+ * An order a script wrote on an item itself as one nothing may outweigh: kept as its order, without
+ * that claim, so the arrangement made here stands over it too.
+ */
+function yieldOwnOrder(...parents) {
+    for (const child of parents.flatMap(parent => [...(parent?.children ?? [])])) {
+        if (child.style?.getPropertyPriority('order') === 'important') {
+            child.style.setProperty('order', child.style.getPropertyValue('order'));
+        }
+    }
+}
+
 function applyOneContainer(selector) {
     const container = document.querySelector(selector);
     if (!container) {
         return;
     }
+    yieldOwnOrder(container);
     const { order, hidden } = getLayout(selector);
     const keys = childKeys(container);
     const rules = [];
@@ -594,11 +609,11 @@ function applyOneContainer(selector) {
         // given an order would move past a name that is plain text).
         const wrappers = withoutOwnRules(() => new Set([...container.children]
             .filter(child => getComputedStyle(child).display === 'contents')));
-        rules.push(`${selector} > * { order: ${full.length}; }`);
+        rules.push(`${selector} > * { order: ${full.length} !important; }`);
         full.forEach((key, index) => {
             const members = spotMembers(key).map(member => `${selector} > ${itemSelector(member)}`);
             const inner = members.filter(item => [...wrappers].some(wrapper => wrapper.matches(item))).map(item => `${item} > *`);
-            rules.push(`${[...members, ...inner].join(', ')} { order: ${index}; }`);
+            rules.push(`${[...members, ...inner].join(', ')} { order: ${index} !important; }`);
         });
     }
     for (const key of hidden) {
@@ -811,7 +826,7 @@ function applyMessageStyles({ force = false } = {}) {
         }
         const full = arrange(order, natural);
         // (Places two apart: the odd ones between are for buttons that are yet to come, see below)
-        rules.push(`${scopes.map(scope => `${scope} *`).join(', ')} { order: ${full.length * 2}; }`);
+        rules.push(`${scopes.map(scope => `${scope} *`).join(', ')} { order: ${full.length * 2} !important; }`);
         // Arranged buttons not on the page yet (other extensions add theirs a moment after a
         // message is drawn): each has the place right before the arranged button that follows
         // it, which is where it ends up. So one coming in lands in its place at once, instead of
@@ -822,11 +837,11 @@ function applyMessageStyles({ force = false } = {}) {
         for (const key of [...order].reverse()) {
             onPage.has(key) ? (next = full.indexOf(key) * 2 - 1) : early.set(key, next);
         }
-        full.forEach((key, index) => rules.push(`${selectorFor(key)} { order: ${early.get(key) ?? index * 2}; }`));
+        full.forEach((key, index) => rules.push(`${selectorFor(key)} { order: ${early.get(key) ?? index * 2} !important; }`));
         // Folded behind "…": the box stays where "…" is (not after the edit button)
         const hintAt = full.indexOf('extraMesButtonsHint');
         if (!nestedBoxInline && hintAt !== -1) {
-            rules.push(`#chat .mes ${MESSAGE_ROW} > .${NESTED_BOX} { order: ${hintAt * 2}; }`);
+            rules.push(`#chat .mes ${MESSAGE_ROW} > .${NESTED_BOX} { order: ${hintAt * 2} !important; }`);
         }
     }
     for (const key of hidden) {

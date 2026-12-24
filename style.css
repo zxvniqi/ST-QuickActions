@@ -8436,3 +8436,27 @@ dialog.popup.stqa_ed_dialog {
     background: color-mix(in srgb, var(--SmartThemeBodyColor) 6%, transparent) !important;
     box-shadow: none !important;
 }
+
+/* The move buttons while picking messages: plain icons in one row in the middle, as the shortcuts are */
+#stqa_range_steps {
+    position: static;
+    justify-content: center;
+    gap: 14px;
+    padding: 2px 0;
+    pointer-events: auto;
+}
+
+.stqa_range_steps_side {
+    display: contents;
+}
+
+.stqa_range_step {
+    width: 36px;
+    height: 36px;
+    border-radius: 8px;
+    font-size: 15px;
+    color: var(--stqa_shortcut_color, var(--SmartThemeBodyColor));
+    opacity: var(--stqa_shortcut_opacity, 1);
+    background: none;
+    box-shadow: none;
+}
