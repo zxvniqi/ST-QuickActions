@@ -382,7 +382,7 @@ async function editSelection({ messageId, field, source, range }) {
         }
         const box = document.createElement('div');
         box.className = 'stqa_edit_range';
-        box.innerHTML = '<small class="stqa_hint stqa_unsure">⚠️ 위치가 정확하지 않습니다. 첫 단어, 끝 단어를 차례로 눌러 고칩니다.</small>';
+        box.innerHTML = '<small class="stqa_hint stqa_unsure">⚠️ 위치가 다르면 첫 단어, 끝 단어 누르기</small>';
         box.append(buildRangePicker(target, () => {
             // (What was typed already stays, and goes to the new place)
             const typed = popup.mainInput.value !== target.initial;

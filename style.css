@@ -8616,6 +8616,10 @@ dialog.popup.stqa_ed_dialog {
 
 /* (The filters: a list that opens over the cards, its icon filled while one is chosen) */
 #stqa_home .stqa_h_line .stqa_h_picked {
+    align-self: center;
+    width: 34px;
+    height: 34px;
+    min-height: 0;
     border-radius: 999px;
     color: var(--SmartThemeBlurTintColor);
     background: var(--SmartThemeBodyColor);
