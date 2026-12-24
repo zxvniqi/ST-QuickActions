@@ -808,7 +808,7 @@ async function compare(name, fileName, now, file, newName = name) {
 
         let head;
         if (picked) {
-            head = `<b class="stqa_prep_cue">넣을 자리 누르기</b>${act('data-do="top" title="맨 위에 넣기"', '<i class="fa-solid fa-angles-up"></i>')}${act('data-do="bottom" title="맨 아래에 넣기"', '<i class="fa-solid fa-angles-down"></i>')}${act('data-do="cancel"', '취소')}`;
+            head = `<b class="stqa_prep_cue">옮길 자리를 누르세요</b>${act('data-do="top" title="맨 위에 넣기"', '<i class="fa-solid fa-angles-up"></i>')}${act('data-do="bottom" title="맨 아래에 넣기"', '<i class="fa-solid fa-angles-down"></i>')}${act('data-do="cancel"', '취소')}`;
         } else {
             const chip = (id, label, count) => `<button type="button" data-only="${id}" aria-pressed="${(only ?? '') === id}">${label} <small>${count}</small></button>`;
             head = [chip('', '전체', rows.length), counts.changed && chip('changed', '바뀜', counts.changed), counts.added && chip('added', '추가', counts.added), counts.left && chip('left', '빠짐', counts.left)].filter(Boolean).join('');
@@ -816,7 +816,7 @@ async function compare(name, fileName, now, file, newName = name) {
         // The changed ones alone: all of them from one side at once
         const src = side => rows.every(row => kinds.get(row.key) !== 'changed' || row.src === side);
         const bulk = only === 'changed' && !picked
-            ? `<div class="stqa_prep_bulk"><b>한꺼번에</b>${either(act('data-bulk="old"', '모두 이전', src('old')), act('data-bulk="new"', '모두 새 내용', src('new')))}</div>`
+            ? `<div class="stqa_prep_bulk"><b>전부</b>${either(act('data-bulk="old"', '기존 내용', src('old')), act('data-bulk="new"', '바뀐 내용', src('new')))}</div>`
             : '';
 
         const leftRow = (key) => {
@@ -832,9 +832,9 @@ async function compare(name, fileName, now, file, newName = name) {
         const itemRow = (row) => {
             const kind = kinds.get(row.key);
             const tags = [];
-            kind === 'changed' && tags.push(row.src === 'old' ? tag('kept', '이전 유지') : only ? '' : tag('changed', '바뀜'));
+            kind === 'changed' && tags.push(row.src === 'old' ? tag('kept', '기존 내용 유지') : only ? '' : tag('changed', '바뀜'));
             !only && kind === 'added' && tags.push(tag('added', '추가'));
-            kind === 'mine' && tags.push(tag('mine', '이전 것'));
+            kind === 'mine' && tags.push(tag('mine', '기존 항목'));
             !only && moved.has(row.key) && tags.push(tag('moved', '자리 바뀜'));
             let more = '';
             if (open === row.key) {
@@ -846,9 +846,9 @@ async function compare(name, fileName, now, file, newName = name) {
                     : escapeHtml(plain(textOf(row.key, row.src)));
                 // (Which color is which side, and what differs besides the text)
                 const above = changed
-                    ? `${sameText ? '' : '<div class="stqa_prep_key"><i class="stqa_prep_gone">이전</i><i class="stqa_prep_come">새 내용</i></div>'}${otherChanges(pair.old.item, pair.neu.item).map(line => `<div class="stqa_prep_also">${escapeHtml(line)}</div>`).join('')}`
+                    ? `${sameText ? '' : '<div class="stqa_prep_key"><i class="stqa_prep_gone">기존</i><i class="stqa_prep_come">변경</i></div>'}${otherChanges(pair.old.item, pair.neu.item).map(line => `<div class="stqa_prep_also">${escapeHtml(line)}</div>`).join('')}`
                     : '';
-                const acts = changed ? either(act('data-src="old"', '이전 내용', row.src === 'old'), act('data-src="new"', '새 내용', row.src === 'new')) : '';
+                const acts = changed ? either(act('data-src="old"', '기존 내용', row.src === 'old'), act('data-src="new"', '바뀐 내용', row.src === 'new')) : '';
                 more = `<div class="stqa_prep_detail">${above}${text(body)}<div class="stqa_prep_acts">${acts}<button type="button" class="stqa_prep_out" data-do="out">목록에서 빼기</button></div></div>`;
             }
             return `<div class="stqa_prep_row stqa_prep_item${open === row.key ? ' stqa_open' : ''}${row.on ? '' : ' stqa_off'}${picked?.key === row.key ? ' stqa_move_picked' : ''}${flash === row.key ? ' stqa_prep_flash' : ''}" data-key="${escapeHtml(row.key)}">
@@ -859,13 +859,13 @@ async function compare(name, fileName, now, file, newName = name) {
                 </div>${more}</div>`;
         };
         list.innerHTML = `<div class="stqa_prep_head">${head}</div>${bulk}`
-            + (hasItems ? '' : '<div class="stqa_prep_none">파일에 항목이 없어 이전 항목을 그대로 둡니다</div>')
+            + (hasItems ? '' : '<div class="stqa_prep_none">파일에 항목이 없어 기존 항목을 그대로 둡니다</div>')
             + (only === 'left' ? left.map(leftRow) : rows.filter(row => !only || kinds.get(row.key) === only).map(itemRow)).join('');
         list.scrollTop = scroll;
 
         const all = side => (differ.length && differ.every(({ field }) => pick[field] === side) ? ' stqa_on' : '');
         setBox.innerHTML = differ.length
-            ? `<div class="stqa_prep_srow stqa_prep_shead"><span>값이 다른 설정</span><button type="button" class="stqa_prep_act${all('old')}" data-all="old">이전</button><button type="button" class="stqa_prep_act${all('new')}" data-all="new">새 값</button></div>`
+            ? `<div class="stqa_prep_srow stqa_prep_shead"><span>값이 다른 설정</span><button type="button" class="stqa_prep_act${all('old')}" data-all="old">기존</button><button type="button" class="stqa_prep_act${all('new')}" data-all="new">변경</button></div>`
                 + differ.map(({ field, label }) => `<div class="stqa_prep_srow"><span>${label}</span>
                     <button type="button" class="stqa_prep_act${pick[field] === 'old' ? ' stqa_on' : ''}" data-field="${field}" data-side="old">${escapeHtml(shown(field, now[field]))}</button>
                     <button type="button" class="stqa_prep_act${pick[field] === 'new' ? ' stqa_on' : ''}" data-field="${field}" data-side="new">${escapeHtml(shown(field, file[field]))}</button></div>`).join('')
@@ -929,7 +929,7 @@ async function compare(name, fileName, now, file, newName = name) {
             list.scrollTop = 0;
         } else if (at('[data-bulk]')) {
             const side = at('[data-bulk]').dataset.bulk;
-            keep(side === 'old' ? '모두 이전 내용으로 바꿨습니다' : '모두 새 내용으로 바꿨습니다');
+            keep(side === 'old' ? '전부 기존 내용으로 골랐습니다' : '전부 바뀐 내용으로 골랐습니다');
             rows.forEach(other => kindOf(other.key) === 'changed' && (other.src = side));
         } else if (at('.stqa_prep_put')) {
             putIn(item.dataset.key);
