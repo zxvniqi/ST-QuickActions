@@ -8560,3 +8560,9 @@ dialog.popup.stqa_ed_dialog {
     box-shadow: none !important;
     filter: none !important;
 }
+
+/* (The tick itself: the opposite of the box it is in, light on dark or dark on light, whatever the theme) */
+.stqa_vis_ticked .stqa_vis_tick i::before {
+    color: var(--SmartThemeBodyColor) !important;
+    filter: invert(1) grayscale(1) contrast(9);
+}
