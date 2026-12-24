@@ -8878,6 +8878,9 @@ dialog.popup.stqa_ed_dialog {
     display: grid;
     place-items: center;
     height: 44px;
+    box-sizing: border-box;
+    margin-bottom: -1px;
+    border-bottom: 2px solid transparent;
     font-size: 14px;
     line-height: 1;
     white-space: nowrap;
@@ -8890,8 +8893,7 @@ dialog.popup.stqa_ed_dialog {
 }
 
 .stqa_ed_tabs > .stqa_ed_tab_on {
-    margin-bottom: -1px;
-    border-bottom: 2px solid var(--SmartThemeBodyColor);
+    border-color: var(--SmartThemeBodyColor);
     color: var(--SmartThemeBodyColor);
 }
 
