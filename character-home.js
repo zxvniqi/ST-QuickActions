@@ -669,7 +669,8 @@ function build(chat) {
             avatar: avatar || members?.[0],
             name: name?.textContent.trim() ?? '',
             chatName: chatName?.textContent.trim() ?? file ?? '',
-            message: row.querySelector('.chatMessage')?.textContent.trim() ?? '',
+            // (The server's own words for a chat with nothing said in it)
+            message: (row.querySelector('.chatMessage')?.textContent.trim() ?? '').replace(/^\[The (chat|message) is empty\]$/, ''),
             ago: agoOf(date?.title, date?.textContent.trim() ?? ''),
             count: row.querySelector('.counterBlock')?.textContent.trim() ?? '',
             // (ST's row pressed, whichever stands for the chat by then)
@@ -694,7 +695,7 @@ function build(chat) {
                 button.innerHTML = `<span class="stqa_h_pic"></span><span><strong></strong><em></em><small><span></span>${picture('right')}</small></span>`;
                 fillPicture(button.firstChild, one.avatar, one.name, true);
                 button.querySelector('strong').textContent = one.name;
-                button.querySelector('small span').textContent = [one.ago, one.count && `${one.count}개`].filter(Boolean).join(' · ');
+                button.querySelector('small span').textContent = [one.ago, Number(one.count) > 0 && `${one.count}개`].filter(Boolean).join(' · ');
                 button.onclick = one.open;
                 words.push(() => (button.querySelector('em').textContent = lineOf(one.message) || one.chatName));
                 return button;
