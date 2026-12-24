@@ -8460,3 +8460,93 @@ dialog.popup.stqa_ed_dialog {
     background: none;
     box-shadow: none;
 }
+
+/* The hiding window's list: several messages ticked, then done together */
+.stqa_vis .stqa_vis_pick {
+    flex: none;
+    width: 34px;
+    height: 32px;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 0 !important;
+    border-radius: 9px;
+    background: color-mix(in srgb, var(--SmartThemeBodyColor) 11%, transparent) !important;
+    box-shadow: none !important;
+    filter: none !important;
+}
+
+.stqa_vis .stqa_vis_pick[hidden],
+.stqa_vis_many[hidden] {
+    display: none !important;
+}
+
+.stqa_vis .stqa_vis_pick.stqa_vis_on {
+    background: var(--SmartThemeBodyColor) !important;
+    color: var(--SmartThemeBlurTintColor);
+}
+
+.stqa_vis_row > .stqa_vis_tick {
+    flex: none;
+    display: none;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    font-size: 1.15em;
+    cursor: pointer;
+}
+
+.stqa_vis_tick i {
+    opacity: .4;
+}
+
+.stqa_vis_ticked .stqa_vis_tick i {
+    opacity: 1;
+}
+
+.stqa_vis_picking .stqa_vis_row > .stqa_vis_tick {
+    display: grid;
+}
+
+.stqa_vis_picking .stqa_vis_row > :is(.stqa_vis_eye, .stqa_vis_bin) {
+    display: none;
+}
+
+.stqa_vis_picking .stqa_vis_row,
+.stqa_vis_picking .stqa_vis_row > div {
+    cursor: pointer;
+}
+
+.stqa_vis_picking .stqa_vis_ticked {
+    background: color-mix(in srgb, var(--SmartThemeBodyColor) 7%, transparent);
+}
+
+.stqa_vis_many {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding-top: 8px;
+}
+
+.stqa_vis_many b {
+    flex: 1;
+    font-size: .9em;
+}
+
+.stqa_vis_many .menu_button {
+    flex: none;
+    width: 40px;
+    height: 34px;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 0 !important;
+    border-radius: 9px;
+    background: color-mix(in srgb, var(--SmartThemeBodyColor) 11%, transparent) !important;
+    box-shadow: none !important;
+    filter: none !important;
+}
