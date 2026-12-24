@@ -692,8 +692,12 @@ export function showFullText(title, text, message = null, { translation = null, 
     const context = SillyTavern.getContext();
     const view = document.createElement('div');
     view.className = 'stqa_trash_view';
-    view.innerHTML = '<div class="stqa_trash_view_head"><h3></h3></div><div></div>';
-    view.querySelector('h3').textContent = title;
+    view.innerHTML = '<div class="stqa_trash_view_head"><div class="stqa_trash_view_title"><strong></strong><small></small></div></div><div></div>';
+    // Whose message it is, and under it what of it (a swipe's number)
+    // (Only that is split off: a name may have a · of its own)
+    const [, name, sub = ''] = String(title).match(/^([\s\S]*?)(?: · (스와이프(?: \d+)?))?$/);
+    view.querySelector('strong').textContent = name;
+    view.querySelector('small').textContent = sub;
     const box = view.lastElementChild;
     // The text as written, shown as text: tags a regex turns into a screen (<loc>…</loc>, status
     // panels) read as they are, instead of coming out as that screen's code
@@ -703,10 +707,17 @@ export function showFullText(title, text, message = null, { translation = null, 
     };
     let onTranslation = Boolean(translation) && translated;
     if (translation) {
+        // The two texts side by side as one switch: the one shown is filled
         const turn = document.createElement('div');
-        turn.className = 'menu_button menu_button_icon stqa_trash_view_turn';
-        const label = () => (turn.innerHTML = `<i class="fa-solid fa-language"></i><span>${onTranslation ? '원문 보기' : '번역문 보기'}</span>`);
-        turn.addEventListener('click', () => {
+        turn.className = 'stqa_trash_view_turn';
+        turn.setAttribute('role', 'group');
+        turn.innerHTML = '<button type="button" data-shown="translation">번역문</button><button type="button" data-shown="original">원문</button>';
+        const label = () => turn.querySelectorAll('button').forEach(button => button.setAttribute('aria-pressed', String((button.dataset.shown === 'translation') === onTranslation)));
+        turn.addEventListener('click', (event) => {
+            const picked = event.target.closest('button')?.dataset.shown;
+            if (!picked || (picked === 'translation') === onTranslation) {
+                return;
+            }
             onTranslation = !onTranslation;
             label();
             draw(onTranslation ? translation : text);
@@ -794,7 +805,12 @@ async function openTrash() {
             : toastr.success(`${picked.size}개를 되살렸습니다.`, TITLE);
     });
 
+    // Lines whose text (as the screen would show it: regexes applied) is worked out once they come
+    // into sight: a trash of hundreds of messages opens at once
+    let inSight = null;
     const render = async () => {
+        inSight?.disconnect();
+        inSight = null;
         let items = null;
         try {
             items = (await readTrash(chat.key)).sort((a, b) => b.deleted - a.deleted);
@@ -823,6 +839,15 @@ async function openTrash() {
             list.innerHTML = '<div class="stqa_hint">휴지통이 비어 있습니다.</div>';
             return;
         }
+        const fillers = new WeakMap();
+        inSight = new IntersectionObserver((found, observer) => {
+            for (const { isIntersecting, target } of found) {
+                if (isIntersecting) {
+                    observer.unobserve(target);
+                    fillers.get(target)?.();
+                }
+            }
+        }, { root: list, rootMargin: '300px' });
         // Ticked entries: [item, entry, checkbox]
         const ticks = [];
         const restoreTicked = button('fa-rotate-left', '', () => {
@@ -870,9 +895,13 @@ async function openTrash() {
                 const text = swipes ? entry.text : entry.message.mes;
                 // (The list shows it as the screen would: its translation if it has one, regexes applied)
                 const translation = (swipes ? entry.info?.extra?.display_text : entry.message.extra?.display_text) || null;
-                const shown = screenText(translation ?? text, !swipes && entry.message.is_user, true);
-                const title = swipes ? `#${item.index} ${item.name ?? ''} · 스와이프` : `#${entry.index} ${entry.message.name ?? ''}`;
-                const line = tick('stqa_trash_message', `${swipes ? `스와이프 ${entry.at + 1}` : title}: ${shown.replace(/\s+/g, ' ').trim().slice(0, 100) || '(빈 메시지)'}`);
+                const title = swipes ? `#${item.index} ${item.name ?? ''} · 스와이프 ${entry.at + 1}` : `#${entry.index} ${entry.message.name ?? ''}`;
+                const lead = swipes ? `스와이프 ${entry.at + 1}` : title;
+                const brief = shown => `${lead}: ${String(shown).replace(/\s+/g, ' ').trim().slice(0, 100) || '(빈 메시지)'}`;
+                // (As written until it is in sight, then as the screen would show it)
+                const line = tick('stqa_trash_message', brief((translation ?? text ?? '').slice(0, 400)));
+                fillers.set(line, () => (line.querySelector('span').textContent = brief(screenText(translation ?? text, !swipes && entry.message.is_user, true))));
+                inSight.observe(line);
                 const box = line.querySelector('input');
                 own.push(box);
                 ticks.push([item, entry, box]);
@@ -933,6 +962,7 @@ async function openTrash() {
     await render();
     // Only the list scrolls: the title and the buttons under it stay where they are
     await new Popup(content, POPUP_TYPE.TEXT, '', { okButton: '닫기' }).show();
+    inSight?.disconnect();
 }
 
 /** Every chat's trash taken away (the feature switched off and the user said so). */

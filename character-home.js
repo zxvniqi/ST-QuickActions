@@ -539,6 +539,8 @@ function build(chat) {
                 await toggleFav(item);
                 star.disabled = mark.disabled = false;
                 showStar();
+                // (This card shows the star now, not what the cards were drawn from)
+                cardsShowing = '';
                 if (filter === 'fav') {
                     update(true);
                     return;
@@ -599,6 +601,7 @@ function build(chat) {
         pager.observe(end);
     }
 
+    let cardsShowing = '';
     /** The cards drawn anew. `keep`: as far down as they were, the list staying where it is. */
     function update(keep = false) {
         const top = root.scrollTop;
@@ -650,13 +653,21 @@ function build(chat) {
         for (const avatar of [...picked]) {
             characters.some(character => character.avatar === avatar) || picked.delete(avatar);
         }
-        drawn = 0;
-        cards.replaceChildren();
-        if (entries.length) {
-            cards.append(...entries.slice(0, shown).map(card));
-            drawn = shown;
-        } else {
-            cards.textContent = '없음';
+        // What the cards show. Drawn anew for ST's own reasons (its list redrawn, a tag window
+        // closed) with nothing of it changed: the cards stay, pictures and all
+        const showing = JSON.stringify([view.list, picking, [...picked], isOn('hdAvatars'), entries.map(({ item, group: isGroup, labels, uid }) => [
+            uid, item.name, labels, isGroup ? [item.members, pictureVersion(item.members?.[0])] : [isFav(item), pictureVersion(item.avatar)],
+        ])]);
+        if (keep !== true || showing !== cardsShowing || !entries.length) {
+            cardsShowing = showing;
+            drawn = 0;
+            cards.replaceChildren();
+            if (entries.length) {
+                cards.append(...entries.slice(0, shown).map(card));
+                drawn = shown;
+            } else {
+                cards.textContent = '없음';
+            }
         }
         // (Sorted or filtered further down: from the first of them, not from the top of the page)
         root.scrollTop = keep === true ? top + moved : query ? 0 : Math.min(top, Math.max(0, cards.offsetTop - line.offsetHeight));
