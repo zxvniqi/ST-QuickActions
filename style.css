@@ -9099,7 +9099,7 @@ dialog.popup.stqa_ed_dialog {
 .stqa_floating_button.stqa_drawn_coloured,
 #stqa_shortcuts_toggle.stqa_drawn_coloured,
 #stqa_switch_input.stqa_drawn_coloured {
-    opacity: 1;
+    opacity: 1 !important;
 }
 
 #stqa_shortcuts_toggle.stqa_drawn,
