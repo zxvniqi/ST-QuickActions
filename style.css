@@ -9079,3 +9079,87 @@ dialog.popup.stqa_ed_dialog {
     min-width: 0;
     padding: 0;
 }
+
+/* ---- Icon sets of the shortcuts and the prompt switch: a picture in place of the font's icon */
+.stqa_drawn::before {
+    content: none !important;
+    display: none !important;
+}
+
+.stqa_drawn_picture {
+    flex: none;
+    display: block;
+    width: 1.55em;
+    height: 1.55em;
+    object-fit: contain;
+    pointer-events: none;
+}
+
+/* (Colours of its own: not dimmed as the text-coloured ones are) */
+.stqa_floating_button.stqa_drawn_coloured,
+#stqa_shortcuts_toggle.stqa_drawn_coloured,
+#stqa_switch_input.stqa_drawn_coloured {
+    opacity: 1;
+}
+
+#stqa_shortcuts_toggle.stqa_drawn,
+#stqa_switch_input.stqa_drawn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+:is(#stqa_shortcuts_toggle, #stqa_switch_input) > .stqa_drawn_picture {
+    width: 1.1em;
+    height: 1.1em;
+}
+
+.extensionsMenuExtensionButton.stqa_drawn {
+    display: grid;
+    place-items: center;
+}
+
+.extensionsMenuExtensionButton > .stqa_drawn_picture {
+    width: 1.3em;
+    height: 1.3em;
+}
+
+/* Choosing one */
+.stqa_icon_sets {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+    gap: 6px;
+    margin: 8px 0;
+}
+
+.stqa_icon_set {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    padding: 11px 10px 8px;
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--SmartThemeBodyColor) 6%, transparent);
+    text-align: center;
+    font-size: .86em;
+    line-height: 1.2;
+    cursor: pointer;
+}
+
+.stqa_icon_set > div {
+    display: flex;
+    justify-content: space-around;
+    align-items: center;
+    height: 26px;
+}
+
+.stqa_icon_set i {
+    display: grid;
+    place-items: center;
+    width: 26px;
+    font-size: 16px;
+}
+
+.stqa_icon_set[aria-checked=true] {
+    background: color-mix(in srgb, var(--SmartThemeQuoteColor) 22%, transparent);
+    box-shadow: inset 0 0 0 1.5px var(--SmartThemeQuoteColor);
+}

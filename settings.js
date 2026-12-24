@@ -129,6 +129,8 @@ const defaultSettings = Object.freeze({
     floatingPosition: null,
     // input (a row above the input bar) | vertical | horizontal (floating)
     floatingLayout: 'input',
+    // The icons of the shortcuts and the prompt switch: a set of shortcut-icons.js
+    shortcutIcons: 'basic',
     // Quick Reply bar: arrow | handle | sets (how it opens); folded by the arrow
     qrMode: 'arrow',
     qrCollapsed: false,

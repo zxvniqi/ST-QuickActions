@@ -8,6 +8,7 @@
 // A tap on a row switches it (the switch is at the right). A long press edits a text, or takes a
 // picked item off. 묶기: rows ticked and given one name are shown under it as a bundle that folds.
 import { MODULE, getSettings, isOn } from './settings.js';
+import { dressIcon } from './shortcut-icons.js';
 import { isGenerating } from './util.js';
 import { quickSwitches } from './prompt-toggle-sets.js';
 
@@ -841,6 +842,8 @@ function mountPlaceButtons() {
     } else if (wand && !(on && where === 'wand')) {
         wand.remove();
     }
+    dressIcon(document.getElementById(INPUT_BUTTON), 'sharedPrompts');
+    dressIcon(document.querySelector(`#${WAND_BUTTON} > .extensionsMenuExtensionButton`), 'sharedPrompts');
 }
 
 let cleanup = null;

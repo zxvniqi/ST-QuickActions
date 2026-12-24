@@ -8,6 +8,7 @@ import { getStoredName, setOverride, setOverrideEnabled, setStatusRealName, setN
 import { askAndHideRange } from './range-delete.js';
 import { openShared, switchInShortcuts } from './prompt-switch.js';
 import { findMenuItem, listItems } from './layout-manager.js';
+import { dressIcon, matchPaper } from './shortcut-icons.js';
 import { settingsOnPage, openExtensionLink, letterOf, iconFor, pickIcon, applyExtensionLinks, tabSelectFor, savePinnedTabs } from './extension-links.js';
 // Whole modules, not names: one ST renames leaves the rest of this extension loading
 import * as script from '../../../../script.js';
@@ -651,6 +652,7 @@ function matchTheme() {
         return;
     }
     const { color, opacity } = getComputedStyle(reference);
+    matchPaper(color);
     panel.style.setProperty('--stqa_shortcut_color', color);
     panel.style.setProperty('--stqa_shortcut_opacity', opacity);
 }
@@ -825,6 +827,7 @@ function syncInputToggle(wanted) {
     if (!inputToggle.isConnected) {
         document.getElementById('leftSendForm')?.append(inputToggle);
     }
+    dressIcon(inputToggle, 'toggle');
 }
 
 const shownButtons = () => [...panel.querySelectorAll('[data-key]:not([data-key="toggle"])')].filter(button => !button.hidden).length;
@@ -846,7 +849,9 @@ export function applyFloatingSettings() {
         // Buttons added in later versions start switched on
         button.hidden = settings.floatingButtons?.[key] === false || (key in FEATURE_BUTTONS && !FEATURE_BUTTONS[key]());
         panel.append(button);
+        key.startsWith('menu:') || dressIcon(button, key);
     }
+    dressIcon(toggleOf(), 'toggle');
     const layout = FLOATING_LAYOUTS.some(({ value }) => value === settings.floatingLayout) ? settings.floatingLayout : 'input';
     // Leaving "always shown" starts the new layout folded
     if (panel.classList.contains('stqa_layout_fixed') && layout !== 'fixed') {
