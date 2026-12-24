@@ -1,8 +1,8 @@
-// A chat's own picture for its character: the pictures (slots) are kept per character, all its
-// chats sharing them, and each chat shows one of them or the card's own. Picked in ST's zoomed picture (a tap on the character's picture in a message): a row
+// A chat's own picture for its character: the pictures (slots) are kept in the character's
+// card (not in ST's settings, which two open devices write over each other), all its chats sharing them, and each chat shows one of them or the card's own. Picked in ST's zoomed picture (a tap on the character's picture in a message): a row
 // of small pictures under the big one. The messages themselves are not touched: the picture is
 // drawn over the card's by CSS, so switching this off shows the card's again.
-import { MODULE, getSettings, isOn } from './settings.js';
+import { MODULE, isOn } from './settings.js';
 import { atStartScreen, isGenerating } from './util.js';
 
 const TITLE = '편의성 모음';
@@ -11,6 +11,8 @@ const TITLE = '편의성 모음';
 const KEY = 'stqa_chat_photos';
 // One picture, as it was kept before there were slots
 const OLD_KEY = 'stqa_chat_photo';
+// In the card's extension data: [picture, …]
+const CARD_KEY = 'stqa_photos';
 const MAX_SLOTS = 20;
 const MAX_SIDE = 768;
 const BAR_CLASS = 'stqa_photo_bar';
@@ -21,31 +23,28 @@ const isPicture = value => typeof value === 'string'
 
 let dispose = null;
 
-const avatarNow = () => ctx().characters[ctx().characterId]?.avatar;
+const cardPictures = () => ctx().characters[ctx().characterId]?.data?.extensions?.[CARD_KEY];
 
 /** The open character's pictures and which one this chat shows (-1: the card's own). */
 function stateOf(metadata) {
-    const list = (getSettings().photoSlots?.[avatarNow()] ?? []).filter(isPicture);
+    const kept = cardPictures();
+    const list = Array.isArray(kept) ? kept.filter(isPicture) : [];
     return { list, on: list.indexOf(metadata?.[KEY]?.on) };
 }
 
-function keepList(avatar, list) {
-    const all = (getSettings().photoSlots ??= {});
-    list.length ? (all[avatar] = list) : delete all[avatar];
-    ctx().saveSettingsDebounced();
-}
+/** (In the card held by the page at once, then in its file) */
+const keepList = list => ctx().writeExtensionField(ctx().characterId, CARD_KEY, list);
 
 /** A chat from before the slots were shared: its pictures join the character's, once. */
 function shareOld(metadata) {
     const kept = metadata?.[KEY];
     const old = Array.isArray(kept?.list) ? kept : isPicture(metadata?.[OLD_KEY]) ? { list: [metadata[OLD_KEY]], on: 0 } : null;
-    const avatar = avatarNow();
-    if (!old || kept?.shared || !avatar) {
+    if (!old || kept?.shared) {
         return;
     }
     const { list } = stateOf(metadata);
     const added = old.list.filter(picture => isPicture(picture) && !list.includes(picture));
-    added.length && keepList(avatar, [...list, ...added]);
+    added.length && keepList([...list, ...added]).catch(error => console.error(`[${MODULE}] Chat pictures not shared`, error));
     metadata[KEY] = { shared: true, on: old.list[old.on] ?? '' };
     delete metadata[OLD_KEY];
     ctx().saveMetadataDebounced?.();
@@ -156,11 +155,12 @@ export function applyChatPhoto() {
                 return;
             }
             saving = true;
-            list && keepList(avatarNow(), list);
+            const kept = list && keepList(list);
             metadata[KEY] = { shared: true, on: picture };
             paint();
             draw();
             try {
+                await kept;
                 await ctx().saveMetadata();
             } finally {
                 saving = false;
@@ -262,28 +262,13 @@ export function applyChatPhoto() {
         paint();
     }
 
-    // The slots follow a character given another file name, and go with one deleted
-    function onRenamed(old, renamed) {
-        const list = getSettings().photoSlots?.[old];
-        if (list && renamed && old !== renamed) {
-            keepList(old, []);
-            keepList(renamed, list);
-            paint();
-        }
-    }
-    const onDeleted = data => getSettings().photoSlots?.[data?.character?.avatar] && keepList(data.character.avatar, []);
-
     paint();
     document.addEventListener('click', onAvatar, true);
-    eventTypes.CHARACTER_RENAMED && eventSource.on(eventTypes.CHARACTER_RENAMED, onRenamed);
-    eventSource.on(eventTypes.CHARACTER_DELETED, onDeleted);
     eventSource.on(eventTypes.CHAT_CHANGED, onChat);
     dispose = () => {
         clearBars();
         document.removeEventListener('click', onAvatar, true);
         eventSource.removeListener(eventTypes.CHAT_CHANGED, onChat);
-        eventTypes.CHARACTER_RENAMED && eventSource.removeListener(eventTypes.CHARACTER_RENAMED, onRenamed);
-        eventSource.removeListener(eventTypes.CHARACTER_DELETED, onDeleted);
         style.remove();
         dispose = null;
     };

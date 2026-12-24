@@ -148,8 +148,6 @@ const defaultSettings = Object.freeze({
     toggleSets: {},
     // A quick switch linked to a chat (one per chat): { chatKey: { preset, name } }
     toggleLinks: {},
-    // Pictures to pick from for a character's chats: { avatar: [picture, ...] } (which one: in each chat)
-    photoSlots: {},
     // Status panels in translated messages are taken from the original
     keepStatusPanels: true,
     // ⟳ in the message menu: draws a message again
