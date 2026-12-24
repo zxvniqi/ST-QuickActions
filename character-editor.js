@@ -463,6 +463,7 @@ export async function editCharacterCard(startAvatar) {
         const styles = ctx().accountStorage.getItem(stylesKey());
         const personas = connected();
         setMedia('');
+        ctx().accountStorage.removeItem(stylesKey());
         const [oldKey, newKey] = [old, renamed].map(file => file.replace(/\.[^/.]+$/, ''));
         const tagsApi = await import('../../../tags.js');
         tagsApi.renameTagKey?.(old, renamed);
