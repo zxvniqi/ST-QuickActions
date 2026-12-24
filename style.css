@@ -8731,41 +8731,46 @@ dialog.popup.stqa_ed_dialog {
     opacity: 1;
 }
 
-/* A favourite: a gold star on its picture (in a list, its star button gold and the others faint) */
+/* A card's star, pressed where it is: gold on a favourite, else only its outline (in a list, the row's star) */
 #stqa_home .stqa_h_mark {
     position: absolute;
-    top: 6px;
-    right: 6px;
-    display: none;
+    top: 0;
+    right: 0;
+    display: grid;
     place-items: center;
-    width: 24px;
-    height: 24px;
-    border-radius: 50%;
-    color: #ffd76a;
-    background: rgba(0, 0, 0, .55);
-    pointer-events: none;
+    width: 38px;
+    height: 38px;
+    line-height: 1;
 }
 
 #stqa_home .stqa_h_mark .stqa_svg {
-    width: 14px;
-    height: 14px;
+    box-sizing: border-box;
+    width: 26px;
+    height: 26px;
+    padding: 6px;
+    border-radius: 50%;
+    fill: none;
+    color: #fff;
+    opacity: .85;
+    filter: drop-shadow(0 0 1.5px rgba(0, 0, 0, .75));
 }
 
-#stqa_home .stqa_h_cards:not(.stqa_h_list) .stqa_h_fav .stqa_h_mark,
-#stqa_home .stqa_h_favs .stqa_h_mark {
-    display: grid;
+#stqa_home .stqa_h_mark[aria-pressed=true] .stqa_svg {
+    fill: currentColor;
+    color: #ffd76a;
+    background: rgba(0, 0, 0, .55);
+    opacity: 1;
+    filter: none;
 }
 
-#stqa_home .stqa_h_favs .stqa_h_mark {
-    top: 40px;
-    right: -1px;
-    width: 19px;
-    height: 19px;
+#stqa_home .stqa_h_list .stqa_h_mark,
+#stqa_home .stqa_h_cards:not(.stqa_h_list) .stqa_h_tools .stqa_h_star,
+#stqa_home.stqa_h_picking .stqa_h_mark[aria-pressed=false] {
+    display: none;
 }
 
-#stqa_home .stqa_h_favs .stqa_h_mark .stqa_svg {
-    width: 11px;
-    height: 11px;
+#stqa_home.stqa_h_picking .stqa_h_mark {
+    pointer-events: none;
 }
 
 #stqa_home .stqa_h_list .stqa_h_shot .stqa_h_tools .stqa_h_star {

@@ -419,14 +419,6 @@ function build(chat) {
         }
     }
 
-    /** The star on a favourite's picture. */
-    function markOf() {
-        const mark = document.createElement('i');
-        mark.className = 'stqa_h_mark';
-        mark.innerHTML = picture('star');
-        return mark;
-    }
-
     // The favourites in a row, the ones talked to last first
     let favsDrawn = null;
     function drawFavs(hidden) {
@@ -443,7 +435,6 @@ function build(chat) {
             button.title = item.name;
             button.innerHTML = '<span class="stqa_h_pic"></span><span></span>';
             fillPicture(button.firstChild, item.avatar, item.name, true);
-            button.append(markOf());
             button.children[1].textContent = item.name;
             button.onclick = () => openItem(item, false);
             return button;
@@ -466,7 +457,8 @@ function build(chat) {
         const avatar = group ? item.members[0] : item.avatar;
         fillPicture(frame, avatar, item.name, !view.list);
         // The picture is the card, the name under it; beside the name one small button that unfolds,
-        // over the picture's corner, star, tag and edit (a list row shows the three as they are)
+        // over the picture's corner, tag and edit; the star is at the picture's other corner (a list
+        // row shows the three as they are)
         open.append(frame);
         const shot = document.createElement('div');
         shot.className = 'stqa_h_shot';
@@ -498,17 +490,18 @@ function build(chat) {
         };
         tile.append(shot, foot);
         if (!group) {
-            shot.append(markOf());
-            tile.classList.toggle('stqa_h_fav', isFav(item));
             const star = iconButton('star', '즐겨찾기');
             star.className = 'stqa_h_star';
-            star.setAttribute('aria-pressed', String(isFav(item)));
-            star.onclick = async () => {
-                star.disabled = true;
+            // (A card's own star, at its picture's corner; a list row has the other, among its three)
+            const mark = iconButton('star', '즐겨찾기');
+            mark.className = 'stqa_h_mark';
+            const showStar = () => [star, mark].forEach(button => button.setAttribute('aria-pressed', String(isFav(item))));
+            showStar();
+            star.onclick = mark.onclick = async () => {
+                star.disabled = mark.disabled = true;
                 await toggleFav(item);
-                star.disabled = false;
-                star.setAttribute('aria-pressed', String(isFav(item)));
-                tile.classList.toggle('stqa_h_fav', isFav(item));
+                star.disabled = mark.disabled = false;
+                showStar();
                 if (filter === 'fav') {
                     update(true);
                     return;
@@ -518,6 +511,7 @@ function build(chat) {
                 drawFavs(picking || Boolean(search.value.trim()));
                 root.scrollTop += cards.offsetTop - before;
             };
+            shot.append(mark);
             const edit = iconButton('tag', '태그');
             edit.className = 'stqa_h_tag';
             edit.onclick = async () => {
@@ -533,7 +527,7 @@ function build(chat) {
             const tools = document.createElement('div');
             tools.className = 'stqa_h_tools';
             tools.append(star, edit, change);
-            const more = iconButton('vdots', '즐겨찾기 · 태그 · 편집');
+            const more = iconButton('vdots', '태그 · 편집');
             more.className = 'stqa_h_more_button';
             more.onclick = () => {
                 const open = tile.classList.contains('stqa_h_tooling');
