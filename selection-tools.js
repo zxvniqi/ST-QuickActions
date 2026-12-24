@@ -345,7 +345,8 @@ function buildEditTargets(messageId, field, source, range) {
         // Parts the user's regex scripts hide on screen (removed blocks, status cards) are left out
         const info = messageInfo(chat, messageId);
         const otherRange = mapToMatchingPart(maskHidden(source, info), range, maskHidden(otherSource, info));
-        targets.push({ ...other, source: otherSource, range: { start: otherRange.start, end: otherRange.end }, guessed: Boolean(otherRange.guessed) });
+        // (A translator's note: the original has nothing of it, so there is only the note itself)
+        otherRange.missing || targets.push({ ...other, source: otherSource, range: { start: otherRange.start, end: otherRange.end }, guessed: Boolean(otherRange.guessed) });
     }
     for (const target of targets) {
         target.initial = target.source.slice(target.range.start, target.range.end);
@@ -374,11 +375,30 @@ async function editSelection({ messageId, field, source, range }) {
     keepBox.hidden = true;
     header.append(keepBox);
 
+    // The other version's part found only roughly: shown in its place, to be set right by tapping
+    const pickers = targets.map((target) => {
+        if (!target.guessed) {
+            return null;
+        }
+        const box = document.createElement('div');
+        box.className = 'stqa_edit_range';
+        box.innerHTML = '<small class="stqa_hint stqa_unsure">⚠️ 위치가 정확하지 않습니다. 첫 단어, 끝 단어를 차례로 눌러 고칩니다.</small>';
+        box.append(buildRangePicker(target, () => {
+            // (What was typed already stays, and goes to the new place)
+            const typed = popup.mainInput.value !== target.initial;
+            target.initial = target.source.slice(target.range.start, target.range.end);
+            typed || (popup.mainInput.value = target.initial);
+        }));
+        header.append(box);
+        return box;
+    });
+
     let switchButton = null;
     const updateMode = () => {
         const editingOriginal = targets[active].field === 'mes' && targets.length > 1;
         modeLabel.textContent = targets.length > 1 ? `${targets[active].label} 수정 중` : '';
         keepBox.hidden = !editingOriginal;
+        pickers.forEach((box, index) => box && (box.hidden = index !== active));
         if (switchButton) {
             switchButton.innerHTML = `<i class="fa-solid fa-language"></i> ${editingOriginal ? '번역 전환' : '원문 전환'}`;
         }
@@ -479,9 +499,9 @@ function tappedOffset(box, event) {
 /**
  * The part of `target.source` to delete, shown highlighted in its surrounding text. The user
  * can change it by tapping the first word, then the last word (Japanese: character by
- * character); `target.range` is updated in place.
+ * character); `target.range` is updated in place, `onChange` told.
  */
-function buildRangePicker(target) {
+function buildRangePicker(target, onChange = () => {}) {
     const box = document.createElement('div');
     box.className = 'stqa_compare_text stqa_range_box';
     let shown = null;
@@ -517,6 +537,7 @@ function buildRangePicker(target) {
             target.range = word;
             first = word;
         }
+        onChange();
         render();
     });
 

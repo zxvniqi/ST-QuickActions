@@ -1,5 +1,5 @@
 // The start screen as a character home, on one page: a search, the chats to go on with (cards passed
-// sideways), the favourites, then every character (sorted, filtered, as cards or as a list). It
+// sideways), then every character under one row (what to show, order, cards or list, picking). It
 // stands in the chat's place while ST shows its start screen; ST's own start screen stays in the page
 // (hidden), and its recent chats are what the first cards and the list of recent chats show and open.
 import { isOn } from './settings.js';
@@ -215,10 +215,8 @@ function build(chat) {
             </div>
             <div class="stqa_h_more" hidden></div>
             <div class="stqa_h_go" hidden></div>
-            <div class="stqa_h_favs" hidden></div>
             <div class="stqa_h_line">
-                <div class="stqa_h_title"><strong></strong><small></small></div>
-                <label class="stqa_h_select"><span></span>${picture('down')}<select aria-label="정렬"></select></label>
+                <label class="stqa_h_select stqa_h_sort">${picture('sort')}<select aria-label="정렬"></select></label>
             </div>
             <div class="stqa_h_cards"></div>
             <div class="stqa_h_end"></div>
@@ -237,7 +235,6 @@ function build(chat) {
     sieve.setAttribute('role', 'radiogroup');
     sieve.setAttribute('aria-label', '걸러 보기');
     const go = find('.stqa_h_go');
-    const favs = find('.stqa_h_favs');
     const cards = find('.stqa_h_cards');
     const more = find('.stqa_h_more');
     const end = find('.stqa_h_end');
@@ -246,7 +243,8 @@ function build(chat) {
     order.value = view.order;
     // A picker's own box is not shown (themes draw it their own way): the choice is written beside it
     const showChoice = select => (select.parentElement.querySelector('span').textContent = select.selectedOptions[0]?.textContent ?? '');
-    showChoice(order);
+    const showOrder = () => (order.parentElement.title = `정렬: ${order.selectedOptions[0]?.textContent ?? ''}`);
+    showOrder();
 
     const save = () => localStorage.setItem(VIEW_KEY, JSON.stringify(view));
 
@@ -270,7 +268,8 @@ function build(chat) {
     amountBox.className = 'stqa_h_select';
     amountBox.innerHTML = `<span></span>${picture('down')}<select aria-label="보일 개수"></select>`;
     find('.stqa_h_head').append(recent, extra);
-    line.append(layout, pick, sieve);
+    line.prepend(sieve);
+    line.append(layout, pick);
     find('[data-pane="recent"] .stqa_h_line').prepend(back);
     find('[data-pane="recent"] .stqa_h_line').append(amountBox);
     extra.onclick = () => {
@@ -401,7 +400,7 @@ function build(chat) {
     let drawn = 0;
     const ranks = new Map();
     let sieveDrawn = '';
-    /** The filters, the chosen one filled (one that is gone: all again); a tap on it takes it off. */
+    /** The filters, the chosen one filled, with how many it shows (one that is gone: all again); a tap on it takes it off. */
     function drawSieve(tags) {
         const choices = [['all', '전체'], ['fav', '즐겨찾기'], ['group', '그룹'], ...tags.map(one => [`tag:${one.id}`, one.name])];
         choices.some(([id]) => id === filter) || (filter = 'all');
@@ -413,7 +412,7 @@ function build(chat) {
                 button.type = 'button';
                 button.dataset.filter = id;
                 button.setAttribute('role', 'radio');
-                button.textContent = name;
+                button.append(name, document.createElement('small'));
                 button.onclick = () => {
                     filter = filter === id ? 'all' : id;
                     update();
@@ -429,7 +428,6 @@ function build(chat) {
             }
             button.setAttribute('aria-checked', String(chosen));
         }
-        return choices.find(([id]) => id === filter)[1];
     }
 
     /** A character (its chats to pick from, where that is on) or a group opened. */
@@ -449,28 +447,6 @@ function build(chat) {
         }
     }
 
-    // The favourites in a row, the ones talked to last first
-    let favsDrawn = null;
-    function drawFavs(hidden) {
-        const list = ctx().characters.filter(isFav).sort((a, b) => Number(b.date_last_chat || 0) - Number(a.date_last_chat || 0));
-        favs.hidden = hidden || !list.length;
-        const drawing = JSON.stringify(list.map(item => [item.avatar, item.name, pictureVersion(item.avatar)]));
-        if (drawing === favsDrawn) {
-            return;
-        }
-        favsDrawn = drawing;
-        favs.replaceChildren(...list.map((item) => {
-            const button = document.createElement('button');
-            button.type = 'button';
-            button.title = item.name;
-            button.innerHTML = '<span class="stqa_h_pic"></span><span></span>';
-            fillPicture(button.firstChild, item.avatar, item.name, true);
-            button.children[1].textContent = item.name;
-            button.onclick = () => openItem(item, false);
-            return button;
-        }));
-    }
-
     function card(entry) {
         const { item, group, labels } = entry;
         const tile = document.createElement('article');
@@ -487,8 +463,7 @@ function build(chat) {
         const avatar = group ? item.members[0] : item.avatar;
         fillPicture(frame, avatar, item.name, !view.list);
         // The picture is the card, the name under it; beside the name one small button that unfolds,
-        // over the picture's corner, tag and edit; the star is at the picture's other corner (a list
-        // row shows the three as they are)
+        // over the picture's corner, star, tag and edit (a list row shows the three as they are)
         open.append(frame);
         const shot = document.createElement('div');
         shot.className = 'stqa_h_shot';
@@ -522,7 +497,7 @@ function build(chat) {
         if (!group) {
             const star = iconButton('star', '즐겨찾기');
             star.className = 'stqa_h_star';
-            // (A card's own star, at its picture's corner; a list row has the other, among its three)
+            // (A favourite card's star, before its name, pressed to take it off; the other is among the three)
             const mark = iconButton('star', '즐겨찾기');
             mark.className = 'stqa_h_mark';
             const showStar = () => [star, mark].forEach(button => button.setAttribute('aria-pressed', String(isFav(item))));
@@ -532,16 +507,9 @@ function build(chat) {
                 await toggleFav(item);
                 star.disabled = mark.disabled = false;
                 showStar();
-                if (filter === 'fav') {
-                    update(true);
-                    return;
-                }
-                // (The row of favourites come or gone above: the cards stay where they are)
-                const before = cards.offsetTop;
-                drawFavs(picking || Boolean(search.value.trim()));
-                root.scrollTop += cards.offsetTop - before;
+                filter === 'fav' && update(true);
             };
-            shot.append(mark);
+            foot.prepend(mark);
             const edit = iconButton('tag', '태그');
             edit.className = 'stqa_h_tag';
             edit.onclick = async () => {
@@ -557,7 +525,7 @@ function build(chat) {
             const tools = document.createElement('div');
             tools.className = 'stqa_h_tools';
             tools.append(star, edit, change);
-            const more = iconButton('vdots', '태그 · 편집');
+            const more = iconButton('vdots', '즐겨찾기 · 태그 · 편집');
             more.className = 'stqa_h_more_button';
             more.onclick = () => {
                 const open = tile.classList.contains('stqa_h_tooling');
@@ -592,14 +560,13 @@ function build(chat) {
         const shown = keep === true ? Math.max(drawn, STEP) : STEP;
         const { characters, groups = [], tagMap = {}, tags = [] } = ctx();
         const names = new Map(tags.map(one => [String(one.id), one.name]));
-        const heading = drawSieve(tags);
+        drawSieve(tags);
         const tag = filter.startsWith('tag:') ? filter.slice(4) : '';
         const query = search.value.trim().toLowerCase();
         const group = filter === 'group';
         // Searching or picking: the characters alone (those in view staying where they are)
         const before = cards.offsetTop;
         go.hidden = Boolean(query) || picking || !go.children.length;
-        drawFavs(Boolean(query) || picking);
         const moved = cards.offsetTop - before;
         entries = [];
         for (const item of group ? groups : characters) {
@@ -631,8 +598,9 @@ function build(chat) {
             const field = view.order === 'size' ? 'chat_size' : 'date_last_chat';
             return Number(b.item[field] || 0) - Number(a.item[field] || 0);
         });
-        line.querySelector('.stqa_h_title strong').textContent = heading;
-        line.querySelector('.stqa_h_title small').textContent = entries.length;
+        for (const button of sieve.children) {
+            button.lastChild.textContent = button.dataset.filter === filter ? entries.length : '';
+        }
         // (Characters gone meanwhile are no longer picked)
         for (const avatar of [...picked]) {
             characters.some(character => character.avatar === avatar) || picked.delete(avatar);
@@ -650,7 +618,7 @@ function build(chat) {
     }
     search.oninput = () => update();
     order.onchange = () => {
-        showChoice(order);
+        showOrder();
         view.order = order.value;
         save();
         update();

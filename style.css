@@ -229,7 +229,7 @@ body:not(.stqa_delete_on) .stqa_mes_delete {
     margin: 0;
 }
 
-/* 프롬프트 교체: the prompt as it is on the left, the item list as it will be on the right.
+/* 프롬프트 교체: the item list as it will be, chips above to show a part of it.
    Plain rows in the theme's own colors, like ST's prompt list */
 .stqa_prep {
     display: flex;
@@ -300,26 +300,10 @@ body:not(.stqa_delete_on) .stqa_mes_delete {
     overflow: hidden;
 }
 
-.stqa_prep_items {
-    display: flex;
-    height: 100%;
-}
-
-.stqa_prep_col,
+.stqa_prep_items,
 .stqa_prep_set {
     height: 100%;
     overflow-y: auto;
-}
-
-.stqa_prep_left {
-    flex: 0 0 38%;
-    min-width: 0;
-    border-right: 1px solid var(--SmartThemeBorderColor);
-}
-
-.stqa_prep_right {
-    flex: 1;
-    min-width: 0;
 }
 
 .stqa_prep_head {
@@ -329,8 +313,8 @@ body:not(.stqa_delete_on) .stqa_mes_delete {
     display: flex;
     align-items: center;
     gap: 6px;
-    min-height: 34px;
-    padding: 0 8px;
+    min-height: 44px;
+    padding: 0 10px;
     font-size: 0.9em;
     background: var(--SmartThemeBlurTintColor);
     /* (A theme's tint may be see-through: the rows scrolled under it are blurred away) */
@@ -343,51 +327,56 @@ body:not(.stqa_delete_on) .stqa_mes_delete {
     flex: 1;
 }
 
-/* Under 이전: one chip per kind, tapped to show that kind alone */
-.stqa_prep_left .stqa_prep_head {
-    flex-wrap: wrap;
-}
-
-.stqa_prep_filters {
-    flex: 0 0 100%;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px;
-    padding: 2px 0 6px;
-    font-size: 0.9em;
-}
-
-.stqa_prep_filters .stqa_prep_tag {
-    padding: 2px 8px;
+.stqa_prep_head button {
+    flex: none;
+    height: 30px;
+    margin: 0;
+    padding: 0 11px;
+    border: 0;
+    border-radius: 999px;
+    color: var(--SmartThemeBodyColor);
+    background: color-mix(in srgb, var(--SmartThemeBodyColor) 7%, transparent);
+    font-size: 0.95em;
+    white-space: nowrap;
     cursor: pointer;
 }
 
-.stqa_prep_filters .stqa_prep_tag.stqa_on {
-    background: color-mix(in srgb, var(--stqa_tag) 55%, transparent);
-    font-weight: 600;
+.stqa_prep_head button small {
+    opacity: 0.7;
 }
 
-.stqa_prep_filters .stqa_prep_tag.stqa_dim {
-    opacity: 0.45;
-}
-
-.stqa_prep_head small {
-    opacity: 0.6;
+.stqa_prep_head button[aria-pressed=true] {
+    color: var(--SmartThemeBlurTintColor);
+    background: var(--SmartThemeBodyColor);
 }
 
 .stqa_prep_head .menu_button {
-    padding: 1px 8px;
+    padding: 4px 9px;
     font-size: 0.95em;
+}
+
+/* All the changed ones from one side */
+.stqa_prep_bulk {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 10px;
+    border-bottom: 1px solid var(--SmartThemeBorderColor);
+    font-size: 0.9em;
+}
+
+.stqa_prep_bulk span {
+    flex: 1;
+    opacity: 0.7;
+}
+
+.stqa_prep_bulk .menu_button {
+    padding: 3px 9px;
 }
 
 /* Something is picked: what to do next */
 .stqa_prep_cue {
     color: var(--SmartThemeQuoteColor);
-}
-
-/* (맨 위 / 맨 아래: icons, so the three fit beside the cue on a phone) */
-.stqa_prep_head .menu_button.fa-solid {
-    padding: 4px 8px;
 }
 
 .stqa_prep_row {
@@ -397,7 +386,7 @@ body:not(.stqa_delete_on) .stqa_mes_delete {
 .stqa_prep_line {
     display: flex;
     align-items: center;
-    min-height: 38px;
+    min-height: 44px;
     cursor: pointer;
 }
 
@@ -408,8 +397,8 @@ body:not(.stqa_delete_on) .stqa_mes_delete {
     overflow-wrap: anywhere;
 }
 
-.stqa_prep_left .stqa_prep_name {
-    padding-left: 8px;
+.stqa_prep_line > .stqa_prep_name:first-child {
+    padding-left: 10px;
 }
 
 .stqa_prep_name span,
@@ -417,7 +406,7 @@ body:not(.stqa_delete_on) .stqa_mes_delete {
     display: block;
 }
 
-/* (Narrow columns: a name breaks between words, not inside one) */
+/* (A name breaks between words, not inside one) */
 .stqa_prep_name span {
     word-break: keep-all;
 }
@@ -467,14 +456,6 @@ body:not(.stqa_delete_on) .stqa_mes_delete {
     opacity: 0.5;
 }
 
-.stqa_prep_ref {
-    opacity: 0.4;
-}
-
-.stqa_prep_ref .stqa_prep_line {
-    cursor: default;
-}
-
 /* Picked (the same look as a row picked with ☰ in 메뉴 정리) */
 .stqa_prep_row.stqa_move_picked {
     background: color-mix(in srgb, var(--SmartThemeQuoteColor) 22%, transparent);
@@ -482,7 +463,7 @@ body:not(.stqa_delete_on) .stqa_mes_delete {
 }
 
 .stqa_prep_handle,
-.stqa_prep_go,
+.stqa_prep_put,
 .stqa_prep_fold,
 .stqa_prep_toggle {
     flex: none;
@@ -496,10 +477,9 @@ body:not(.stqa_delete_on) .stqa_mes_delete {
     opacity: 0.6;
 }
 
-.stqa_prep_go {
-    width: 26px;
-    opacity: 0.4;
-    font-size: 0.85em;
+.stqa_prep_put {
+    width: 42px;
+    color: var(--SmartThemeQuoteColor);
 }
 
 .stqa_prep_fold {
@@ -521,8 +501,7 @@ body:not(.stqa_delete_on) .stqa_mes_delete {
     opacity: 0.45;
 }
 
-.stqa_move_picked .stqa_prep_handle,
-.stqa_move_picked .stqa_prep_go {
+.stqa_move_picked .stqa_prep_handle {
     opacity: 1;
     color: var(--SmartThemeQuoteColor);
 }
@@ -686,7 +665,7 @@ body:not(.stqa_delete_on) .stqa_mes_delete {
 }
 
 /* (While it is up the last rows can still be scrolled clear of it) */
-.stqa_prep_box:has(.stqa_prep_note.stqa_shown) .stqa_prep_col {
+.stqa_prep_box:has(.stqa_prep_note.stqa_shown) .stqa_prep_items {
     padding-bottom: 46px;
 }
 
@@ -708,7 +687,7 @@ body:not(.stqa_delete_on) .stqa_mes_delete {
     cursor: pointer;
 }
 
-/* A phone: the window's own side room given to the two columns */
+/* A phone: the window's own side room given to the list */
 @media (max-width: 768px) {
     .popup:has(.stqa_prep) {
         padding-left: 6px !important;
@@ -723,7 +702,7 @@ body:not(.stqa_delete_on) .stqa_mes_delete {
         padding-right: 0 !important;
     }
 
-    /* The names and tabs keep the window's usual side room; only the columns are wider */
+    /* The names and tabs keep the window's usual side room; only the list is wider */
     .stqa_prep_names,
     .stqa_prep_tabs {
         padding-left: 17px;
@@ -6434,6 +6413,18 @@ body:not(.stqa_chat_sort_on) .stqa_chat_sort.stqa_world_sort {
     cursor: pointer;
 }
 
+/* ---- Edit window: the other version's part, where it was found only roughly */
+.stqa_edit_range[hidden] {
+    display: none;
+}
+
+.stqa_edit_range .stqa_range_box {
+    max-height: 26vh;
+    margin: 6px 0;
+    overflow-y: auto;
+    text-align: start;
+}
+
 /* ---- Author's note slots: two rows over the chat's note, two buttons over the default note */
 #stqa_note_slots {
     margin: 2px 0 0;
@@ -8441,7 +8432,7 @@ dialog.popup.stqa_ed_dialog {
     border-radius: 14px;
 }
 
-#stqa_home :is(.stqa_h_go, .stqa_h_favs) {
+#stqa_home .stqa_h_go {
     display: flex;
     margin: 0 -12px;
     padding: 0 12px;
@@ -8450,7 +8441,7 @@ dialog.popup.stqa_ed_dialog {
     scrollbar-width: none;
 }
 
-#stqa_home :is(.stqa_h_go, .stqa_h_favs)::-webkit-scrollbar {
+#stqa_home .stqa_h_go::-webkit-scrollbar {
     display: none;
 }
 
@@ -8524,36 +8515,6 @@ dialog.popup.stqa_ed_dialog {
     opacity: .6;
 }
 
-/* The favourites: round, the name under each */
-#stqa_home .stqa_h_favs {
-    gap: 14px;
-    padding-top: 18px;
-}
-
-#stqa_home .stqa_h_favs button {
-    position: relative;
-    flex: none;
-    width: 58px;
-    text-align: center;
-}
-
-#stqa_home .stqa_h_favs .stqa_h_pic {
-    width: 58px;
-    height: 58px;
-    aspect-ratio: 1;
-    margin-bottom: 5px;
-    border-radius: 50%;
-}
-
-#stqa_home .stqa_h_favs button > span:nth-child(2) {
-    display: block;
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-    font-size: .8em;
-    line-height: 1.35;
-}
-
 /* The heading of the characters (it stays at the top while they scroll): how they are sorted, filtered, picked */
 #stqa_home .stqa_h_line {
     position: sticky;
@@ -8603,20 +8564,19 @@ dialog.popup.stqa_ed_dialog {
 }
 
 /* (The filters, a row passed sideways that stays with the heading) */
-#stqa_home .stqa_h_line:has(> .stqa_h_sieve) {
-    flex-wrap: wrap;
-}
-
 #stqa_home .stqa_h_sieve {
     position: relative;
-    flex: 0 0 calc(100% + 16px);
-    box-sizing: border-box;
+    flex: 1;
+    min-width: 0;
     display: flex;
     gap: 6px;
-    margin: 4px -4px 2px -12px;
-    padding: 0 12px;
+    margin: 0 4px 0 -12px;
+    padding: 0 18px 0 12px;
     overflow-x: auto;
     scrollbar-width: none;
+    /* (Fading out before the icons: there is more) */
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 22px), transparent);
+    mask-image: linear-gradient(to right, #000 calc(100% - 22px), transparent);
 }
 
 #stqa_home .stqa_h_sieve::-webkit-scrollbar {
@@ -8635,6 +8595,28 @@ dialog.popup.stqa_ed_dialog {
     font-size: .88em;
     white-space: nowrap;
     cursor: pointer;
+}
+
+#stqa_home .stqa_h_sieve small {
+    margin-inline-start: 5px;
+    font-size: .88em;
+    opacity: .7;
+}
+
+#stqa_home .stqa_h_sieve small:empty {
+    display: none;
+}
+
+#stqa_home .stqa_h_line .stqa_h_sort {
+    justify-content: center;
+    width: 34px;
+    padding: 0;
+}
+
+#stqa_home .stqa_h_line .stqa_h_sort .stqa_svg {
+    width: 18px;
+    height: 18px;
+    opacity: 1;
 }
 
 #stqa_home .stqa_h_sieve button[aria-checked=true] {
@@ -8662,7 +8644,7 @@ dialog.popup.stqa_ed_dialog {
     opacity: .5;
 }
 
-#stqa_home :is(.stqa_h_favs, .stqa_h_list, .stqa_h_chat) .stqa_h_letter {
+#stqa_home :is(.stqa_h_list, .stqa_h_chat) .stqa_h_letter {
     font-size: 20px;
 }
 
@@ -8709,41 +8691,31 @@ dialog.popup.stqa_ed_dialog {
     opacity: 1;
 }
 
-/* A card's star, pressed where it is: gold on a favourite, else only its outline (in a list, the row's star) */
+/* A favourite card's star, small before its name */
 #stqa_home .stqa_h_mark {
-    position: absolute;
-    top: 0;
-    right: 0;
-    display: grid;
-    place-items: center;
-    width: 38px;
-    height: 38px;
+    position: relative;
+    flex: none;
+    width: 14px;
+    height: 1.25em;
+    margin: 0 4px 0 0;
     line-height: 1;
+    color: #dd9a00;
 }
 
 #stqa_home .stqa_h_mark .stqa_svg {
-    box-sizing: border-box;
-    width: 26px;
-    height: 26px;
-    padding: 6px;
-    border-radius: 50%;
-    fill: none;
-    color: #fff;
-    opacity: .85;
-    filter: drop-shadow(0 0 1.5px rgba(0, 0, 0, .75));
+    width: 14px;
+    height: 14px;
 }
 
-#stqa_home .stqa_h_mark[aria-pressed=true] .stqa_svg {
-    fill: currentColor;
-    color: #ffd76a;
-    background: rgba(0, 0, 0, .55);
-    opacity: 1;
-    filter: none;
+/* (Easier to hit than it looks) */
+#stqa_home .stqa_h_mark::after {
+    content: '';
+    position: absolute;
+    inset: -8px -4px -10px -6px;
 }
 
 #stqa_home .stqa_h_list .stqa_h_mark,
-#stqa_home .stqa_h_cards:not(.stqa_h_list) .stqa_h_tools .stqa_h_star,
-#stqa_home.stqa_h_picking .stqa_h_mark[aria-pressed=false] {
+#stqa_home .stqa_h_mark[aria-pressed=false] {
     display: none;
 }
 
@@ -8778,7 +8750,7 @@ dialog.popup.stqa_ed_dialog {
     padding-right: 4px;
 }
 
-#stqa_home .stqa_h_line .stqa_h_select {
+#stqa_home .stqa_h_line .stqa_h_select:not(.stqa_h_sort) {
     padding: 0 6px;
 }
 

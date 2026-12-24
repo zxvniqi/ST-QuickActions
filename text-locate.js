@@ -48,21 +48,23 @@ function buildLoosePattern(text) {
 // the browser builds (a few thousand letters, and it throws)
 const LOOSE_MAX = 800;
 const LOOSE_END = 200;
+const ENDS_MIN = 45;
+const ENDS_SIZE = 40;
 
 /** A long selection (its letters) in the source: from where its start is found to where its end is, after that. */
-function locateByEnds(source, letters, occurrence) {
-    const heads = [...source.matchAll(buildLoosePattern(letters.slice(0, LOOSE_END).join('')))];
+function locateByEnds(source, letters, occurrence, size = LOOSE_END, most = Infinity) {
+    const heads = [...source.matchAll(buildLoosePattern(letters.slice(0, size).join('')))];
     const head = heads[Math.min(occurrence, heads.length - 1)];
     if (!head) {
         return null;
     }
-    const tail = buildLoosePattern(letters.slice(-LOOSE_END).join(''));
+    const tail = buildLoosePattern(letters.slice(-size).join(''));
     tail.lastIndex = head.index + head[0].length;
     for (let match = tail.exec(source); match; match = tail.exec(source)) {
         const end = match.index + match[0].length;
         // (Not an earlier place that reads like its end: all of the selection fits before the real one)
         if (end - head.index >= letters.length) {
-            return { start: head.index, end };
+            return end - head.index <= most ? { start: head.index, end } : null;
         }
         tail.lastIndex = match.index + 1;
     }
@@ -91,7 +93,11 @@ export function locateInSource(source, selected, occurrence) {
     }
     const matches = [...source.matchAll(buildLoosePattern(selected))];
     if (matches.length === 0) {
-        return null;
+        // Something in the middle is shown another way than it is written (a translator's note, a
+        // regex's work): by its two ends, where what lies between is about as long as what was selected
+        return letters.length >= ENDS_MIN
+            ? locateByEnds(source, letters, occurrence, Math.min(ENDS_SIZE, Math.floor(letters.length / 3)), letters.length * 1.5 + 200)
+            : null;
     }
     const match = matches[Math.min(occurrence, matches.length - 1)];
     return { start: match.index, end: match.index + match[0].length };
@@ -142,7 +148,11 @@ function kindOf(text) {
  * Translations often merge two sentences into one or split one into two; a piece may also exist
  * on one side only (e.g. a translator's note).
  */
-const BEADS = Object.freeze([[1, 1, 0], [2, 1, 0.6], [1, 2, 0.6], [3, 1, 1.4], [1, 3, 1.4], [1, 0, 0.8], [0, 1, 0.8]]);
+const BEADS = Object.freeze([[1, 1, 0], [2, 1, 0.6], [1, 2, 0.6], [3, 1, 1.4], [1, 3, 1.4], [1, 0, 0.8], [0, 1, 0.8], [2, 2, 1.1], [4, 1, 2.2], [1, 4, 2.2]]);
+// Per word both versions share (see text-anchors.js) that a unit would leave on one side only
+const ANCHOR_COST = 0.9;
+// Looked for in parts of a message up to this long (the paragraphs of a selection, not all of them)
+const ANCHOR_MAX = 3000;
 // Dropping a long piece is unlikely, so a one-sided piece also costs by its length share
 const ONE_SIDED_COST_PER_SHARE = 6;
 const TOKEN_WEIGHT = 1.2;
@@ -201,7 +211,9 @@ function groupCost(a, i, di, b, j, dj) {
     return cost;
 }
 
-function alignWithin(a, b, band) {
+function alignWithin(a, b, band, links = []) {
+    // (A word outside the unit's pieces on both sides says nothing about it)
+    const torn = (i, di, j, dj) => links.reduce((sum, [from, to]) => sum + ((from >= i && from < i + di) !== (to >= j && to < j + dj) ? ANCHOR_COST / 2 : 0), 0);
     const best = Array.from({ length: a.length + 1 }, () => new Float64Array(b.length + 1).fill(Infinity));
     const step = Array.from({ length: a.length + 1 }, () => new Int8Array(b.length + 1).fill(-1));
     best[0][0] = 0;
@@ -221,7 +233,7 @@ function alignWithin(a, b, band) {
                 const cost = di && dj
                     ? groupCost(a, i, di, b, j, dj)
                     : ONE_SIDED_COST_PER_SHARE * (sharesOf(a, i, di) + sharesOf(b, j, dj));
-                const total = best[i][j] + extra + cost;
+                const total = best[i][j] + extra + cost + (links.length ? torn(i, di, j, dj) : 0);
                 if (total < best[i + di][j + dj]) {
                     best[i + di][j + dj] = total;
                     step[i + di][j + dj] = index;
@@ -234,15 +246,15 @@ function alignWithin(a, b, band) {
 
 /**
  * Aligns the pieces of two versions with the lowest total cost (like aligning a book with its
- * translation sentence by sentence).
+ * translation sentence by sentence). `links`: [from piece, to piece] of each word they share.
  * @returns {{ from: number[], to: number[] }[]} units in order, each with the pieces it covers
  */
-function alignPieces(fromText, fromPieces, toText, toPieces) {
+function alignPieces(fromText, fromPieces, toText, toPieces, links) {
     const a = describePieces(fromText, fromPieces);
     const b = describePieces(toText, toPieces);
     const size = Math.max(a.length, b.length);
-    const step = alignWithin(a, b, Math.max(BAND_MIN, Math.ceil(size * BAND_SHARE), Math.abs(a.length - b.length) + 2))
-        ?? alignWithin(a, b, size);
+    const step = alignWithin(a, b, Math.max(BAND_MIN, Math.ceil(size * BAND_SHARE), Math.abs(a.length - b.length) + 2), links)
+        ?? alignWithin(a, b, size, links);
     const units = [];
     for (let i = a.length, j = b.length; i > 0 || j > 0;) {
         const [di, dj] = BEADS[step[i][j]];
@@ -282,23 +294,59 @@ function maskOneSidedBlocks(text, other) {
     return masked;
 }
 
+// A translator's notes under a passage ("역주:", then "[1] …" lines): the original has none
+const NOTE_HEAD = /^[^\p{L}\p{N}\n]*(?:역주|역자\s*주|주석|訳注|譯注|译注|translator'?s? notes?)[^\p{L}\p{N}\n]*(?:\[\d+\].*)?$/iu;
+const NOTE_LINE = /^\s*(?:\[\d+\]|[①-⑳]|\*\d+)\s*\S/;
+
+/** The notes only this version has: [{ start, end }] of their lines (none where the other has notes too). */
+function noteLines(text, other) {
+    if (other.split('\n').some(line => NOTE_HEAD.test(line) || NOTE_LINE.test(line))) {
+        return [];
+    }
+    const notes = [];
+    let position = 0;
+    for (const line of text.split('\n')) {
+        if (NOTE_HEAD.test(line) || NOTE_LINE.test(line)) {
+            notes.push({ start: position, end: position + line.length });
+        }
+        position += line.length + 1;
+    }
+    return notes;
+}
+
+/** Text with parts blanked out, every offset staying in place. */
+function blankOut(text, parts) {
+    return parts.reduce((left, { start, end }) => left.slice(0, start) + ' '.repeat(end - start) + left.slice(end), text);
+}
+
+/** Whether a range takes in every letter of a span. */
+function coversLetters(text, range, span) {
+    return !/[\p{L}\p{N}]/u.test(text.slice(span.start, Math.max(span.start, range.start)) + text.slice(Math.min(span.end, range.end), span.end));
+}
+
 /**
  * Maps a range in one version of a message (e.g. the translation) to the matching part of
  * another version (the original), going finer level by level (paragraphs, quoted parts,
  * sentences). At each level the pieces are aligned even when the versions split them
  * differently; when the selection only covers pieces the other side lacks, the last match is
- * kept (worst case the whole text).
- * @returns {{ start: number, end: number }}
+ * kept. `missing`: the other version has nothing of it (a translator's note).
+ * @returns {{ start: number, end: number, guessed: boolean, missing?: boolean }}
  */
 export function mapToMatchingPart(fromSource, range, toSource) {
     widened = false;
-    const fromText = maskOneSidedBlocks(fromSource, toSource);
-    const toText = maskOneSidedBlocks(toSource, fromSource);
+    const fromText = blankOut(maskOneSidedBlocks(fromSource, toSource), noteLines(fromSource, toSource));
+    const toText = blankOut(maskOneSidedBlocks(toSource, fromSource), noteLines(toSource, fromSource));
+    // (Nothing left of what was selected: only this version has it)
+    const nowhere = { start: 0, end: 0, guessed: true, missing: true };
+    if (!fromText.slice(range.start, range.end).trim()) {
+        return nowhere;
+    }
     let fromSpan = { start: 0, end: fromText.length };
     let toSpan = { start: 0, end: toText.length };
     // The selected units of the finest level reached: [from span, to span] of the first and last
     let edgeUnits = null;
-    for (const pattern of SEGMENT_LEVELS) {
+    let whole = false;
+    for (const [level, pattern] of SEGMENT_LEVELS.entries()) {
         const fromPieces = segmentsOf(fromText, fromSpan, pattern);
         const toPieces = segmentsOf(toText, toSpan, pattern);
         const first = fromPieces.findIndex(piece => piece.end > range.start);
@@ -306,7 +354,13 @@ export function mapToMatchingPart(fromSource, range, toSource) {
         if (first === -1 || last === -1 || first > last || toPieces.length === 0) {
             break;
         }
-        const aligned = alignPieces(fromText, fromPieces, toText, toPieces);
+        // (Words both versions share, for sentences and their parts: paragraphs pair up without)
+        const near = level > 0 && fromPieces.length > 1 && toPieces.length > 1
+            && fromSpan.end - fromSpan.start <= ANCHOR_MAX && toSpan.end - toSpan.start <= ANCHOR_MAX;
+        const pieceAt = (pieces, { start }) => pieces.findIndex(piece => piece.start <= start && start < piece.end);
+        const links = (near ? findAnchors(fromText, fromSpan, toText, toSpan) : [])
+            .map(({ from, to }) => [pieceAt(fromPieces, from), pieceAt(toPieces, to)]).filter(([from, to]) => from !== -1 && to !== -1);
+        const aligned = alignPieces(fromText, fromPieces, toText, toPieces, links);
         const units = aligned.filter(unit => unit.from.some(index => index >= first && index <= last));
         let matched = units.flatMap(unit => unit.to);
         if (matched.length === 0) {
@@ -320,6 +374,11 @@ export function mapToMatchingPart(fromSource, range, toSource) {
             widened ||= matched.length > 0;
         }
         if (matched.length === 0) {
+            if (level === 0) {
+                return nowhere;
+            }
+            // (Only in this version, inside a passage both have: the whole passage)
+            widened = true;
             break;
         }
         // A unit may cover more pieces than were selected (two sentences merged into one)
@@ -329,8 +388,14 @@ export function mapToMatchingPart(fromSource, range, toSource) {
         const spanOf = (pieces, list) => ({ start: pieces[Math.min(...list)].start, end: pieces[Math.max(...list)].end });
         const paired = units.filter(unit => unit.to.length > 0);
         edgeUnits = paired.length === 0 ? null : [paired[0], paired.at(-1)].map(unit => [spanOf(fromPieces, unit.from), spanOf(toPieces, unit.to)]);
+        // All of what this level paired was selected: so is all of the other side (finer levels
+        // would only find ways to leave a part of it out)
+        if (!widened && coversLetters(fromText, range, fromSpan)) {
+            whole = true;
+            break;
+        }
     }
-    const found = edgeUnits ? narrowToSelectedPart(fromSource, range, toSource, toSpan, edgeUnits) : toSpan;
+    const found = whole ? trimEdges(toSource, toSpan, fromSource.slice(range.start, range.end).trim()) : edgeUnits ? narrowToSelectedPart(fromSource, range, toSource, toSpan, edgeUnits) : toSpan;
     const selected = fromSource.slice(range.start, range.end).trim();
     // `guessed`: the part couldn't be pinned down and is wider than what was selected (callers
     // should let the user check it rather than act on it by themselves)
@@ -509,6 +574,22 @@ function lettersOf(text, { start, end }) {
 // Set while mapping when an edge could only be widened, not pinned (see mapToMatchingPart)
 let widened = false;
 
+const CLAUSE_MARK = /[,，、;；.。!！?？…]/;
+
+/** The edge of the clause a place lies in: a widened part ends where a clause does. */
+function clauseEdge(text, unit, position, side) {
+    if (side === 'end') {
+        while (position < unit.end && !CLAUSE_MARK.test(text[position - 1] ?? '')) {
+            position++;
+        }
+        return position;
+    }
+    while (position > unit.start && !CLAUSE_MARK.test(text[position - 1])) {
+        position--;
+    }
+    return position;
+}
+
 function anchoredPoint(fromText, fromUnit, position, toText, toUnit, side) {
     const anchors = findAnchors(fromText, fromUnit, toText, toUnit);
     const inside = anchors.find(({ from }) => (side === 'start'
@@ -525,11 +606,14 @@ function anchoredPoint(fromText, fromUnit, position, toText, toUnit, side) {
     const gapLetters = lettersOf(fromText, fromGap);
     const pinned = side === 'end' ? !gapLetters.some(index => index >= position) : !gapLetters.some(index => index < position);
     widened ||= !pinned;
+    if (!pinned) {
+        return clauseEdge(toText, toUnit, side === 'end' ? toGap.end : toGap.start, side);
+    }
     if (side === 'end') {
         return toGap.end;
     }
     // Starting right after an anchor: a Japanese particle following it belongs to it (スリッパ|の|底 -> 底)
-    const rightAfter = before && pinned;
+    const rightAfter = Boolean(before);
     const particle = rightAfter && toText.slice(toGap.start, toGap.end).match(/^\p{Script=Hiragana}{1,2}(?=[\p{Script=Han}\p{Script=Katakana}])/u);
     return toGap.start + (particle ? particle[0].length : 0);
 }
@@ -590,8 +674,10 @@ function latinPoint(fromText, fromUnit, position, toText, toUnit, side) {
  * share pin them (see anchoredPoint); units in English keep their whole length.
  */
 function narrowToSelectedPart(fromText, range, toText, toSpan, [[fromFirst, toFirst], [fromLast, toLast]]) {
-    // (English parts are only ever a guess by share)
-    widened ||= isLatinText(toText, toFirst) || isLatinText(toText, toLast);
+    // (A part of an English sentence is only ever a guess by share; a whole one is not)
+    const cutStart = lettersOf(fromText, fromFirst).some(index => index < range.start);
+    const cutEnd = lettersOf(fromText, fromLast).some(index => index >= range.end);
+    widened ||= (cutStart && isLatinText(toText, toFirst)) || (cutEnd && isLatinText(toText, toLast));
     const start = isLatinText(toText, toFirst)
         ? latinPoint(fromText, fromFirst, range.start, toText, toFirst, 'start')
         : anchoredPoint(fromText, fromFirst, range.start, toText, toFirst, 'start');

@@ -3,10 +3,11 @@
 // old one, and everything tied to the old one would stay behind: here its folder, its place in
 // the list, its quick switches and their links follow it to the new name). Started from the button by ST's own import
 // (the prompt in use) or from a prompt's row in 프롬프트 관리 (any prompt, without switching to it).
-// Before anything changes a window shows the two side by side: on the right the item list as it
-// will be (the file's, in its order), on the left what the prompt has now that the right does
-// not. Items are taken across and moved the way ☰ 눌러서 옮기기 works, an item whose text changed
-// can stay as it is now, and each setting that differs is picked from one side. Undone from the notice.
+// Before anything changes a window shows the item list as it will be (the file's, in its order),
+// one row an item: chips above show only what changed, what came new, or what the prompt has now
+// and the list doesn't (put in with one tap). Items are moved the way ☰ 눌러서 옮기기 works, an item
+// whose text changed can stay as it is now, and each setting that differs is picked from one side.
+// Undone from the notice.
 import { MODULE, getSettings, isOn } from './settings.js';
 import { escapeHtml } from './util.js';
 
@@ -106,10 +107,39 @@ function signature(item) {
     ]);
 }
 
+/** A name as compared: its letters and numbers (a mark or an emoji put before it is no other name). */
+const nameKey = (item) => {
+    const name = sameName(item?.name);
+    return name.replace(/[^\p{L}\p{N}]+/gu, '') || name;
+};
+
+/** Whether two items' texts are one text edited (half of their words shared). */
+function alike(first, second) {
+    const words = item => bare(item?.content).split(/\s+/).filter(Boolean);
+    const a = words(first);
+    const b = words(second);
+    if (!a.length || !b.length) {
+        return !a.length && !b.length;
+    }
+    const left = new Map();
+    a.forEach(word => left.set(word, (left.get(word) ?? 0) + 1));
+    let shared = 0;
+    for (const word of b) {
+        if (left.get(word)) {
+            left.set(word, left.get(word) - 1);
+            shared++;
+        }
+    }
+    return shared * 2 >= (a.length + b.length) / 2;
+}
+
 /**
- * The two prompts' items, paired: by id, else (an item made again in the new version has another
- * id) by name. Each: { key, old: { id, item, on }, neu: { id, item, on } }, a side missing where
- * only the other has it. `oldKeys` / `newKeys`: the two lists in their order.
+ * The two prompts' items, paired: the same id and name, else the same name, else the same id where
+ * the text is one text edited. (The same id alone says little: a prompt's maker uses ST's own ids,
+ * main and the like, for another item in the next version.) Each: { key, old: { id, item, on },
+ * neu: { id, item, on } }, a side missing where only the other has it. The key is the file's id, or
+ * for an item only the prompt has its own (marked where the file uses that id for another item).
+ * `oldKeys` / `newKeys`: the two lists in their order.
  */
 function pairItems(now, file) {
     const side = (preset) => {
@@ -120,54 +150,61 @@ function pairItems(now, file) {
     };
     const old = side(now);
     const neu = side(file);
-    const oldIds = new Set(old.order.map(entry => entry.identifier));
     const newIds = new Set(neu.order.map(entry => entry.identifier));
-    // The file's items the prompt doesn't have by id, by name (a name two of them share pairs with nothing)
-    const byName = new Map();
-    for (const { identifier } of neu.order) {
-        const item = neu.items.get(identifier);
-        const name = sameName(item?.name);
-        if (!oldIds.has(identifier) && name && !item?.marker) {
-            byName.set(name, byName.has(name) ? null : identifier);
-        }
+    // { old id: the file's id }
+    const match = new Map();
+    const taken = new Set();
+    const pairUp = (from, to) => {
+        match.set(from, to);
+        taken.add(to);
+    };
+    const inBoth = old.order.map(entry => entry.identifier).filter(id => newIds.has(id));
+    for (const id of inBoth) {
+        const [a, b] = [old.items.get(id), neu.items.get(id)];
+        // (ST's own places, the chat history and such, are what their id says)
+        (a?.marker || b?.marker || nameKey(a) === nameKey(b)) && pairUp(id, id);
     }
-    // (The same on the prompt's side: which of two would be a guess)
-    const oldNames = new Map();
-    for (const { identifier } of old.order) {
-        const item = old.items.get(identifier);
-        const name = sameName(item?.name);
-        if (!newIds.has(identifier) && name && !item?.marker) {
-            oldNames.set(name, (oldNames.get(name) ?? 0) + 1);
+    // By name, where one item on each side has it (which of two would be a guess)
+    const byName = (list, items, used) => {
+        const names = new Map();
+        for (const { identifier } of list) {
+            const name = nameKey(items.get(identifier));
+            if (name && !used(identifier) && !items.get(identifier)?.marker) {
+                names.set(name, names.has(name) ? null : identifier);
+            }
         }
+        return names;
+    };
+    const newNames = byName(neu.order, neu.items, id => taken.has(id));
+    for (const [name, id] of byName(old.order, old.items, key => match.has(key))) {
+        id && newNames.get(name) && pairUp(id, newNames.get(name));
+    }
+    for (const id of inBoth) {
+        !match.has(id) && !taken.has(id) && alike(old.items.get(id), neu.items.get(id)) && pairUp(id, id);
     }
     const pairs = new Map();
     for (const { identifier, enabled } of neu.order) {
         pairs.set(identifier, { key: identifier, old: null, neu: { id: identifier, item: neu.items.get(identifier), on: enabled !== false } });
     }
+    const fileIds = new Set([...neu.items.keys(), ...newIds]);
     const oldKeys = [];
-    const paired = new Set();
     for (const { identifier, enabled } of old.order) {
-        let key = identifier;
-        if (!newIds.has(identifier)) {
-            const item = old.items.get(identifier);
-            const hit = !item?.marker && oldNames.get(sameName(item?.name)) === 1 && byName.get(sameName(item?.name));
-            if (hit && !pairs.get(hit).old) {
-                key = hit;
-                paired.add(identifier);
-            }
-        }
+        const key = match.get(identifier) ?? (fileIds.has(identifier) ? `old:${identifier}` : identifier);
         const pair = pairs.get(key) ?? { key, old: null, neu: null };
         pair.old = { id: identifier, item: old.items.get(identifier), on: enabled !== false };
         pairs.set(key, pair);
         oldKeys.push(key);
     }
-    return { pairs, oldKeys, newKeys: neu.order.map(entry => entry.identifier), paired };
+    return { pairs, oldKeys, newKeys: neu.order.map(entry => entry.identifier) };
 }
 
 /** The settings both have with different values. */
 function differingSettings(now, file) {
     // (What extensions keep is compared whole: the same count is not the same scripts)
-    const differs = field => (field === 'extensions' ? JSON.stringify(now[field]) !== JSON.stringify(file[field]) : shown(field, now[field]) !== shown(field, file[field]));
+    // (nor are two that keep nothing a difference)
+    const differs = field => (field === 'extensions'
+        ? JSON.stringify(now[field]) !== JSON.stringify(file[field]) && [now[field], file[field]].some(value => shown(field, value) !== '없음')
+        : shown(field, now[field]) !== shown(field, file[field]));
     return SETTINGS.filter(({ field }) => now[field] !== undefined && file[field] !== undefined && differs(field));
 }
 
@@ -175,6 +212,7 @@ function differingSettings(now, file) {
  * The file's prompt as chosen in the window. `rows`: the item list as it will be,
  * [{ key, src: 'old' | 'new' (whose text), on }]; `pick`: { field: 'old' | 'new' } for the
  * settings that differ. Without `rows` (a file with no items) the prompt's own items stay.
+ * Returns { preset, ids }: `ids` is where the prompt's own items went, { old id: new id } (null: all stayed).
  */
 function mergePreset(now, file, paired, rows, pick) {
     const merged = structuredClone(file);
@@ -193,17 +231,30 @@ function mergePreset(now, file, paired, rows, pick) {
     if (!rows) {
         merged.prompts = structuredClone(now.prompts ?? []);
         merged.prompt_order = structuredClone(now.prompt_order ?? []);
-        return merged;
+        return { preset: merged, ids: null };
     }
     const items = Array.isArray(merged.prompts) ? merged.prompts : (merged.prompts = []);
     const indexOf = id => items.findIndex(item => item?.identifier === id);
+    const ids = {};
+    // An item only the prompt has keeps its id, but for one the file uses for another item
+    const ownId = (id) => {
+        ids[id] = indexOf(id) === -1 ? id : crypto.randomUUID();
+        return ids[id];
+    };
+    for (const { old, neu } of paired.pairs.values()) {
+        if (old && neu) {
+            ids[old.id] = neu.id;
+        }
+    }
     const order = [];
     for (const row of rows) {
         const pair = paired.pairs.get(row.key);
-        const id = pair.neu?.id ?? pair.old.id;
+        const id = pair.neu?.id ?? ownId(pair.old.id);
         if (row.src === 'old' && pair.old?.item) {
             // (Under the file's id, so the rest of the new version still finds it)
             const item = { ...structuredClone(pair.old.item), identifier: id };
+            // (ST's own item under another id is an item like any other)
+            id !== pair.old.id && !pair.neu && (item.system_prompt = false);
             const at = indexOf(id);
             at === -1 ? items.push(item) : (items[at] = item);
         }
@@ -212,8 +263,13 @@ function mergePreset(now, file, paired, rows, pick) {
     // The prompt's own items that are in neither list stay, out of the list (as they were, or
     // as ST's own "빼기" leaves one): nothing written is lost
     for (const item of Array.isArray(now.prompts) ? now.prompts : []) {
-        if (item?.identifier && indexOf(item.identifier) === -1 && !paired.paired.has(item.identifier)) {
-            items.push(structuredClone(item));
+        if (item?.identifier && !(item.identifier in ids)) {
+            const listed = paired.pairs.has(`old:${item.identifier}`);
+            // (In neither list, and the file has one of that id: the file's stands for it, as before)
+            if (indexOf(item.identifier) === -1 || listed) {
+                const id = ownId(item.identifier);
+                items.push({ ...structuredClone(item), identifier: id, ...(id === item.identifier ? {} : { system_prompt: false }) });
+            }
         }
     }
     const list = sharedList(merged);
@@ -231,7 +287,7 @@ function mergePreset(now, file, paired, rows, pick) {
             merged.prompt_order.push(structuredClone(other));
         }
     }
-    return merged;
+    return { preset: merged, ids };
 }
 
 /**
@@ -402,12 +458,39 @@ function followRename({ apiId, oldName, newName } = {}) {
         settings.toggleSets[newName] = [...(settings.toggleSets[newName] ?? []).filter(set => !moved.some(other => other.name === set.name)), ...moved];
         delete settings.toggleSets[oldName];
     }
+    // (The items picked in 프롬프트 스위치 too)
+    if (settings.sharedPins?.[oldName]) {
+        settings.sharedPins[newName] = settings.sharedPins[oldName];
+        delete settings.sharedPins[oldName];
+    }
     for (const link of Object.values(settings.toggleLinks ?? {})) {
         if (link?.preset === oldName) {
             link.preset = newName;
         }
     }
     SillyTavern.getContext().saveSettingsDebounced();
+}
+
+/** What this extension keeps of a prompt's items by their ids: its quick switches, and those picked in 프롬프트 스위치. */
+const tiesOf = name => structuredClone({ sets: getSettings().toggleSets?.[name] ?? null, pins: getSettings().sharedPins?.[name] ?? null });
+
+function putTies(name, { sets, pins }) {
+    const settings = getSettings();
+    for (const [key, value] of [['toggleSets', sets], ['sharedPins', pins]]) {
+        settings[key] ??= {};
+        value ? (settings[key][name] = structuredClone(value)) : delete settings[key][name];
+    }
+    SillyTavern.getContext().saveSettingsDebounced();
+}
+
+/** They follow the items to the ids those have now. `has`: whether the prompt has an item of that id. */
+function moveTies({ sets, pins }, ids, has) {
+    // (An id that went nowhere stays, unless another item goes by it now)
+    const moved = id => ids[id] ?? (has(id) ? null : id);
+    return {
+        sets: sets?.map(set => ({ ...set, states: Object.fromEntries(Object.entries(set.states ?? {}).map(([id, on]) => [moved(id), on]).filter(([id]) => id !== null && id !== 'null')) })) ?? null,
+        pins: Array.isArray(pins) ? pins.map(pin => ({ ...pin, id: moved(pin.id) })).filter(pin => pin.id !== null) : pins,
+    };
 }
 
 /** Lines of two texts: [kind, line], kind '-' only in the first, '+' only in the second, ' ' in both. A change's old lines come before its new ones. */
@@ -576,7 +659,7 @@ function otherChanges(old, neu) {
 }
 
 /**
- * The window. Returns the prompt to put in place (null: cancelled).
+ * The window. Returns the prompt to put in place and where its items went (see mergePreset; null: cancelled).
  * @param {string} name the prompt
  * @param {string} fileName the file put in its place
  * @param {object} now the prompt as it is, in a file's shape
@@ -609,11 +692,10 @@ async function compare(name, fileName, now, file, newName = name) {
     let rows = newKeys.map(key => ({ key, src: 'new', on: (pairs.get(key).old ?? pairs.get(key).neu).on }));
     // How an item taken out was (its text, on / off), for when it is put back
     let memo = {};
-    // What was tapped and waits for a place: { key, side: 'left' | 'right', swap (asks before its text is put back) }
+    // The item waiting for a place: { key }
     let picked = null;
     let open = null;
-    let whole = false;
-    // The kind the left column shows alone (null: every kind)
+    // What the list shows alone: 'changed', 'added', 'left' (what the list doesn't have), null: the whole list
     let only = null;
     // The item whose text is shown whole (same lines not folded)
     let fullText = null;
@@ -667,15 +749,14 @@ async function compare(name, fileName, now, file, newName = name) {
             <div class="menu_button" data-tab="set">설정 ${differ.length}</div>
         </div>
         <div class="stqa_prep_box">
-            <div class="stqa_prep_items"><div class="stqa_prep_col stqa_prep_left"></div><div class="stqa_prep_col stqa_prep_right"></div></div>
+            <div class="stqa_prep_items"></div>
             <div class="stqa_prep_set"></div>
             <div class="stqa_prep_note"><span></span><a>되돌리기</a></div>
         </div>`;
     content.querySelector('.stqa_prep_names b').textContent = name;
     // (The name it will have: the file's, or its own still when that one is taken)
     content.querySelector('.stqa_prep_names span').textContent = newName !== name ? newName : fileName;
-    const leftBox = content.querySelector('.stqa_prep_left');
-    const rightBox = content.querySelector('.stqa_prep_right');
+    const list = content.querySelector('.stqa_prep_items');
     const setBox = content.querySelector('.stqa_prep_set');
     const note = content.querySelector('.stqa_prep_note');
     let noteTimer = 0;
@@ -701,89 +782,83 @@ async function compare(name, fileName, now, file, newName = name) {
         for (const button of content.querySelectorAll('[data-tab]')) {
             button.classList.toggle('stqa_on', button.dataset.tab === tab);
         }
-        content.querySelector('.stqa_prep_items').style.display = tab === 'items' ? '' : 'none';
+        list.style.display = tab === 'items' ? '' : 'none';
         setBox.style.display = tab === 'set' ? '' : 'none';
-        const scroll = [leftBox.scrollTop, rightBox.scrollTop];
-        const inList = new Map(rows.map(row => [row.key, row]));
+        const scroll = list.scrollTop;
+        const inList = new Set(rows.map(row => row.key));
         const moved = movedKeys();
-
-        // Left: the prompt as it is. What the right does not have (or has with other text) can be tapped
+        const kinds = new Map(rows.map(row => [row.key, kindOf(row.key)]));
+        // What the list doesn't have: the prompt's own items first, then the file's taken out
+        const left = [...oldKeys, ...newKeys.filter(key => !pairs.get(key).old)].filter(key => !inList.has(key));
+        const counts = {
+            changed: rows.filter(row => kinds.get(row.key) === 'changed').length,
+            added: rows.filter(row => kinds.get(row.key) === 'added').length,
+            left: left.length,
+        };
+        // (The last of a kind gone: the whole list again)
+        only && !counts[only] && (only = null);
         const tag = (kind, label) => `<i class="stqa_prep_tag stqa_prep_tag_${kind}">${label}</i>`;
-        const take = (key, kind, label) => `<div class="stqa_prep_row stqa_prep_take${picked?.key === key && picked.side === 'left' ? ' stqa_move_picked' : ''}" data-key="${escapeHtml(key)}"><div class="stqa_prep_line"><div class="stqa_prep_name"><span>${escapeHtml(nameOf(key))}</span><small>${tag(kind, label)}</small></div><i class="stqa_prep_go fa-solid fa-arrow-right"></i></div></div>`;
-        const LABELS = { changed: '이전 내용', mine: '이전에만 있음', out: '뺀 항목' };
-        const entries = [];
-        for (const key of oldKeys) {
-            const row = inList.get(key);
-            if (!row) {
-                entries.push({ key, kind: pairs.get(key).neu ? 'out' : 'mine' });
-            } else if (kindOf(key) === 'changed' && row.src === 'new') {
-                entries.push({ key, kind: 'changed' });
-            } else if (whole) {
-                entries.push({ key, kind: null });
-            }
-        }
-        for (const key of newKeys) {
-            if (!pairs.get(key).old && !inList.has(key)) {
-                entries.push({ key, kind: 'out' });
-            }
-        }
-        const counts = {};
-        entries.forEach(({ kind }) => kind && (counts[kind] = (counts[kind] ?? 0) + 1));
-        const kinds = Object.keys(LABELS).filter(kind => counts[kind]);
-        if (only && !counts[only]) {
-            only = null;
-        }
-        const takes = entries.filter(entry => entry.kind).length;
-        const left = entries.filter(({ kind }) => !only || kind === only).map(({ key, kind }) => kind
-            ? take(key, kind, LABELS[kind])
-            : `<div class="stqa_prep_row stqa_prep_ref"><div class="stqa_prep_line"><div class="stqa_prep_name"><span>${escapeHtml(nameOf(key))}</span></div></div></div>`).join('');
-        // Chips to show one kind alone (tapped again: every kind), there when there is more than one kind
-        const filters = kinds.length > 1
-            ? `<div class="stqa_prep_filters">${kinds.map(kind => `<i class="stqa_prep_tag stqa_prep_tag_${kind}${only === kind ? ' stqa_on' : only ? ' stqa_dim' : ''}" data-only="${kind}">${LABELS[kind]} ${counts[kind]}</i>`).join('')}</div>`
-            : '';
-        leftBox.innerHTML = `<div class="stqa_prep_head"><b>이전</b><div class="menu_button${whole ? ' stqa_on' : ''}" data-do="whole">전체</div>${filters}</div>${left}${takes ? '' : '<div class="stqa_prep_none">옮길 항목 없음</div>'}`;
+        const text = html => (html ? `<div class="stqa_prep_text">${html}</div>` : '');
+        const act = (data, label, on = false) => `<div class="menu_button${on ? ' stqa_on' : ''}" ${data}>${label}</div>`;
 
-        // Right: the list as it will be
-        const head = picked && !picked.swap
-            ? '<b class="stqa_prep_cue">넣을 자리 누르기</b><div class="menu_button fa-solid fa-angles-up" data-do="top" title="맨 위에 넣기"></div><div class="menu_button fa-solid fa-angles-down" data-do="bottom" title="맨 아래에 넣기"></div><div class="menu_button" data-do="cancel">취소</div>'
-            : `<b>교체 후</b><small>${rows.length}개</small>`;
-        rightBox.innerHTML = `<div class="stqa_prep_head">${head}</div>` + (hasItems ? '' : '<div class="stqa_prep_none">파일에 항목이 없어 이전 항목을 그대로 둡니다</div>') + rows.map((row) => {
-            const kind = kindOf(row.key);
+        let head;
+        if (picked) {
+            head = `<b class="stqa_prep_cue">넣을 자리 누르기</b>${act('data-do="top" title="맨 위에 넣기"', '<i class="fa-solid fa-angles-up"></i>')}${act('data-do="bottom" title="맨 아래에 넣기"', '<i class="fa-solid fa-angles-down"></i>')}${act('data-do="cancel"', '취소')}`;
+        } else {
+            const chip = (id, label, count) => `<button type="button" data-only="${id}" aria-pressed="${(only ?? '') === id}">${label} <small>${count}</small></button>`;
+            head = [chip('', '전체', rows.length), counts.changed && chip('changed', '바뀜', counts.changed), counts.added && chip('added', '추가', counts.added), counts.left && chip('left', '빠짐', counts.left)].filter(Boolean).join('');
+        }
+        // The changed ones alone: all of them from one side at once
+        const src = side => rows.every(row => kinds.get(row.key) !== 'changed' || row.src === side);
+        const bulk = only === 'changed' && !picked
+            ? `<div class="stqa_prep_bulk"><span>모두</span>${act('data-bulk="old"', '이전 내용', src('old'))}${act('data-bulk="new"', '업데이트 내용', src('new'))}</div>`
+            : '';
+
+        const leftRow = (key) => {
+            const pair = pairs.get(key);
+            const kind = pair.neu ? tag('out', '뺀 항목') : tag('mine', '이전에만 있음');
+            const more = open === key ? `<div class="stqa_prep_detail">${text(escapeHtml(plain(textOf(key, pair.neu ? 'new' : 'old'))))}</div>` : '';
+            return `<div class="stqa_prep_row stqa_prep_item stqa_prep_lack${open === key ? ' stqa_open' : ''}" data-key="${escapeHtml(key)}">
+                <div class="stqa_prep_line">
+                    <div class="stqa_prep_name"><span>${escapeHtml(nameOf(key))}</span><small>${kind}</small></div>
+                    <i class="stqa_prep_fold fa-solid fa-chevron-down"></i>
+                    <i class="stqa_prep_put fa-solid fa-plus" title="목록에 넣기"></i>
+                </div>${more}</div>`;
+        };
+        const itemRow = (row) => {
+            const kind = kinds.get(row.key);
             const tags = [];
-            kind === 'changed' && tags.push(row.src === 'old' ? tag('kept', '이전 내용 유지') : tag('changed', '내용 바뀜'));
+            kind === 'changed' && tags.push(row.src === 'old' ? tag('kept', '이전 내용 유지') : tag('changed', '바뀜'));
             kind === 'added' && tags.push(tag('added', '추가'));
             kind === 'mine' && tags.push(tag('mine', '이전에서 가져옴'));
             moved.has(row.key) && tags.push(tag('moved', '자리 바뀜'));
             let more = '';
-            if (picked?.swap && picked.key === row.key) {
-                more = '<div class="stqa_prep_detail"><div class="stqa_prep_acts"><div class="menu_button stqa_on" data-ask="yes">이전 내용으로 바꾸기</div><div class="menu_button" data-ask="no">취소</div></div></div>';
-            } else if (open === row.key) {
+            if (open === row.key) {
                 const pair = pairs.get(row.key);
                 const changed = kind === 'changed';
                 const sameText = changed && bare(pair.old.item?.content) === bare(pair.neu.item?.content);
-                const text = changed && !sameText
+                const body = changed && !sameText
                     ? comparedOnce(row.key, fullText === row.key)
                     : escapeHtml(plain(textOf(row.key, row.src)));
                 // (Which color is which side, and what differs besides the text)
                 const above = changed
                     ? `${sameText ? '' : '<div class="stqa_prep_key"><i class="stqa_prep_gone">이전</i><i class="stqa_prep_come">업데이트</i></div>'}${otherChanges(pair.old.item, pair.neu.item).map(line => `<div class="stqa_prep_also">${escapeHtml(line)}</div>`).join('')}`
                     : '';
-                const acts = changed
-                    ? `<div class="menu_button${row.src === 'old' ? ' stqa_on' : ''}" data-src="old">이전 내용</div><div class="menu_button${row.src === 'new' ? ' stqa_on' : ''}" data-src="new">업데이트 내용</div>`
-                    : '';
-                more = `<div class="stqa_prep_detail">${above}${text ? `<div class="stqa_prep_text">${text}</div>` : ''}<div class="stqa_prep_acts">${acts}<div class="menu_button" data-do="out">빼기</div></div></div>`;
+                const acts = changed ? act('data-src="old"', '이전 내용', row.src === 'old') + act('data-src="new"', '업데이트 내용', row.src === 'new') : '';
+                more = `<div class="stqa_prep_detail">${above}${text(body)}<div class="stqa_prep_acts">${acts}${act('data-do="out"', '빼기')}</div></div>`;
             }
-            const marked = picked?.key === row.key && (picked.side === 'right' || picked.swap);
-            return `<div class="stqa_prep_row stqa_prep_item${open === row.key ? ' stqa_open' : ''}${row.on ? '' : ' stqa_off'}${marked ? ' stqa_move_picked' : ''}${flash === row.key ? ' stqa_prep_flash' : ''}" data-key="${escapeHtml(row.key)}">
+            return `<div class="stqa_prep_row stqa_prep_item${open === row.key ? ' stqa_open' : ''}${row.on ? '' : ' stqa_off'}${picked?.key === row.key ? ' stqa_move_picked' : ''}${flash === row.key ? ' stqa_prep_flash' : ''}" data-key="${escapeHtml(row.key)}">
                 <div class="stqa_prep_line">
-                    <i class="stqa_prep_handle fa-solid fa-grip-lines" title="눌러서 옮기기"></i>
+                    ${only ? '' : '<i class="stqa_prep_handle fa-solid fa-grip-lines" title="눌러서 옮기기"></i>'}
                     <div class="stqa_prep_name"><span>${escapeHtml(nameOf(row.key))}</span>${tags.length ? `<small>${tags.join('')}</small>` : ''}</div>
                     <i class="stqa_prep_fold fa-solid fa-chevron-down"></i>
                     <i class="stqa_prep_toggle fa-solid ${row.on ? 'fa-toggle-on' : 'fa-toggle-off'}" title="켜기 / 끄기"></i>
                 </div>${more}</div>`;
-        }).join('');
-        leftBox.scrollTop = scroll[0];
-        rightBox.scrollTop = scroll[1];
+        };
+        list.innerHTML = `<div class="stqa_prep_head">${head}</div>${bulk}`
+            + (hasItems ? '' : '<div class="stqa_prep_none">파일에 항목이 없어 이전 항목을 그대로 둡니다</div>')
+            + (only === 'left' ? left.map(leftRow) : rows.filter(row => !only || kinds.get(row.key) === only).map(itemRow)).join('');
+        list.scrollTop = scroll;
 
         const all = side => (differ.length && differ.every(({ field }) => pick[field] === side) ? ' stqa_on' : '');
         setBox.innerHTML = differ.length
@@ -793,24 +868,34 @@ async function compare(name, fileName, now, file, newName = name) {
                     <div class="menu_button${pick[field] === 'new' ? ' stqa_on' : ''}" data-field="${field}" data-side="new">${escapeHtml(shown(field, file[field]))}</div></div>`).join('')
             : '<div class="stqa_prep_none">값이 다른 설정이 없습니다</div>';
 
-        const show = flash ? rightBox.querySelector('.stqa_prep_flash') : picked?.swap ? rightBox.querySelector('.stqa_move_picked') : null;
-        show?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        flash && list.querySelector('.stqa_prep_flash')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
         flash = null;
     };
 
-    /** What was picked goes to a place in the list (moved there, or put in from the left). */
+    /** What was picked goes to a place in the list. */
     const place = (index) => {
-        keep(`${nameOf(picked.key)}: ${picked.side === 'right' ? '옮겼습니다' : '넣었습니다'}`);
-        if (picked.side === 'right') {
-            const [moving] = rows.splice(rows.findIndex(other => other.key === picked.key), 1);
-            rows.splice(Math.min(index, rows.length), 0, moving);
-        } else {
-            const was = memo[picked.key] ?? {};
-            const pair = pairs.get(picked.key);
-            rows.splice(Math.min(index, rows.length), 0, { key: picked.key, src: pair.neu ? was.src ?? 'new' : 'old', on: was.on ?? (pair.old ?? pair.neu).on });
-        }
+        keep(`${nameOf(picked.key)}: 옮겼습니다`);
+        const [moving] = rows.splice(rows.findIndex(other => other.key === picked.key), 1);
+        rows.splice(Math.min(index, rows.length), 0, moving);
         flash = picked.key;
         picked = null;
+    };
+
+    /** An item the list doesn't have put in: after the one it followed (in its own list), as near as there is. */
+    const putIn = (key) => {
+        const own = pairs.get(key).old ? oldKeys : newKeys;
+        let index = 0;
+        for (let at = own.indexOf(key) - 1; at >= 0; at--) {
+            const found = rows.findIndex(row => row.key === own[at]);
+            if (found !== -1) {
+                index = found + 1;
+                break;
+            }
+        }
+        keep(`${nameOf(key)}: 넣었습니다`);
+        const was = memo[key] ?? {};
+        const pair = pairs.get(key);
+        rows.splice(index, 0, { key, src: pair.neu ? was.src ?? 'new' : 'old', on: was.on ?? (pair.old ?? pair.neu).on });
     };
 
     content.addEventListener('click', (event) => {
@@ -832,25 +917,24 @@ async function compare(name, fileName, now, file, newName = name) {
             picked = null;
         } else if (at('[data-do="cancel"]')) {
             picked = null;
-        } else if (picked && !picked.swap && (at('[data-do="top"]') || at('[data-do="bottom"]'))) {
+        } else if (picked && (at('[data-do="top"]') || at('[data-do="bottom"]'))) {
             // Straight to the top or the bottom (the bottom has no row whose place to take)
             place(at('[data-do="top"]') ? 0 : Infinity);
-        } else if (at('[data-do="whole"]')) {
-            whole = !whole;
         } else if (at('[data-only]')) {
-            only = only === at('[data-only]').dataset.only ? null : at('[data-only]').dataset.only;
-            picked = null;
+            only = at('[data-only]').dataset.only || null;
+            open = null;
+            list.scrollTop = 0;
+        } else if (at('[data-bulk]')) {
+            const side = at('[data-bulk]').dataset.bulk;
+            keep(side === 'old' ? '모두 이전 내용으로 바꿨습니다' : '모두 업데이트 내용으로 바꿨습니다');
+            rows.forEach(other => kindOf(other.key) === 'changed' && (other.src = side));
+        } else if (at('.stqa_prep_put')) {
+            putIn(item.dataset.key);
+            open = null;
         } else if (at('[data-all]')) {
             differ.forEach(({ field }) => (pick[field] = at('[data-all]').dataset.all));
         } else if (at('[data-field]')) {
             pick[at('[data-field]').dataset.field] = at('[data-field]').dataset.side;
-        } else if (at('[data-ask]')) {
-            if (at('[data-ask]').dataset.ask === 'yes') {
-                keep(`${nameOf(row.key)}: 이전 내용으로 바꿨습니다`);
-                row.src = 'old';
-                flash = row.key;
-            }
-            picked = null;
         } else if (at('[data-src]')) {
             row.src = at('[data-src]').dataset.src;
             forget();
@@ -866,29 +950,15 @@ async function compare(name, fileName, now, file, newName = name) {
         } else if (at('.stqa_prep_toggle')) {
             row.on = !row.on;
             forget();
-        } else if (picked?.swap && !at('.stqa_prep_take')) {
-            // Asked about one item: a tap anywhere else lets go
-            picked = null;
         } else if (row && picked && picked.key !== row.key) {
             // As ☰ 눌러서 옮기기 does: what was picked goes to the tapped row's place
             place(index);
         } else if (at('.stqa_prep_handle')) {
-            picked = picked?.key === row.key ? null : { key: row.key, side: 'right' };
-        } else if (row) {
+            picked = picked?.key === row.key ? null : { key: row.key };
+            open = null;
+        } else if (item) {
             picked = null;
-            open = open === row.key ? null : row.key;
-        } else if (at('.stqa_prep_take')) {
-            const key = at('.stqa_prep_take').dataset.key;
-            const same = picked?.key === key && picked.side === 'left';
-            // Its text as it is now has one place to go, the item itself, which asks first
-            picked = same ? null : { key, side: 'left', swap: rows.some(other => other.key === key) };
-            // With nothing in the list yet there is no row to tap: it goes in
-            if (picked && !picked.swap && !rows.length) {
-                keep(`${nameOf(key)}: 넣었습니다`);
-                const was = memo[key] ?? {};
-                rows.push({ key, src: pairs.get(key).neu ? was.src ?? 'new' : 'old', on: was.on ?? (pairs.get(key).old ?? pairs.get(key).neu).on });
-                picked = null;
-            }
+            open = open === item.dataset.key ? null : item.dataset.key;
         } else if (picked) {
             // A tap outside the lists lets go
             picked = null;
@@ -946,7 +1016,12 @@ async function replaceFrom(fileEntry, name = currentName()) {
     }
     const oldName = name;
     // From here on it goes by its new name (looked at again: a prompt of that name may have come meanwhile)
-    name = await putInPlace(name, merged, true, await nameFromFile(name, fileEntry.name));
+    const ties = tiesOf(name);
+    name = await putInPlace(name, merged.preset, true, await nameFromFile(name, fileEntry.name));
+    if (merged.ids) {
+        const has = new Set(merged.preset.prompts.map(item => item?.identifier));
+        putTies(name, moveTies(tiesOf(name), merged.ids, id => has.has(id)));
+    }
     // The prompt as the replacing left it (the one in use: once ST has it loaded). Undone only
     // while it is still that: the copy from before would be put over whatever was edited since
     let left = null;
@@ -976,7 +1051,10 @@ async function replaceFrom(fileEntry, name = currentName()) {
             // putInPlace tells them, without case)
             const taken = oldName !== name && Object.keys(openai.openai_setting_names).some(other => other !== name && sameName(other) === sameName(oldName));
             putInPlace(name, now, false, taken ? name : oldName)
-                .then(() => toastr.info('되돌렸습니다.', TITLE))
+                .then((back) => {
+                    merged.ids && putTies(back, ties);
+                    toastr.info('되돌렸습니다.', TITLE);
+                })
                 .catch((error) => {
                     console.error(`[${MODULE}] Undoing the prompt replacement failed`, error);
                     toastr.error('되돌리지 못했습니다.', TITLE);
