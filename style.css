@@ -9068,3 +9068,14 @@ dialog.popup.stqa_ed_dialog {
     flex: none;
     margin: 0;
 }
+
+#stqa_home .stqa_h_list .stqa_h_shot .stqa_h_tools {
+    gap: 0;
+    margin-right: -7px;
+}
+
+#stqa_home .stqa_h_list .stqa_h_shot .stqa_h_tools button {
+    width: 31px;
+    min-width: 0;
+    padding: 0;
+}
