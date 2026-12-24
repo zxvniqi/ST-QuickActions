@@ -1,5 +1,5 @@
 // The start screen as a character home, on one page: a search, the chats to go on with (cards passed
-// sideways), then every character under one row (what to show, order, cards or list, picking). It
+// sideways), the favourites, then every character (sorted, filtered, as cards or as a list). It
 // stands in the chat's place while ST shows its start screen; ST's own start screen stays in the page
 // (hidden), and its recent chats are what the first cards and the list of recent chats show and open.
 import { isOn } from './settings.js';
@@ -215,8 +215,10 @@ function build(chat) {
             </div>
             <div class="stqa_h_more" hidden></div>
             <div class="stqa_h_go" hidden></div>
+            <div class="stqa_h_favs" hidden></div>
             <div class="stqa_h_line">
-                <label class="stqa_h_select stqa_h_sort">${picture('sort')}<select aria-label="정렬"></select></label>
+                <div class="stqa_h_title"><strong></strong><small></small></div>
+                <label class="stqa_h_select"><span></span>${picture('down')}<select aria-label="정렬"></select></label>
             </div>
             <div class="stqa_h_cards"></div>
             <div class="stqa_h_end"></div>
@@ -229,15 +231,14 @@ function build(chat) {
     const search = find('input');
     const line = find('.stqa_h_line');
     const order = line.querySelector('select');
-    // What is shown: all, the favourites, or what is picked from the folded list (the groups, every tag)
-    const sieve = document.createElement('div');
-    sieve.className = 'stqa_h_sieve';
-    sieve.setAttribute('role', 'radiogroup');
-    sieve.setAttribute('aria-label', '걸러 보기');
+    // What is shown (all, the favourites, the groups, a tag): picked from a list folded behind an icon
+    const sieve = iconButton('tag', '걸러 보기');
     const tagList = document.createElement('div');
     tagList.className = 'stqa_h_tags';
-    tagList.hidden = true;
+    tagList.setAttribute('role', 'radiogroup');
+    tagList.setAttribute('aria-label', '걸러 보기');
     const go = find('.stqa_h_go');
+    const favs = find('.stqa_h_favs');
     const cards = find('.stqa_h_cards');
     const more = find('.stqa_h_more');
     const end = find('.stqa_h_end');
@@ -246,8 +247,7 @@ function build(chat) {
     order.value = view.order;
     // A picker's own box is not shown (themes draw it their own way): the choice is written beside it
     const showChoice = select => (select.parentElement.querySelector('span').textContent = select.selectedOptions[0]?.textContent ?? '');
-    const showOrder = () => (order.parentElement.title = `정렬: ${order.selectedOptions[0]?.textContent ?? ''}`);
-    showOrder();
+    showChoice(order);
 
     const save = () => localStorage.setItem(VIEW_KEY, JSON.stringify(view));
 
@@ -257,7 +257,7 @@ function build(chat) {
     const back = iconButton('left', '돌아가기');
     const recent = iconButton('clock', '최근 채팅');
     const layout = iconButton('list', '목록으로 보기');
-    for (const button of [pick, extra, back, recent, layout]) {
+    for (const button of [pick, extra, back, recent, layout, sieve]) {
         button.className = 'stqa_h_icon';
     }
     recent.onclick = () => showPane('recent');
@@ -271,8 +271,7 @@ function build(chat) {
     amountBox.className = 'stqa_h_select';
     amountBox.innerHTML = `<span></span>${picture('down')}<select aria-label="보일 개수"></select>`;
     find('.stqa_h_head').append(recent, extra);
-    line.prepend(sieve);
-    line.append(layout, pick, tagList);
+    line.append(sieve, layout, pick, tagList);
     find('[data-pane="recent"] .stqa_h_line').prepend(back);
     find('[data-pane="recent"] .stqa_h_line').append(amountBox);
     extra.onclick = () => {
@@ -403,51 +402,42 @@ function build(chat) {
     let drawn = 0;
     const ranks = new Map();
     let sieveDrawn = '';
-    const tagButton = document.createElement('button');
-    tagButton.type = 'button';
-    tagButton.className = 'stqa_h_tagged';
-    tagButton.innerHTML = `<span></span><small></small>${picture('down')}`;
-    tagButton.onclick = () => foldTags(!tagList.hidden);
-    const outside = event => tagList.contains(event.target) || tagButton.contains(event.target) || foldTags(true);
+    sieve.onclick = () => foldTags(!tagList.hidden);
+    const outside = event => tagList.contains(event.target) || sieve.contains(event.target) || foldTags(true);
     /** The list of tags put away or shown (a tap elsewhere puts it away). */
     function foldTags(hidden) {
         tagList.hidden = hidden;
-        tagButton.setAttribute('aria-expanded', String(!hidden));
+        sieve.setAttribute('aria-expanded', String(!hidden));
         document[hidden ? 'removeEventListener' : 'addEventListener']('pointerdown', outside, true);
     }
     foldTags(true);
 
-    /** The filters, the chosen one filled (one that is gone: all again); a tap on it takes it off. */
+    /** The filters, the chosen one filled (one that is gone: all again); a tap on it takes it off. Returns its name. */
     function drawSieve(tags) {
-        const main = [['all', '전체'], ['fav', '즐겨찾기']];
-        const folded = [['group', '그룹'], ...tags.map(one => [`tag:${one.id}`, one.name])];
-        [...main, ...folded].some(([id]) => id === filter) || (filter = 'all');
-        const drawing = JSON.stringify(folded);
+        const choices = [['all', '전체'], ['fav', '즐겨찾기'], ['group', '그룹'], ...tags.map(one => [`tag:${one.id}`, one.name])];
+        choices.some(([id]) => id === filter) || (filter = 'all');
+        const drawing = JSON.stringify(choices);
         if (drawing !== sieveDrawn) {
             sieveDrawn = drawing;
-            const choice = ([id, name]) => {
+            tagList.replaceChildren(...choices.map(([id, name]) => {
                 const button = document.createElement('button');
                 button.type = 'button';
                 button.dataset.filter = id;
                 button.setAttribute('role', 'radio');
-                button.append(name, document.createElement('small'));
+                button.textContent = name;
                 button.onclick = () => {
                     filter = filter === id ? 'all' : id;
                     foldTags(true);
                     update();
                 };
                 return button;
-            };
-            sieve.replaceChildren(...main.map(choice), tagButton);
-            tagList.replaceChildren(...folded.map(choice));
+            }));
         }
-        // (The one picked from the list is named on its button)
-        const named = folded.find(([id]) => id === filter);
-        tagButton.dataset.filter = named ? filter : '';
-        tagButton.querySelector('span').textContent = named ? named[1] : '태그';
-        for (const button of [...sieve.children, ...tagList.children]) {
+        for (const button of tagList.children) {
             button.setAttribute('aria-checked', String(button.dataset.filter === filter));
         }
+        sieve.classList.toggle('stqa_h_picked', filter !== 'all');
+        return choices.find(([id]) => id === filter)[1];
     }
 
     /** A character (its chats to pick from, where that is on) or a group opened. */
@@ -465,6 +455,28 @@ function build(chat) {
         } else {
             await context.selectCharacterById(id);
         }
+    }
+
+    // The favourites in a row, the ones talked to last first
+    let favsDrawn = null;
+    function drawFavs(hidden) {
+        const list = ctx().characters.filter(isFav).sort((a, b) => Number(b.date_last_chat || 0) - Number(a.date_last_chat || 0));
+        favs.hidden = hidden || !list.length;
+        const drawing = JSON.stringify(list.map(item => [item.avatar, item.name, pictureVersion(item.avatar)]));
+        if (drawing === favsDrawn) {
+            return;
+        }
+        favsDrawn = drawing;
+        favs.replaceChildren(...list.map((item) => {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.title = item.name;
+            button.innerHTML = '<span class="stqa_h_pic"></span><span></span>';
+            fillPicture(button.firstChild, item.avatar, item.name, true);
+            button.children[1].textContent = item.name;
+            button.onclick = () => openItem(item, false);
+            return button;
+        }));
     }
 
     function card(entry) {
@@ -527,7 +539,14 @@ function build(chat) {
                 await toggleFav(item);
                 star.disabled = mark.disabled = false;
                 showStar();
-                filter === 'fav' && update(true);
+                if (filter === 'fav') {
+                    update(true);
+                    return;
+                }
+                // (The row of favourites come or gone above: the cards stay where they are)
+                const before = cards.offsetTop;
+                drawFavs(picking || Boolean(search.value.trim()));
+                root.scrollTop += cards.offsetTop - before;
             };
             foot.prepend(mark);
             const edit = iconButton('tag', '태그');
@@ -580,13 +599,14 @@ function build(chat) {
         const shown = keep === true ? Math.max(drawn, STEP) : STEP;
         const { characters, groups = [], tagMap = {}, tags = [] } = ctx();
         const names = new Map(tags.map(one => [String(one.id), one.name]));
-        drawSieve(tags);
+        const heading = drawSieve(tags);
         const tag = filter.startsWith('tag:') ? filter.slice(4) : '';
         const query = search.value.trim().toLowerCase();
         const group = filter === 'group';
         // Searching or picking: the characters alone (those in view staying where they are)
         const before = cards.offsetTop;
         go.hidden = Boolean(query) || picking || !go.children.length;
+        drawFavs(Boolean(query) || picking);
         const moved = cards.offsetTop - before;
         entries = [];
         for (const item of group ? groups : characters) {
@@ -618,9 +638,8 @@ function build(chat) {
             const field = view.order === 'size' ? 'chat_size' : 'date_last_chat';
             return Number(b.item[field] || 0) - Number(a.item[field] || 0);
         });
-        for (const button of sieve.children) {
-            button.querySelector('small').textContent = button.dataset.filter === filter ? entries.length : '';
-        }
+        line.querySelector('.stqa_h_title strong').textContent = heading;
+        line.querySelector('.stqa_h_title small').textContent = entries.length;
         // (Characters gone meanwhile are no longer picked)
         for (const avatar of [...picked]) {
             characters.some(character => character.avatar === avatar) || picked.delete(avatar);
@@ -638,7 +657,7 @@ function build(chat) {
     }
     search.oninput = () => update();
     order.onchange = () => {
-        showOrder();
+        showChoice(order);
         view.order = order.value;
         save();
         update();
