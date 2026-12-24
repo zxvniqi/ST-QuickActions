@@ -107,10 +107,10 @@ function signature(item) {
     ]);
 }
 
-/** A name as compared: its letters and numbers (a mark or an emoji put before it is no other name). */
+/** A name as compared loosely: its letters, numbers and flags (another mark or emoji before it is no other name). */
 const nameKey = (item) => {
     const name = sameName(item?.name);
-    return name.replace(/[^\p{L}\p{N}]+/gu, '') || name;
+    return name.replace(/[^\p{L}\p{N}\p{Regional_Indicator}]+/gu, '') || name;
 };
 
 /** Whether two items' texts are one text edited (half of their words shared). */
@@ -164,20 +164,23 @@ function pairItems(now, file) {
         // (ST's own places, the chat history and such, are what their id says)
         (a?.marker || b?.marker || nameKey(a) === nameKey(b)) && pairUp(id, id);
     }
-    // By name, where one item on each side has it (which of two would be a guess)
-    const byName = (list, items, used) => {
+    // By name, to the letter and then loosely, where one item on each side has it (which of two
+    // would be a guess)
+    const byName = (list, items, used, keyOf) => {
         const names = new Map();
         for (const { identifier } of list) {
-            const name = nameKey(items.get(identifier));
+            const name = keyOf(items.get(identifier));
             if (name && !used(identifier) && !items.get(identifier)?.marker) {
                 names.set(name, names.has(name) ? null : identifier);
             }
         }
         return names;
     };
-    const newNames = byName(neu.order, neu.items, id => taken.has(id));
-    for (const [name, id] of byName(old.order, old.items, key => match.has(key))) {
-        id && newNames.get(name) && pairUp(id, newNames.get(name));
+    for (const keyOf of [item => sameName(item?.name), nameKey]) {
+        const newNames = byName(neu.order, neu.items, id => taken.has(id), keyOf);
+        for (const [name, id] of byName(old.order, old.items, key => match.has(key), keyOf)) {
+            id && newNames.get(name) && pairUp(id, newNames.get(name));
+        }
     }
     for (const id of inBoth) {
         !match.has(id) && !taken.has(id) && alike(old.items.get(id), neu.items.get(id)) && pairUp(id, id);
