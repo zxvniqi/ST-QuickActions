@@ -275,7 +275,9 @@ function writeStyles() {
     // Switched off: the page's own layout
     const text = isOn('layoutManager') ? [messageRules, ...containerRules.values()].filter(Boolean).join('\n') : '';
     if (style.textContent !== text) {
-        style.textContent = text;
+        withoutTransitions(() => {
+            style.textContent = text;
+        });
     }
 }
 
@@ -304,8 +306,7 @@ function childKeys(container) {
 function shownKeys(container) {
     const keys = childKeys(container);
     const children = [...container?.children ?? []];
-    // (Themes animate everything, order too: read with that off)
-    const place = withoutTransitions(() => withoutOwnRules(() => new Map(children.map(child => [keyOf(child, false), Number(getComputedStyle(child).order) || 0]))));
+    const place = withoutOwnRules(() => new Map(children.map(child => [keyOf(child, false), Number(getComputedStyle(child).order) || 0])));
     return keys.map((key, index) => ({ key, index })).sort((a, b) => place.get(a.key) - place.get(b.key) || a.index - b.index).map(entry => entry.key);
 }
 
@@ -574,6 +575,9 @@ function withoutTransitions(measure) {
     try {
         return measure();
     } finally {
+        // (What was changed takes hold while they are off: else it would be animated after all, and
+        // read half way by the next measuring)
+        document.querySelectorAll('#leftSendForm, #rightSendForm, #leftSendForm > *, #rightSendForm > *, #nonQRFormItems > *').forEach(element => getComputedStyle(element).order);
         style.remove();
     }
 }
@@ -706,16 +710,18 @@ function rowKeys(row) {
 /** Runs `measure` with this extension's layout rules (messages' and containers') switched off. */
 function withoutOwnRules(measure) {
     const style = document.getElementById(STYLE_ID);
-    if (style) {
-        style.disabled = true;
-    }
-    try {
+    // (Already off, or no rules: nothing changes, so nothing to put back)
+    if (!style || style.disabled) {
         return measure();
-    } finally {
-        if (style) {
+    }
+    return withoutTransitions(() => {
+        style.disabled = true;
+        try {
+            return measure();
+        } finally {
             style.disabled = false;
         }
-    }
+    });
 }
 
 /**
