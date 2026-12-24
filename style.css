@@ -9209,6 +9209,7 @@ dialog.popup.stqa_ed_dialog {
     text-align: center;
     font-size: .8em;
     line-height: 1.2;
+    word-break: keep-all;
     cursor: pointer;
 }
 

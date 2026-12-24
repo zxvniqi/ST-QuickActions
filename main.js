@@ -625,7 +625,7 @@ function iconSetPicker(settings) {
     const draw = () => {
         const picks = settings.shortcutIconPicks ??= {};
         const mixed = Object.keys(picks).length > 0;
-        line.querySelector('b').textContent = (ICON_SETS.find(set => set.value === settings.shortcutIcons)?.label ?? '') + (mixed ? ' + 개별' : '');
+        line.querySelector('b').textContent = mixed ? '섞어 쓰기' : ICON_SETS.find(set => set.value === settings.shortcutIcons)?.label ?? '';
         line.querySelector('div').replaceChildren(...SAMPLES.map(name => iconOf(name, setOf(name))));
         const all = document.createElement('span');
         all.textContent = '전체';
