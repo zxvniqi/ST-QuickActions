@@ -744,6 +744,15 @@ export function initPersonaTools() {
         const avatar = context.groupId ? null : context.characters?.[context.characterId]?.avatar;
         avatar && moveNote(avatar, name, null);
     });
+    eventTypes.CHARACTER_RENAMED && eventSource.on(eventTypes.CHARACTER_RENAMED, (from, to) => {
+        const links = chatLinks();
+        if (from && to && from !== to && links[from]) {
+            links[to] = { ...links[to], ...links[from] };
+            delete links[from];
+            linksChanged();
+            saveLinks();
+        }
+    });
     eventSource.on(eventTypes.CHARACTER_DELETED, (data) => {
         const avatar = data?.character?.avatar;
         if (avatar && chatLinks()[avatar]) {

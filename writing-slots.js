@@ -57,7 +57,8 @@ function writeNote(fields, note) {
     }
     set(fields.depth, note.depth, 'input');
     set(fields.interval, note.interval, 'input');
-    set(fields.role, note.role, 'change');
+    // (ST hears its role picker by 'input')
+    set(fields.role, note.role, 'input');
     const radio = document.querySelector(`input[name="${fields.position}"][value="${note.position}"]`);
     if (radio && !radio.checked) {
         radio.checked = true;
@@ -85,6 +86,10 @@ function currentSlot() {
     const slots = noteSlots();
     const now = readNote(CHAT_NOTE);
     const match = slots.findIndex(slot => sameNote(slot, now));
+    // (The slot the note is counts as picked: edited from here on, it is that slot's edit to save)
+    if (match >= 0) {
+        pickedSlot = match;
+    }
     return match >= 0 ? match : (pickedSlot < slots.length ? pickedSlot : -1);
 }
 
@@ -302,6 +307,11 @@ function mountNotes() {
         });
         text.before(bar);
         text.addEventListener('input', drawSlots);
+        // (Its other controls too: a note differs by them as well)
+        for (const selector of [CHAT_NOTE.depth, CHAT_NOTE.interval, CHAT_NOTE.role]) {
+            document.querySelector(selector)?.addEventListener('input', drawSlots);
+        }
+        document.querySelectorAll(`input[name="${CHAT_NOTE.position}"]`).forEach(radio => radio.addEventListener('change', drawSlots));
     }
     drawSlots();
     const defaultText = document.querySelector(DEFAULT_NOTE.text);

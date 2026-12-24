@@ -36,9 +36,11 @@ export async function toggleFav(character) {
     }
 }
 
-async function saveFav(character) {
-    const fav = !isFav(character);
+async function saveFav(shown) {
     const context = SillyTavern.getContext();
+    // (ST may have read the character anew since what was pressed was drawn: its copy is the one saved)
+    const character = context.characters.find(one => one.avatar === shown.avatar) ?? shown;
+    const fav = !isFav(character);
     // (The form of a new character, opened over it: its ★ is the new one's, and ST's save would
     // be of the new one)
     const open = !context.groupId && context.characters[context.characterId] === character
@@ -62,6 +64,10 @@ async function saveFav(character) {
     character.data ??= {};
     character.data.extensions ??= {};
     character.data.extensions.fav = fav;
+    if (shown !== character) {
+        shown.fav = fav;
+        ((shown.data ??= {}).extensions ??= {}).fav = fav;
+    }
     // Only what shows the favorite changes (redrawing the whole list is slow with many characters)
     document.querySelectorAll(`${LIST} .character_select[data-chid]`).forEach((row) => {
         if (characterOf(row) === character) {

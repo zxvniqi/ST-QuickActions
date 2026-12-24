@@ -333,7 +333,7 @@ function build(chat) {
         const button = iconButton(icon, title);
         button.onclick = () => Promise.resolve(run()).catch((error) => {
             console.error('[st_quick_actions] Character home action failed', error);
-            toastr.error('하지 못했습니다.', TITLE);
+            toastr.error('처리하지 못했습니다.', TITLE);
         });
         bar.append(button);
         return button;
@@ -559,7 +559,7 @@ function build(chat) {
             change.className = 'stqa_h_edit';
             change.onclick = () => editCharacterCard(item.avatar).catch((error) => {
                 console.error('[st_quick_actions] Character edit failed', error);
-                toastr.error('하지 못했습니다.', TITLE);
+                toastr.error('처리하지 못했습니다.', TITLE);
             });
             const tools = document.createElement('div');
             tools.className = 'stqa_h_tools';
@@ -589,9 +589,15 @@ function build(chat) {
         }
         cards.append(...entries.slice(drawn, drawn + STEP).map(card));
         drawn += STEP;
+        watchEnd();
     }
     const pager = new IntersectionObserver(found => found.some(entry => entry.isIntersecting) && drawMore(), { root, rootMargin: '400px' });
     pager.observe(end);
+    /** The end looked at anew: still in sight after more came (a wide screen), nothing would tell of it again. */
+    function watchEnd() {
+        pager.unobserve(end);
+        pager.observe(end);
+    }
 
     /** The cards drawn anew. `keep`: as far down as they were, the list staying where it is. */
     function update(keep = false) {
@@ -654,6 +660,7 @@ function build(chat) {
         }
         // (Sorted or filtered further down: from the first of them, not from the top of the page)
         root.scrollTop = keep === true ? top + moved : query ? 0 : Math.min(top, Math.max(0, cards.offsetTop - line.offsetHeight));
+        watchEnd();
     }
     search.oninput = () => update();
     order.onchange = () => {
@@ -826,8 +833,24 @@ export function applyCharacterHome() {
     const events = [eventTypes.CHARACTER_PAGE_LOADED, eventTypes.CHARACTER_EDITED, eventTypes.CHARACTER_DELETED, eventTypes.GROUP_UPDATED].filter(Boolean);
     events.forEach(event => eventSource.on(event, refresh));
     eventSource.on(eventTypes.CHAT_CHANGED, sync);
+    // A chat renamed or deleted from here (the chat list window): ST's recent chats still name it
+    // as it was, and one pressed would be made anew under the old name. Its start screen drawn anew
+    let stale = 0;
+    const redrawRecent = () => {
+        clearTimeout(stale);
+        stale = setTimeout(async () => {
+            if (home && atStartScreen()) {
+                const screen = await import('../../../welcome-screen.js');
+                await screen.openWelcomeScreen?.({ force: true, expand: true });
+            }
+        }, 300);
+    };
+    const chatEvents = [eventTypes.CHAT_RENAMED, eventTypes.CHAT_DELETED].filter(Boolean);
+    chatEvents.forEach(event => eventSource.on(event, redrawRecent));
     sync();
     cleanup = () => {
+        clearTimeout(stale);
+        chatEvents.forEach(event => eventSource.removeListener(event, redrawRecent));
         observer.disconnect();
         events.forEach(event => eventSource.removeListener(event, refresh));
         eventSource.removeListener(eventTypes.CHAT_CHANGED, sync);

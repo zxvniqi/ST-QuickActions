@@ -259,7 +259,8 @@ async function translatePiece(part) {
     // The text goes where {{text}} is (other macros are left for the text itself)
     const prompt = `${template.includes('{{text}}') ? template.split('{{text}}').join(tagged) : `${template}\n\n${tagged}`}\n\n${MATERIAL_ONLY}`;
     const context = SillyTavern.getContext();
-    const maxTokens = Math.min(8000, Math.max(300, part.length * 2));
+    // (Room for a model that thinks first: its thinking counts, and a short name's answer came back empty)
+    const maxTokens = Math.min(8000, Math.max(2000, part.length * 2));
     if (settings.translateProfile && context.ConnectionManagerRequestService) {
         const messages = [{ role: 'system', content: MATERIAL_ONLY }, { role: 'user', content: prompt }];
         const result = await context.ConnectionManagerRequestService.sendRequest(settings.translateProfile, messages, maxTokens, { stream: false, extractData: true, includePreset: false, includeInstruct: false });

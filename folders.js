@@ -488,7 +488,7 @@ function watch(area) {
             root && area === 'regex' && keepStartScreen(root);
             if (root && !root.hasAttribute(`data-stqa-watch-${area}`)) {
                 root.setAttribute(`data-stqa-watch-${area}`, '');
-                observer.observe(root, { childList: true, subtree: Boolean(config.watchSubtree) });
+                observer.observe(root, { childList: true });
             }
         }
     };

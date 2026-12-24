@@ -3,9 +3,9 @@
 import { MODULE, isOn } from './settings.js';
 import { isGenerating, escapeHtml } from './util.js';
 import { listChats, setActiveChat, renameChat, deleteChat, exportChat, importChats } from './chat-api.js';
-import { withOwnChatDeletes } from './message-trash.js';
 import { askNewChatName } from './chat-new-name.js';
 import { openBackups } from './backup-view.js';
+import { deleteCharacters } from './character-editor.js';
 import { exportAllChats, importChatFiles } from './chat-export.js';
 import { sortChats, createSortButton } from './chat-sort.js';
 
@@ -122,26 +122,9 @@ async function askDelete(character, name) {
  * closed first, as ST does). Its chats go too unless unticked. True: it was deleted.
  */
 async function askDeleteCharacter(character, chatCount) {
-    const { Popup, POPUP_TYPE, POPUP_RESULT } = SillyTavern.getContext();
-    const content = document.createElement('div');
-    content.innerHTML = '<h3>캐릭터 삭제</h3><div></div>';
-    content.querySelector('div').textContent = `"${character.name}"을(를) 지웁니다. 되돌릴 수 없습니다.`;
-    const popup = new Popup(content, POPUP_TYPE.CONFIRM, '', {
-        okButton: '삭제',
-        cancelButton: '취소',
-        customInputs: [{ id: 'stqa_delete_chats', label: `채팅 ${chatCount}개도 삭제`, defaultState: true }],
-    });
-    if (await popup.show() !== POPUP_RESULT.AFFIRMATIVE) {
-        return false;
-    }
-    const deleteChats = Boolean(popup.inputResults?.get('stqa_delete_chats') ?? true);
-    const { deleteCharacter } = await import('../../../../script.js');
-    if (typeof deleteCharacter !== 'function') {
-        throw new Error('deleteCharacter not available');
-    }
     // ST names each deleted chat while the open chat may be another character's: the trash goes
     // by the character (CHARACTER_DELETED), not by those names
-    return (await withOwnChatDeletes(() => deleteCharacter(character.avatar, { deleteChats }))) !== false;
+    return deleteCharacters([character], `채팅 ${chatCount}개도 삭제`);
 }
 
 /**
@@ -237,7 +220,7 @@ async function showChatPicker(character, initialChats) {
             }
         } catch (error) {
             console.error(`[${MODULE}] Chat action failed`, error);
-            toastr.error('하지 못했습니다.', TITLE);
+            toastr.error('처리하지 못했습니다.', TITLE);
         } finally {
             acting = false;
         }
@@ -337,7 +320,7 @@ export async function openChatPicker(characterId) {
 
         // The list failed: say so, rather than opening a chat the user didn't pick
         if (!chats) {
-            toastr.error('채팅 목록을 불러오지 못했습니다. 다시 눌러 봅니다.', TITLE);
+            toastr.error('채팅 목록을 불러오지 못했습니다. 다시 눌러 주세요.', TITLE);
             return;
         }
         // No chats yet: ST's own way starts one

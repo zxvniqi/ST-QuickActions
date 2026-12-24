@@ -558,7 +558,7 @@ async function showBackups(character) {
                 element.title = title;
                 element.addEventListener('click', (event) => {
                     event.stopPropagation();
-                    Promise.resolve(onClick()).catch(error => console.error(`[${MODULE}] Backup action failed`, error));
+                    Promise.resolve(onClick()).catch(failed);
                 });
                 actions.append(element);
             };
@@ -575,7 +575,7 @@ async function showBackups(character) {
                 }
                 viewing = true;
                 return viewBackup(backup.file_name, close, who && isOwn(backup.file_name, who.prefix) ? chatNames(false, character) : null, () => restoreOne(backup.file_name))
-                    .catch(error => console.error(`[${MODULE}] Backup view failed`, error))
+                    .catch(failed)
                     .finally(() => (viewing = false));
             };
             icon('fa-eye', '보기', view);
@@ -619,7 +619,13 @@ function onClick(event) {
     }
     event.preventDefault();
     event.stopImmediatePropagation();
-    openBackups().catch(error => console.error(`[${MODULE}] Backups failed`, error));
+    openBackups().catch(failed);
+}
+
+/** Something of the backups did not come (a phone off the network): said, not only noted. */
+function failed(error) {
+    console.error(`[${MODULE}] Backups failed`, error);
+    toastr.error('백업을 불러오지 못했습니다.', TITLE);
 }
 
 export function applyBackupView() {
@@ -628,5 +634,16 @@ export function applyBackupView() {
 
 export function initBackupView() {
     document.addEventListener('click', onClick, true);
+    // Chats renamed or deleted: their names are read anew, not taken from what was remembered
+    const { eventSource, eventTypes } = SillyTavern.getContext();
+    const forget = () => {
+        chatLists.clear();
+        try {
+            localStorage.removeItem(CHATS_KEY);
+        } catch {
+            // Read anew all the same
+        }
+    };
+    [eventTypes.CHAT_RENAMED, eventTypes.CHAT_DELETED, eventTypes.CHARACTER_RENAMED].filter(Boolean).forEach(type => eventSource.on(type, forget));
     applyBackupView();
 }

@@ -202,6 +202,18 @@ function getText(message, path) {
     return path.split('.').reduce((holder, key) => holder?.[key], message);
 }
 
+/** The original as translators compare it (macros filled in). */
+function comparable(message) {
+    const context = SillyTavern.getContext();
+    return context.substituteParams(message.mes, context.name1, message.name);
+}
+
+/** Messages whose translation is marked as made from the original as it is now (LLM Translator's mark). */
+const markedCurrent = chat => chat.filter(message => typeof message?.extra?.original_text_for_translation === 'string' && message.extra.original_text_for_translation === comparable(message));
+
+/** They stay so after their originals changed here (else the translator takes the translation for an old one). */
+const markCurrent = messages => messages.forEach(message => message.extra && (message.extra.original_text_for_translation = comparable(message)));
+
 /** Takes one change back: only places still as the change left them (not edited since). */
 async function undo(record) {
     const context = SillyTavern.getContext();
@@ -219,6 +231,7 @@ async function undo(record) {
     }
     let restored = 0;
     let kept = 0;
+    const marked = markedCurrent(context.chat);
     // The places taken back: [index, path, text]
     const places = [];
     // Messages whose text or translation on show was taken back
@@ -248,6 +261,7 @@ async function undo(record) {
     // Their copy among the swipes follows (one made since the words were replaced still has the
     // replaced text, and ST would bring it back); after all places, each compared as the change left it
     shownChanged.forEach(message => syncShownSwipe(message));
+    markCurrent(marked);
     const at = done.indexOf(record);
     done.splice(at, 1);
     if (!restored) {
@@ -419,6 +433,7 @@ async function openReplace() {
         return;
     }
     const before = textsOf(chat);
+    const marked = markedCurrent(chat);
     inRange(chat, options).forEach(([message, index]) => {
         let changed = false;
         for (const [holder, key, label] of textSlots(message, options.swipes)) {
@@ -442,6 +457,7 @@ async function openReplace() {
         // its translation too (ST's translator writes that on the message only)
         syncShownSwipe(message);
     });
+    markCurrent(marked);
     const changes = [];
     for (const [place, after] of textsOf(chat)) {
         if (before.has(place) && before.get(place) !== after) {

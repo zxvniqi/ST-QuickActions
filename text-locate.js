@@ -12,12 +12,13 @@ function escapeRegex(text) {
     return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+/** How many times a text is found, counted as locateInSource finds them (one may begin inside another: ㅋㅋ in ㅋㅋㅋ). */
 export function countOccurrences(haystack, needle) {
     if (!needle) {
         return 0;
     }
     let count = 0;
-    for (let index = haystack.indexOf(needle); index !== -1; index = haystack.indexOf(needle, index + needle.length)) {
+    for (let index = haystack.indexOf(needle); index !== -1; index = haystack.indexOf(needle, index + 1)) {
         count++;
     }
     return count;

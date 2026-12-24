@@ -409,6 +409,16 @@ export function initToggleSets() {
     eventTypes.CHAT_RENAMED && eventSource.on(eventTypes.CHAT_RENAMED, onChatRenamed);
     eventSource.on(eventTypes.CHAT_DELETED, onChatDeleted);
     eventSource.on(eventTypes.GROUP_CHAT_DELETED, onChatDeleted);
+    // A renamed character's chats keep their links (the links go by its picture's file, which is renamed too)
+    eventTypes.CHARACTER_RENAMED && eventSource.on(eventTypes.CHARACTER_RENAMED, (from, to) => {
+        const old = `c:${from}:`;
+        const moved = from && to ? Object.keys(links()).filter(key => key.startsWith(old)) : [];
+        for (const key of moved) {
+            links()[`c:${to}:${key.slice(old.length)}`] = links()[key];
+            delete links()[key];
+        }
+        moved.length && SillyTavern.getContext().saveSettingsDebounced();
+    });
     // A deleted character's chats are gone with it: so are their links
     eventSource.on(eventTypes.CHARACTER_DELETED, (data) => {
         const avatar = data?.character?.avatar;

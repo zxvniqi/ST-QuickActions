@@ -239,9 +239,10 @@ function mergePreset(now, file, paired, rows, pick) {
     const items = Array.isArray(merged.prompts) ? merged.prompts : (merged.prompts = []);
     const indexOf = id => items.findIndex(item => item?.identifier === id);
     const ids = {};
-    // An item only the prompt has keeps its id, but for one the file uses for another item
+    // An item only the prompt has keeps its id, but for one the file uses for another item (one
+    // of ST's own places always keeps it: ST fills those by their ids)
     const ownId = (id) => {
-        ids[id] = indexOf(id) === -1 ? id : crypto.randomUUID();
+        ids[id] = indexOf(id) === -1 || paired.pairs.get(`old:${id}`)?.old?.item?.marker ? id : crypto.randomUUID();
         return ids[id];
     };
     for (const { old, neu } of paired.pairs.values()) {
@@ -256,8 +257,10 @@ function mergePreset(now, file, paired, rows, pick) {
         if (row.src === 'old' && pair.old?.item) {
             // (Under the file's id, so the rest of the new version still finds it)
             const item = { ...structuredClone(pair.old.item), identifier: id };
-            // (ST's own item under another id is an item like any other)
-            id !== pair.old.id && !pair.neu && (item.system_prompt = false);
+            // (Under another id it is what the file's item of that id is: ST's own item or one like any other)
+            if (id !== pair.old.id) {
+                item.system_prompt = pair.neu?.item?.system_prompt ?? false;
+            }
             const at = indexOf(id);
             at === -1 ? items.push(item) : (items[at] = item);
         }
@@ -269,14 +272,15 @@ function mergePreset(now, file, paired, rows, pick) {
         if (item?.identifier && !(item.identifier in ids)) {
             const listed = paired.pairs.has(`old:${item.identifier}`);
             // (In neither list, and the file has one of that id: the file's stands for it, as before)
-            if (indexOf(item.identifier) === -1 || listed) {
+            if (indexOf(item.identifier) === -1 || (listed && !item.marker)) {
                 const id = ownId(item.identifier);
                 items.push({ ...structuredClone(item), identifier: id, ...(id === item.identifier ? {} : { system_prompt: false }) });
             }
         }
     }
+    // (Written to the list ST reads; a file with only the older one gets that list besides)
     const list = sharedList(merged);
-    if (list) {
+    if (list && String(list.character_id) === SHARED_LISTS[0]) {
         list.order = order;
     } else {
         merged.prompt_order = [...(Array.isArray(merged.prompt_order) ? merged.prompt_order : []), { character_id: Number(SHARED_LISTS[0]), order }];
@@ -450,7 +454,8 @@ function followRename({ apiId, oldName, newName } = {}) {
         return;
     }
     const settings = getSettings();
-    const swap = names => (Array.isArray(names) ? names.map(other => (other === oldName ? newName : other)) : names);
+    // (The new name left in a list by a prompt deleted earlier goes: it would be there twice)
+    const swap = names => (Array.isArray(names) ? names.filter(other => other !== newName).map(other => (other === oldName ? newName : other)) : names);
     settings.presetOrder = swap(settings.presetOrder);
     for (const folder of Array.isArray(settings.folders?.presets) ? settings.folders.presets : []) {
         folder.keys = swap(folder.keys);

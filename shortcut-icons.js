@@ -15,7 +15,7 @@ export const ICON_SETS = Object.freeze([
 ]);
 
 // Sets in the text's colour: dimmed like the icons beside them
-export const PLAIN_SETS = Object.freeze(['thin', 'cut', 'pixel', 'paw']);
+const PLAIN_SETS = Object.freeze(['thin', 'cut', 'pixel', 'paw']);
 
 const K = 'currentColor';
 const W = 'var(--stqa_icon_paper, #fbfaf6)';
@@ -187,7 +187,7 @@ export function matchPaper(colour) {
 }
 
 /** The picture of a button in a set, or null (the plain set, a button none was drawn for). */
-export function shortcutIcon(set, key) {
+function shortcutIcon(set, key) {
     if (set === 'silver' && SILVER.includes(key)) {
         return `<img class="stqa_drawn_picture${key === 'hide' || key === 'swap' ? ' stqa_drawn_black' : ''}" src="${silverAt(key)}" alt="" draggable="false">`;
     }

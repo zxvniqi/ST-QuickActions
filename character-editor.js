@@ -26,14 +26,14 @@ function post(url, body) {
 }
 
 /** The characters deleted, asked first (their chats too unless unticked). True: they were. */
-export async function deleteCharacters(list) {
+export async function deleteCharacters(list, chatsLabel = '채팅도 삭제') {
     const { Popup, POPUP_TYPE, POPUP_RESULT } = ctx();
     const content = document.createElement('div');
     content.innerHTML = '<h3>캐릭터 삭제</h3><div></div>';
-    content.querySelector('div').textContent = `${list.length === 1 ? `"${list[0].name}"` : `${list.length}개`}을(를) 지웁니다. 되돌릴 수 없습니다.`;
+    content.querySelector('div').textContent = list.length === 1 ? `"${list[0].name}"을(를) 지웁니다. 되돌릴 수 없습니다.` : `캐릭터 ${list.length}명을 지웁니다. 되돌릴 수 없습니다.`;
     const popup = new Popup(content, POPUP_TYPE.CONFIRM, '', {
         okButton: '삭제', cancelButton: '취소',
-        customInputs: [{ id: 'stqa_home_delete_chats', label: '채팅도 삭제', defaultState: true }],
+        customInputs: [{ id: 'stqa_home_delete_chats', label: chatsLabel, defaultState: true }],
     });
     if (await popup.show() !== POPUP_RESULT.AFFIRMATIVE) {
         return false;
@@ -318,6 +318,8 @@ export async function editCharacterCard(startAvatar) {
         }
         const script = await import('../../../../script.js');
         await script.getOneCharacter(avatar);
+        // (ST's copy is another object now: what shows the character is drawn anew on closing)
+        touched = true;
         return ctx().characters.findIndex(character => character.avatar === avatar);
     }
 
@@ -482,6 +484,8 @@ export async function editCharacterCard(startAvatar) {
         versions.has(old) && versions.set(renamed, versions.get(old));
         const { eventSource, eventTypes } = ctx();
         await eventSource.emit(eventTypes.CHARACTER_RENAMED, old, renamed);
+        // (Its groups know it by the old file: ST would take it for gone and drop it from them)
+        await (await import('../../../group-chats.js')).renameGroupMember?.(old, renamed, name);
         await ctx().getCharacters();
         touched = true;
         drawHead();
@@ -649,6 +653,7 @@ export async function editCharacterCard(startAvatar) {
         star: async () => {
             const character = mine();
             character && await toggleFav(character);
+            touched = true;
             drawHead();
         },
         tags: async () => {
@@ -765,7 +770,7 @@ export async function editCharacterCard(startAvatar) {
             await ACTS[target.dataset.act]?.(target);
         } catch (error) {
             console.error(`[${MODULE}] Character editor failed`, error);
-            toastr.error('하지 못했습니다.', TITLE);
+            toastr.error('처리하지 못했습니다.', TITLE);
         } finally {
             acting = false;
         }

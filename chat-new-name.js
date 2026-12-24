@@ -33,16 +33,33 @@ function openCharacter() {
 }
 
 /** The character's chat names, lower case (a file system may take two names apart only by case as one file). */
-async function takenNames(character) {
+async function takenNames(character, wanted = '') {
     const context = SillyTavern.getContext();
-    const response = await fetch('/api/characters/chats', { method: 'POST', headers: context.getRequestHeaders(), body: JSON.stringify({ avatar_url: character.avatar, simple: true }) });
+    const headers = context.getRequestHeaders();
+    const response = await fetch('/api/characters/chats', { method: 'POST', headers, body: JSON.stringify({ avatar_url: character.avatar, simple: true }) });
     const listed = response.ok ? await response.json() : null;
-    // Not read (ST answers { error } then): not known, which is not "none". A name thought free
-    // could be a chat that is there, and opening by it would open that chat instead of making one
-    if (!listed || listed.error) {
+    if (listed && !listed.error) {
+        return new Set(Object.values(listed).map(item => String(item?.file_name ?? '').replace(/\.jsonl$/, '').toLowerCase()));
+    }
+    // Not read, or (ST answers { error } for both) no chat at all: not known, which is not "none".
+    // A name thought free could be a chat that is there, and opening by it would open that chat
+    // instead of making one: the wanted name and those after it are asked about one by one
+    if (!listed || !wanted) {
         throw new Error(`The chat names could not be read (HTTP ${response.status})`);
     }
-    return new Set(Object.values(listed).map(item => String(item?.file_name ?? '').replace(/\.jsonl$/, '').toLowerCase()));
+    const taken = new Set();
+    for (let name = wanted, n = 2; n < 50; name = `${wanted} (${n++})`) {
+        const asked = await fetch('/api/chats/get', { method: 'POST', headers, body: JSON.stringify({ ch_name: character.name, file_name: name, avatar_url: character.avatar }) });
+        if (!asked.ok) {
+            throw new Error(`The chat names could not be read (HTTP ${asked.status})`);
+        }
+        const lines = await asked.json();
+        if (!Array.isArray(lines) || !lines.length) {
+            break;
+        }
+        taken.add(name.toLowerCase());
+    }
+    return taken;
 }
 
 /** The name, or the name with (2), (3)... when another chat has it already. */
@@ -119,7 +136,7 @@ export async function askNewChatName(character) {
         return null;
     }
     const name = cleanName(box.querySelector('input').value);
-    return name ? freeName(name, await takenNames(character)) : '';
+    return name ? freeName(name, await takenNames(character, name)) : '';
 }
 
 let making = false;
@@ -141,7 +158,7 @@ async function makeNamedChat(character, from, wanted, dropOld) {
             return;
         }
         // (The names not read: nothing is opened, nothing deleted)
-        const name = freeName(wanted, await takenNames(character));
+        const name = freeName(wanted, await takenNames(character, wanted));
         // As ST does before it deletes the chat: saved first, so its backup has the latest of it
         if (dropOld) {
             await context.saveChat();
@@ -159,7 +176,7 @@ async function makeNamedChat(character, from, wanted, dropOld) {
         // had before, and its file on the server
         const made = openCharacter()?.avatar === character.avatar
             && SillyTavern.getContext().getCurrentChatId() === name
-            && (await takenNames(character).catch(() => new Set())).has(name.toLowerCase());
+            && (await takenNames(character, name).catch(() => new Set())).has(name.toLowerCase());
         if (!made) {
             toastr.warning('새 채팅을 확인하지 못해 이전 채팅은 지우지 않았습니다.', TITLE);
             return;

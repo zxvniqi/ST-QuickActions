@@ -101,13 +101,6 @@ function watchBar() {
         return;
     }
     new MutationObserver(() => syncSteps()).observe(bar, { attributes: true, attributeFilter: ['style', 'class'] });
-    // (The screen turned or resized: placed again over the bar, once for a row of resizes: a
-    // phone's address bar or keyboard sliding sends many)
-    let placing = 0;
-    window.addEventListener('resize', () => {
-        cancelAnimationFrame(placing);
-        placing = requestAnimationFrame(() => document.getElementById(STEPS_ID) && syncSteps(true));
-    });
 }
 
 function stop() {

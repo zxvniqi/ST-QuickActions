@@ -50,7 +50,12 @@ let opener = null;
 
 const manager = () => openai?.promptManager ?? null;
 const presetName = () => document.getElementById('settings_preset_openai')?.selectedOptions[0]?.textContent.trim() ?? '';
-const place = () => (SWITCH_PLACES.some(({ value }) => value === getSettings().sharedPlace) ? getSettings().sharedPlace : 'shortcut');
+/** Where its button is: as set, but in the wand menu while the shortcuts (or its button there) are off: a button there is somewhere. */
+function place() {
+    const settings = getSettings();
+    const set = SWITCH_PLACES.some(({ value }) => value === settings.sharedPlace) ? settings.sharedPlace : 'shortcut';
+    return set === 'shortcut' && (!isOn('floatingPanel') || settings.floatingButtons?.sharedPrompts === false) ? 'wand' : set;
+}
 
 /** Whether its button belongs in the shortcut buttons now. */
 export function switchInShortcuts() {
@@ -636,7 +641,9 @@ function placePanel() {
         return;
     }
     // (Its lists as long as they are: a height left from before it was folded would be measured)
-    root.querySelectorAll('.stqa_switch_rows').forEach(list => (list.style.maxHeight = ''));
+    const lists = [...root.querySelectorAll('.stqa_switch_rows')];
+    const tops = lists.map(list => list.scrollTop);
+    lists.forEach(list => (list.style.maxHeight = ''));
     // (Where "bottom: 0" puts it tells where the box it is placed against ends)
     root.style.bottom = '0px';
     root.style.left = '0px';
@@ -653,11 +660,13 @@ function placePanel() {
     root.style.maxHeight = `min(56vh, 440px, ${Math.max(120, Math.floor(over - 14))}px)`;
     root.style.left = `${left - origin.left}px`;
     balance();
+    lists.forEach((list, index) => (list.scrollTop = tops[index]));
     standing = whereabouts();
 }
 
 // What the card's place hangs on, as it was when placed
 let standing = '';
+const FOLLOW_MS = 100;
 
 function whereabouts() {
     const spot = element => (element?.isConnected ? Object.values(element.getBoundingClientRect().toJSON()).map(Math.round).join() : '');
@@ -668,7 +677,8 @@ function whereabouts() {
 function follow() {
     if (panel()) {
         whereabouts() === standing || placePanel();
-        requestAnimationFrame(follow);
+        // (Looked at a few times a second, not every frame: measuring while a reply is written costs)
+        setTimeout(follow, FOLLOW_MS);
     }
 }
 
@@ -819,7 +829,7 @@ export function openShared(from = null) {
     document.body.append(root);
     draw();
     placePanel();
-    requestAnimationFrame(follow);
+    setTimeout(follow, FOLLOW_MS);
     OUTSIDE_EVENTS.forEach(type => document.addEventListener(type, onOutside, { capture: true, passive: true }));
     showOpen();
 }

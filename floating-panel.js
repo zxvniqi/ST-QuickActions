@@ -790,7 +790,7 @@ function createButton(key, icon, label, letter = '') {
     }
     button.dataset.key = key;
     // How it looks, to make it again when that changes (another icon picked)
-    button.dataset.look = `${icon}|${letter}`;
+    button.dataset.look = `${icon}|${letter ?? ''}`;
     button.title = label;
     return button;
 }
@@ -840,9 +840,12 @@ export function applyFloatingSettings() {
     }
     matchTheme();
     const ordered = orderedFloatingButtons();
-    // Menu items taken off the list go
-    for (const button of panel.querySelectorAll(':scope > [data-key^="menu:"]')) {
-        ordered.some(({ key, icon, letter }) => key === button.dataset.key && button.dataset.look === `${icon}|${letter}`) || button.remove();
+    // Menu items taken off the list go, and a button whose look changed is made anew (the hiding
+    // window switched on or off: its button's icon and name)
+    for (const button of panel.querySelectorAll(':scope > [data-key]:not([data-key="toggle"])')) {
+        const now = ordered.find(({ key }) => key === button.dataset.key);
+        const gone = button.dataset.key.startsWith('menu:') ? !now : false;
+        (gone || (now && button.dataset.look !== `${now.icon}|${now.letter ?? ''}`)) && button.remove();
     }
     for (const { key, icon, label, letter } of ordered) {
         const button = [...panel.children].find(child => child.dataset.key === key) ?? createButton(key, icon, label, letter);

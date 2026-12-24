@@ -434,7 +434,9 @@ function remember() {
     }
     // Fewer messages and no deletion heard of yet: another extension reacted to a deletion before
     // us (and reported a change); the snapshot must not take the chat without those messages
-    if (openChat()?.key === shadowKey && SillyTavern.getContext().chat.length < shadow.length) {
+    // (None at all: the chat is being read anew, not deleted)
+    const count = SillyTavern.getContext().chat.length;
+    if (openChat()?.key === shadowKey && count > 0 && count < shadow.length) {
         onDeleted();
         return;
     }
@@ -882,7 +884,7 @@ async function openTrash() {
                 line.addEventListener('click', (event) => {
                     if (!picking) {
                         event.preventDefault();
-                        showFullText(title, text, null, { translation, translated: Boolean(translation) });
+                        showFullText(title, text, swipes ? null : entry.message, { translation, translated: Boolean(translation) });
                     }
                 });
                 block.append(line);
@@ -1016,7 +1018,11 @@ function onRenamed({ avatarId, groupId, oldFileName, newFileName } = {}) {
     if (!isOn('messageTrash') && !getSettings().trashIndex?.[oldKey]) {
         return;
     }
-    // Moved into the file named after the new name (written first, the old one goes after)
+    moveTrash(oldKey, newKey, { kind, owner, chat: stripExtension(newFileName) });
+}
+
+/** A chat's trash moved into the file of another key (written first, the old one goes after). */
+function moveTrash(oldKey, newKey, entry) {
     queued(async () => {
         const items = await readTrash(oldKey);
         if (!items.length || oldKey === newKey) {
@@ -1025,9 +1031,21 @@ function onRenamed({ avatarId, groupId, oldFileName, newFileName } = {}) {
         const existing = await readTrash(newKey);
         const known = new Set(existing.map(item => item.id));
         const moved = [...existing, ...items.filter(item => !known.has(item.id))];
-        await writeTrash(newKey, moved, { kind, owner, chat: stripExtension(newFileName) });
+        await writeTrash(newKey, moved, entry);
         await writeTrash(oldKey, []);
     }).catch(error => console.error(`[${MODULE}] Trash rename failed`, error));
+}
+
+/** A renamed character's chats keep their trash (it goes by the picture's file, which is renamed too). */
+function onCharacterRenamed(from, to) {
+    if (!from || !to || from === to) {
+        return;
+    }
+    for (const [key, entry] of Object.entries(getSettings().trashIndex ?? {})) {
+        if (entry?.kind === 'c' && entry.owner === from && entry.chat) {
+            moveTrash(key, `c:${to}:${entry.chat}`, { kind: 'c', owner: to, chat: entry.chat });
+        }
+    }
 }
 
 /** What of an item is still within its time (swipes run out one by one); null if nothing. */
@@ -1101,6 +1119,7 @@ export function initMessageTrash() {
     eventSource.on(eventTypes.GROUP_CHAT_DELETED, name => onChatDeleted('g', name));
     eventSource.on(eventTypes.CHARACTER_DELETED, data => data?.character?.avatar && forget(entry => entry.kind === 'c' && entry.owner === data.character.avatar));
     eventTypes.CHAT_RENAMED && eventSource.on(eventTypes.CHAT_RENAMED, onRenamed);
+    eventTypes.CHARACTER_RENAMED && eventSource.on(eventTypes.CHARACTER_RENAMED, onCharacterRenamed);
 
     const menu = document.querySelector('#options .options-content');
     if (menu) {

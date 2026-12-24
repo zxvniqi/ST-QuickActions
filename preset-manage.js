@@ -155,7 +155,14 @@ export async function openPresetManager() {
         try {
             for (const name of names) {
                 try {
-                    (await manager.deletePreset(name)) ? deleted.push(name) : failed++;
+                    if (await manager.deletePreset(name)) {
+                        deleted.push(name);
+                        // (As ST's own delete button tells it: what others keep by the prompt's name goes)
+                        const { eventSource, eventTypes } = SillyTavern.getContext();
+                        eventTypes.PRESET_DELETED && await eventSource.emit(eventTypes.PRESET_DELETED, { apiId: 'openai', name });
+                    } else {
+                        failed++;
+                    }
                 } catch (error) {
                     console.error(`[${MODULE}] Deleting a prompt failed`, error);
                     failed++;

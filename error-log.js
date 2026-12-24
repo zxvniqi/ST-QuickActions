@@ -69,7 +69,8 @@ function watchRequests() {
 }
 
 function watchScripts() {
-    window.addEventListener('error', event => add('스크립트 오류', event.message, event.error?.stack ?? `${event.filename}:${event.lineno}`));
+    // (The browser's own notice of a layout it put off is no error, and would crowd the real ones out)
+    window.addEventListener('error', event => /^ResizeObserver loop/.test(event.message ?? '') || add('스크립트 오류', event.message, event.error?.stack ?? `${event.filename}:${event.lineno}`));
     window.addEventListener('unhandledrejection', (event) => {
         const reason = event.reason;
         if (reason?.name !== 'AbortError') {

@@ -464,6 +464,18 @@ export function initWorldPicker() {
         const avatar = context.groupId ? null : context.characters?.[context.characterId]?.avatar;
         avatar && moveChatNote(avatar, stripJsonl(name), null);
     });
+    eventTypes.CHARACTER_RENAMED && eventSource.on(eventTypes.CHARACTER_RENAMED, (from, to) => {
+        let changed = false;
+        for (const chats of Object.values(chatIndex())) {
+            for (const entry of Array.isArray(chats) ? chats : []) {
+                if (from && to && entry.avatar === from) {
+                    entry.avatar = to;
+                    changed = true;
+                }
+            }
+        }
+        changed && save();
+    });
     eventSource.on(eventTypes.CHARACTER_DELETED, (data) => {
         const avatar = data?.character?.avatar;
         const index = chatIndex();

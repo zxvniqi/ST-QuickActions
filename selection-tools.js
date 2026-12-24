@@ -427,7 +427,7 @@ async function editSelection({ messageId, field, source, range }) {
     if (result === null || result === false || result === POPUP_RESULT.CANCELLED) {
         return;
     }
-    if (!stillThere(messageId, target)) {
+    if (!stillThere(messageId, target) || changedSince(messageId, targets)) {
         toastr.warning('그사이 채팅이나 메시지가 바뀌어 고치지 않았습니다.', TITLE);
         return;
     }
@@ -611,6 +611,12 @@ function targetOf(messageId) {
 }
 
 /** The same chat open, the same message at that number, showing the same reply. */
+/** Whether a text the selection was found in is no longer what it was (a reply still being written, a translation made anew). */
+function changedSince(messageId, targets) {
+    const message = SillyTavern.getContext().chat[messageId];
+    return targets.some(target => (target.field === 'mes' ? message?.mes : message?.extra?.[target.field]) !== target.source);
+}
+
 function stillThere(messageId, target) {
     const context = SillyTavern.getContext();
     return context.getCurrentChatId() === target.chatId && context.chat[messageId] === target.message
@@ -668,7 +674,7 @@ async function deleteSelection({ messageId, field, source, range }) {
         return;
     }
     // (While the question was up, another chat or reply may have come)
-    if (!stillThere(messageId, target)) {
+    if (!stillThere(messageId, target) || changedSince(messageId, targets)) {
         toastr.warning('그사이 채팅이나 메시지가 바뀌어 지우지 않았습니다.', TITLE);
         return;
     }

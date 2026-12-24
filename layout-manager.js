@@ -711,7 +711,7 @@ function rowKeys(row) {
 function withoutOwnRules(measure) {
     const style = document.getElementById(STYLE_ID);
     // (Already off, or no rules: nothing changes, so nothing to put back)
-    if (!style || style.disabled) {
+    if (!style || style.disabled || !style.textContent) {
         return measure();
     }
     return withoutTransitions(() => {
@@ -1108,7 +1108,14 @@ export function initLayoutManager() {
     // checked again each time it opens
     const options = document.getElementById('options');
     if (options) {
-        new MutationObserver(() => options.style.display !== 'none' && !switchedOff() && applyContainer('#options .options-content'))
+        // (As it opens, once: ST fades it in, which rewrites its style on every frame)
+        let shown = options.style.display !== 'none';
+        new MutationObserver(() => {
+            const now = options.style.display !== 'none';
+            const opened = now && !shown;
+            shown = now;
+            opened && !switchedOff() && applyContainer('#options .options-content');
+        })
             .observe(options, { attributes: true, attributeFilter: ['style'] });
     }
     migrateNestedLayout();

@@ -203,7 +203,7 @@ export async function openVisibility() {
         if (!await Popup.show.confirm(asked, escapeHtml(what)) || !await run('cut', start, end)) {
             return false;
         }
-        toastr.info(start === end ? `#${start}를 지웠습니다.` : `#${start} ~ #${end}를 지웠습니다.`, TITLE);
+        toastr.info(start === end ? `#${start} 메시지를 지웠습니다.` : `#${start} ~ #${end} 메시지를 지웠습니다.`, TITLE);
         return true;
     }
     async function run(command, start, end) {
@@ -288,7 +288,7 @@ export async function openVisibility() {
             if (act === 'delete') {
                 await remove(start, end) && (from.value = to.value = '');
             } else if (await setHidden(start, end, act === 'hide')) {
-                toastr.info(`#${start} ~ #${end}를 ${act === 'hide' ? '숨겼습니다' : '다시 보이게 했습니다'}.`, TITLE);
+                toastr.info(`#${start} ~ #${end} 메시지를 ${act === 'hide' ? '숨겼습니다' : '다시 보이게 했습니다'}.`, TITLE);
             }
         } else if (row) {
             // The eye flips the message; its text opens it in full

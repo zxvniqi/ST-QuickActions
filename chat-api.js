@@ -168,6 +168,8 @@ export async function importChats(character, files) {
         if (response.ok) {
             const data = await response.json();
             imported.push(...(data?.fileNames ?? []).map(fileName => fileName.replace(JSONL, '')));
+        } else {
+            toastr.warning(`${file.name}: 불러오지 못했습니다.`, '편의성 모음');
         }
     }
     return imported;
