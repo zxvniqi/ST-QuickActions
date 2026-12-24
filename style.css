@@ -8507,12 +8507,13 @@ dialog.popup.stqa_ed_dialog {
     border-radius: 7px;
     font-size: 12px;
     background: color-mix(in srgb, var(--SmartThemeBodyColor) 14%, transparent);
-    color: transparent;
+    color: transparent !important;
+    opacity: 1;
 }
 
 .stqa_vis_ticked .stqa_vis_tick i {
     background: var(--SmartThemeBodyColor);
-    color: var(--SmartThemeBlurTintColor);
+    color: var(--SmartThemeBlurTintColor) !important;
 }
 
 .stqa_vis.stqa_vis_picking .stqa_vis_row > div.stqa_vis_tick {

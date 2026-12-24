@@ -157,14 +157,16 @@ export async function openVisibility() {
         }
         // (Deleting from the end: the numbers before a deleted run stay what they were)
         const command = act === 'delete' ? 'cut' : act === 'hide' ? 'hide' : 'unhide';
+        let done = 0;
         for (const [start, end] of act === 'delete' ? runs.reverse() : runs) {
             if (!await run(command, start, end)) {
                 break;
             }
+            done += end - start + 1;
         }
         ticked.clear();
         redraw();
-        toastr.info(`${numbers.length}개를 ${act === 'delete' ? '지웠습니다' : act === 'hide' ? '숨겼습니다' : '다시 보이게 했습니다'}.`, TITLE);
+        done && toastr.info(`${done}개를 ${act === 'delete' ? '지웠습니다' : act === 'hide' ? '숨겼습니다' : '다시 보이게 했습니다'}.`, TITLE);
     }
 
     /** The window as numbers, or as the list of messages. */
@@ -211,8 +213,14 @@ export async function openVisibility() {
             return false;
         }
         busy = true;
+        const count = chat.length;
         try {
             await SillyTavern.getContext().executeSlashCommandsWithOptions(`/${command} ${start}-${end}`);
+            // (ST's command says nothing when it deletes nothing: told by the messages still being there)
+            if (command === 'cut' && chat.length === count) {
+                toastr.error('지우지 못했습니다.', TITLE);
+                return false;
+            }
             return true;
         } catch (error) {
             console.error(`[${MODULE}] Hiding messages failed`, error);
