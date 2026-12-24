@@ -8478,6 +8478,13 @@ dialog.popup.stqa_ed_dialog {
     filter: none !important;
 }
 
+/* (The icon font alone: a text font put before it by a theme sets the icon below the middle) */
+.stqa_vis .stqa_vis_pick > i,
+.stqa_vis .stqa_vis_deed > i {
+    font-family: "Font Awesome 6 Free" !important;
+    line-height: 1 !important;
+}
+
 /* The round tick: a soft disc; ticked, the theme's accent with the tick cut out of it (so it shows on any colour) */
 .stqa_vis_dot {
     flex: none;

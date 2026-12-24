@@ -249,10 +249,15 @@ export async function openVisibility() {
             listing = !listing;
             showView();
         } else if (event.target.closest('.stqa_vis_pick')) {
+            // (The rows change height: the lowest one in view stays at the same place)
+            const floor = () => list.getBoundingClientRect().bottom;
+            const lowest = [...list.querySelectorAll('.stqa_vis_row')].findLast(line => line.getBoundingClientRect().bottom <= floor() + 4);
+            const gap = lowest ? floor() - lowest.getBoundingClientRect().bottom : 0;
             picking = !picking;
             ticked.clear();
             list.querySelectorAll('.stqa_vis_row').forEach(paint);
             showMany();
+            lowest && (list.scrollTop += lowest.getBoundingClientRect().bottom - floor() + gap);
         } else if (many === 'all') {
             // Every message of the list as it is filtered; all ticked already: none
             const all = ids.every(id => ticked.has(id));
