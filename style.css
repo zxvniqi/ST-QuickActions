@@ -9124,45 +9124,100 @@ dialog.popup.stqa_ed_dialog {
     height: 1.3em;
 }
 
-/* Choosing one */
-.stqa_icon_sets {
-    display: grid;
+.stqa_drawn_black {
+    filter: var(--stqa_icon_edge, none);
+}
+
+/* Choosing them: one line, unfolded by a tap */
+.stqa_icon_picker {
     flex: 1 1 100%;
     width: 100%;
     box-sizing: border-box;
+    margin: 6px 0;
+}
+
+.stqa_icon_line {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 2px;
+    cursor: pointer;
+}
+
+.stqa_icon_line > b {
+    flex: 1;
+    min-width: 0;
+    font-size: .9em;
+    opacity: .7;
+}
+
+.stqa_icon_line > div {
+    display: flex;
+    gap: 4px;
+}
+
+.stqa_icon_line > i {
+    font-size: .8em;
+    transition: transform .15s;
+}
+
+.stqa_icon_line[aria-expanded=true] > i {
+    transform: rotate(180deg);
+}
+
+.stqa_icon_picker :is(.stqa_icon_line > div, .stqa_icon_targets, .stqa_icon_set) i {
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    font-size: 16px;
+}
+
+.stqa_icon_targets {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(38px, 1fr));
+    gap: 2px;
+    margin: 4px 0 8px;
+}
+
+.stqa_icon_targets > span {
+    display: grid;
+    place-items: center;
+    height: 36px;
+    border-radius: 9px;
+    font-size: .86em;
+    cursor: pointer;
+}
+
+.stqa_icon_sets {
+    display: grid;
     grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
     gap: 6px;
-    margin: 8px 0;
+}
+
+.stqa_icon_sets.stqa_icon_single {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
 .stqa_icon_set {
     display: flex;
     flex-direction: column;
-    gap: 7px;
-    padding: 11px 10px 8px;
+    gap: 4px;
+    padding: 8px 4px 7px;
     border-radius: 12px;
     background: color-mix(in srgb, var(--SmartThemeBodyColor) 6%, transparent);
     text-align: center;
-    font-size: .86em;
+    font-size: .8em;
     line-height: 1.2;
     cursor: pointer;
 }
 
 .stqa_icon_set > div {
     display: flex;
-    justify-content: space-around;
+    justify-content: space-evenly;
     align-items: center;
-    height: 26px;
 }
 
-.stqa_icon_set i {
-    display: grid;
-    place-items: center;
-    width: 26px;
-    font-size: 16px;
-}
-
-.stqa_icon_set[aria-checked=true] {
-    background: color-mix(in srgb, var(--SmartThemeQuoteColor) 22%, transparent);
-    box-shadow: inset 0 0 0 1.5px var(--SmartThemeQuoteColor);
+:is(.stqa_icon_set, .stqa_icon_targets > span)[aria-checked=true] {
+    background: color-mix(in srgb, var(--SmartThemeQuoteColor) 24%, transparent);
 }

@@ -9,7 +9,7 @@ import { openLayoutEditor } from './layout-editor.js';
 import { createInlineSelect } from './inline-select.js';
 import { FOOTER_POSITIONS, initMessageTools, applyMessageToolSettings } from './message-tools.js';
 import { FLOATING_LAYOUTS, orderedFloatingButtons, initFloatingPanel, applyFloatingSettings, pickMenuItems } from './floating-panel.js';
-import { ICON_SETS, dressIcon } from './shortcut-icons.js';
+import { ICON_SETS, dressIcon, setOf } from './shortcut-icons.js';
 import { QR_MODES, initQrBar, applyQrPreset } from './qr-bar.js';
 import { initQrInput, refreshQrMessage } from './qr-input.js';
 import { initStatusGuard } from './status-guard.js';
@@ -94,7 +94,7 @@ const FEATURES = Object.freeze({
     qrHistory: ['QR 입력창 도구', 'QR 입력창의 버튼 줄 왼쪽에 지우기·복사, 오른쪽에 최근 입력 버튼이 생깁니다.\n· 최근 입력은 어느 채팅·QR에서 입력했든 나오는 것 3개와, 그 아래 지금 채팅에서 입력한 것 2개입니다. 개수는 아래에서 고릅니다.'],
     qrSwipe: ['QR 답변도 스와이프로 다시 만들기', 'QR이 만든 메시지(/gen → /sendas 등)의 마지막 스와이프에서 오른쪽으로 넘기면 같은 입력값으로 그 QR을 다시 실행합니다.\n· 결과는 새 스와이프로 들어갑니다.\n· 켠 뒤에 QR로 만든 메시지부터 적용됩니다.'],
     hideInputPlaceholder: ['입력창 안내 문구 숨기기', '입력창에 흐리게 보이는 "Type a message…" 문구를 숨깁니다.'],
-    floatingPanel: ['바로가기 버튼', '자주 쓰는 버튼(최근 메시지 삭제, 맨 위·아래, 한 메시지 위·아래, 번호로 이동, 범위 숨기기, 이름 바꾸기)을 한곳에 모아 둡니다.\n· 최근 메시지 삭제는 마지막 답변에 스와이프가 여러 개면 그 스와이프만 지울지 고릅니다.\n· 한 메시지 위·아래는 화면 맨 위 메시지를 기준으로 하나씩 움직이고, 꾹 누르고 있으면 그 방향으로 천천히 스크롤됩니다.\n· 보이는 방식은 입력창 위에 펼치기(··· 로 열고 닫기), 늘 보이기, 떠 있는 버튼(··· 를 꾹 눌러 끌어 옮김) 중에서 고릅니다.\n· 아이콘 모양을 고르면 ··· 와 프롬프트 스위치 버튼까지 함께 바뀝니다. 직접 추가한 메뉴 항목은 원래 아이콘 그대로입니다.\n· 칩을 눌러 보일 버튼을 고르고, 꾹 눌러 끌면 순서가 바뀝니다.\n· "메뉴 항목 추가"로 마법봉·옵션 메뉴·입력창 버튼과 확장 설정도 넣을 수 있습니다. 확장 설정은 누르면 그 설정만 창으로 뜹니다.'],
+    floatingPanel: ['바로가기 버튼', '자주 쓰는 버튼(최근 메시지 삭제, 맨 위·아래, 한 메시지 위·아래, 번호로 이동, 범위 숨기기, 이름 바꾸기)을 한곳에 모아 둡니다.\n· 최근 메시지 삭제는 마지막 답변에 스와이프가 여러 개면 그 스와이프만 지울지 고릅니다.\n· 한 메시지 위·아래는 화면 맨 위 메시지를 기준으로 하나씩 움직이고, 꾹 누르고 있으면 그 방향으로 천천히 스크롤됩니다.\n· 보이는 방식은 입력창 위에 펼치기(··· 로 열고 닫기), 늘 보이기, 떠 있는 버튼(··· 를 꾹 눌러 끌어 옮김) 중에서 고릅니다.\n· "아이콘"에서 세트를 고르면 ··· 와 프롬프트 스위치 버튼까지 함께 바뀝니다. 버튼을 하나 골라 그 아이콘만 바꿀 수도 있습니다. 직접 추가한 메뉴 항목은 원래 아이콘 그대로입니다.\n· 칩을 눌러 보일 버튼을 고르고, 꾹 눌러 끌면 순서가 바뀝니다.\n· "메뉴 항목 추가"로 마법봉·옵션 메뉴·입력창 버튼과 확장 설정도 넣을 수 있습니다. 확장 설정은 누르면 그 설정만 창으로 뜹니다.'],
     rangeStepButtons: ['삭제·숨기기 중 이동 버튼', '메시지를 지우거나 숨길 범위를 고르는 동안 아래쪽 버튼 줄 위 가운데에 이동 버튼이 뜹니다.\n· 한 메시지씩 위·아래로, 또는 맨 위·맨 아래로 갑니다.\n· 바로가기 버튼을 꺼도 쓸 수 있습니다.'],
     presetReplace: ['프롬프트 교체 (새 버전으로 덮어쓰기)', '프롬프트를 새 버전 파일로 덮어씁니다. 이름은 파일 이름으로 바뀌고, 폴더, 빠른 전환, 채팅 연결은 그대로 따라옵니다. 같은 이름의 프롬프트가 이미 있으면 이름은 그대로 둡니다.\n· 프롬프트 관리 창의 그 줄에 있는 교체 버튼을 누르고 파일을 고릅니다. 그 프롬프트로 바꾸지 않아도 됩니다. 프롬프트 선택 칸 옆 교체 버튼은 지금 프롬프트를 바꿉니다.\n· 비교 창 오른쪽이 교체 후 항목 목록이고, 왼쪽은 이전(교체 전) 프롬프트에서 가져올 수 있는 항목입니다.\n· 왼쪽 항목을 누른 뒤 오른쪽에서 넣을 자리의 항목을 누르면 그 자리에 들어갑니다. 맨 위·맨 아래는 그때 위에 뜨는 ⇈ ⇊ 로 넣습니다. 오른쪽 ☰ 도 같은 방식으로 옮깁니다.\n· 왼쪽 "이전 내용"은 내용이 바뀐 항목을 교체 전 내용으로 되돌립니다. 누르면 먼저 물어봅니다.\n· 오른쪽 이름을 누르면 내용과 바뀐 부분이 펼쳐지고, 거기서 목록에서 뺄 수 있습니다.\n· 설정 탭에서 값이 다른 설정마다 이전 값과 업데이트 값 중 쓸 쪽을 고릅니다.\n· 프록시·주소 같은 연결 설정은 파일 것을 쓰지 않고 지금 것을 둡니다.\n· 교체 직후 뜨는 알림을 누르면 되돌립니다.'],
     presetFolders: ['프롬프트 폴더·관리', '프롬프트 선택 칸을 누르면 폴더로 정리된 목록이 열립니다. 맨 위 찾기 칸에 이름을 적으면 폴더 안의 것까지 찾습니다.\n· 펼친 폴더는 목록을 닫으면 다시 접힙니다. 새로 추가한 프롬프트는 맨 위에 보입니다.\n· 목록 맨 위 "프롬프트 관리"에서 순서를 바꾸고(≡ 를 끌거나, ≡ 를 누른 뒤 넣을 자리를 누름), 폴더를 만들거나 옮기고, 여러 개를 한꺼번에 지웁니다. "전체"에서 폴더를 누르면 그 자리에서 펼쳐집니다.'],
@@ -587,30 +587,88 @@ function translatorControls(settings) {
     return box;
 }
 
-/** The icon sets, each shown by a few of its icons; the one tapped is used at once. */
-function iconSetTiles(settings) {
-    const tiles = document.createElement('div');
-    tiles.className = 'stqa_icon_sets';
-    const samples = [['up', 'fa-angle-up'], ['hideRange', 'fa-comment-slash'], ['deleteLast', 'fa-trash-can'], ['sharedPrompts', 'stqa_icon_cards']];
-    tiles.append(...ICON_SETS.map(({ value, label }) => {
-        const tile = document.createElement('div');
-        tile.className = 'stqa_icon_set interactable';
-        tile.tabIndex = 0;
-        tile.setAttribute('role', 'radio');
-        tile.innerHTML = `<div>${samples.map(([, icon]) => `<i class="fa-solid ${icon}"></i>`).join('')}</div><span>${label}</span>`;
-        tile.querySelectorAll('i').forEach((icon, index) => dressIcon(icon, samples[index][0], value));
-        tile.addEventListener('click', () => {
-            settings.shortcutIcons = value;
-            saveSettings();
-            showChosen();
-            applyFloatingSettings();
-            applyPromptSwitch();
-        });
-        return tile;
-    }));
-    const showChosen = () => [...tiles.children].forEach((tile, index) => tile.setAttribute('aria-checked', String(ICON_SETS[index].value === settings.shortcutIcons)));
-    showChosen();
-    return tiles;
+// What can take an icon of a set, by its name there, with the icon it has of its own
+const DRAWN_BUTTONS = Object.freeze([
+    ['top', 'fa-angles-up', '맨 위로'], ['up', 'fa-angle-up', '한 메시지 위로'], ['jump', 'fa-hashtag', '번호로 이동'],
+    ['down', 'fa-angle-down', '한 메시지 아래로'], ['bottom', 'fa-angles-down', '맨 아래로'], ['hide', 'fa-eye-slash', '숨기기'],
+    ['names', 'fa-id-badge', '이름 바꾸기'], ['trash', 'fa-trash-can', '최근 메시지 삭제'], ['swap', 'stqa_icon_cards', '프롬프트 스위치'], ['more', 'fa-ellipsis', '접기 (···)'],
+]);
+const SAMPLES = Object.freeze(['up', 'hide', 'trash', 'swap']);
+
+/** The icons' settings, folded into one line: a set for all, or another one for a single button. */
+function iconSetPicker(settings) {
+    const root = document.createElement('div');
+    root.className = 'stqa_icon_picker';
+    root.innerHTML = `
+        <div class="stqa_icon_line interactable" role="button" tabindex="0" aria-expanded="false"><span>아이콘</span><b></b><div></div><i class="fa-solid fa-chevron-down"></i></div>
+        <div class="stqa_icon_body" hidden><div class="stqa_icon_targets"></div><div class="stqa_icon_sets"></div></div>`;
+    const line = root.querySelector('.stqa_icon_line');
+    const body = root.querySelector('.stqa_icon_body');
+    const targets = root.querySelector('.stqa_icon_targets');
+    const sets = root.querySelector('.stqa_icon_sets');
+    let target = null;
+    const iconOf = (name, set) => {
+        const icon = document.createElement('i');
+        icon.className = `fa-solid ${DRAWN_BUTTONS.find(([key]) => key === name)[1]}`;
+        dressIcon(icon, name, set);
+        return icon;
+    };
+    const tapped = (element, label, chosen, onTap) => {
+        element.classList.add('interactable');
+        element.tabIndex = 0;
+        element.title = label;
+        element.setAttribute('role', 'radio');
+        element.setAttribute('aria-checked', String(chosen));
+        element.addEventListener('click', onTap);
+        return element;
+    };
+    const draw = () => {
+        const picks = settings.shortcutIconPicks ??= {};
+        const mixed = Object.keys(picks).length > 0;
+        line.querySelector('b').textContent = (ICON_SETS.find(set => set.value === settings.shortcutIcons)?.label ?? '') + (mixed ? ' + 개별' : '');
+        line.querySelector('div').replaceChildren(...SAMPLES.map(name => iconOf(name, setOf(name))));
+        const all = document.createElement('span');
+        all.textContent = '전체';
+        targets.replaceChildren(
+            tapped(all, '전체', !target, () => { target = null; draw(); }),
+            ...DRAWN_BUTTONS.map(([name, , label]) => {
+                const button = document.createElement('span');
+                button.append(iconOf(name, setOf(name)));
+                return tapped(button, label, target === name, () => { target = name; draw(); });
+            }),
+        );
+        const chosen = target ? setOf(target) : mixed ? null : settings.shortcutIcons;
+        sets.classList.toggle('stqa_icon_single', Boolean(target));
+        sets.replaceChildren(...ICON_SETS.map(({ value, label }) => {
+            const tile = document.createElement('div');
+            tile.className = 'stqa_icon_set';
+            const icons = document.createElement('div');
+            icons.append(...(target ? [target] : SAMPLES).map(name => iconOf(name, value)));
+            const name = document.createElement('span');
+            name.textContent = label;
+            tile.append(icons, name);
+            return tapped(tile, label, value === chosen, () => {
+                if (!target) {
+                    settings.shortcutIcons = value;
+                    settings.shortcutIconPicks = {};
+                } else if (value === settings.shortcutIcons) {
+                    delete settings.shortcutIconPicks[target];
+                } else {
+                    settings.shortcutIconPicks[target] = value;
+                }
+                saveSettings();
+                draw();
+                applyFloatingSettings();
+                applyPromptSwitch();
+            });
+        }));
+    };
+    line.addEventListener('click', () => {
+        body.hidden = !body.hidden;
+        line.setAttribute('aria-expanded', String(!body.hidden));
+    });
+    draw();
+    return root;
 }
 
 /** Controls that belong to a feature: shown under it. */
@@ -726,7 +784,7 @@ function extrasFor(key) {
             saveSettings();
             applyFloatingSettings();
         });
-        extra.append(iconSetTiles(settings));
+        extra.append(iconSetPicker(settings));
         const chips = document.createElement('div');
         chips.className = 'stqa_chips';
         // Menu items' names and icons come from other extensions: set as text and classes, not markup

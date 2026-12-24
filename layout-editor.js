@@ -77,10 +77,12 @@ export function enableDragging(listElement, onReorder, lists = () => [listElemen
         placing = null;
     };
     /** The picked row put in `row`'s place (after it when coming from above), or at `target`'s end. */
-    const place = (target, row) => {
+    const place = (target, row, y = 0) => {
         if (row) {
             const rows = rowsOf(target);
-            const below = rows.indexOf(picked) !== -1 && rows.indexOf(picked) < rows.indexOf(row);
+            // (From another list: by the half of the row that is tapped)
+            const box = row.getBoundingClientRect();
+            const below = rows.includes(picked) ? rows.indexOf(picked) < rows.indexOf(row) : y > box.top + box.height / 2;
             below ? row.after(picked) : row.before(picked);
         } else {
             target.append(picked);
@@ -110,7 +112,7 @@ export function enableDragging(listElement, onReorder, lists = () => [listElemen
             letGo();
             return;
         }
-        place(target, row && target.contains(row) ? row : null);
+        place(target, row && target.contains(row) ? row : null, event.clientY);
     };
 
     listElement.addEventListener('pointerdown', (event) => {
@@ -178,7 +180,7 @@ export function enableDragging(listElement, onReorder, lists = () => [listElemen
             // Another row picked already (in a list it may come from): it goes here
             if (picked?.isConnected && lists().some(list => list.contains(picked))) {
                 const target = lists().find(list => list.contains(row));
-                target && place(target, row);
+                target && place(target, row, startY);
                 return;
             }
             letGo();

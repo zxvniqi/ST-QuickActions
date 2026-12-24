@@ -131,6 +131,8 @@ const defaultSettings = Object.freeze({
     floatingLayout: 'input',
     // The icons of the shortcuts and the prompt switch: a set of shortcut-icons.js
     shortcutIcons: 'basic',
+    // Buttons with an icon from another set than that ({ trash: 'cats', … })
+    shortcutIconPicks: {},
     // Quick Reply bar: arrow | handle | sets (how it opens); folded by the arrow
     qrMode: 'arrow',
     qrCollapsed: false,

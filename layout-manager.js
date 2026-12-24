@@ -298,6 +298,18 @@ function childKeys(container) {
 }
 
 /**
+ * A side of the input bar as it looks when nothing is arranged: ST gives some of its buttons a CSS
+ * order (☰ and the wand come after a button without one), so this is not the order they are in.
+ */
+function shownKeys(container) {
+    const keys = childKeys(container);
+    const children = [...container?.children ?? []];
+    // (Themes animate everything, order too: read with that off)
+    const place = withoutTransitions(() => withoutOwnRules(() => new Map(children.map(child => [keyOf(child, false), Number(getComputedStyle(child).order) || 0]))));
+    return keys.map((key, index) => ({ key, index })).sort((a, b) => place.get(a.key) - place.get(b.key) || a.index - b.index).map(entry => entry.key);
+}
+
+/**
  * Rules for one container. Block containers (the panel columns, the ≡ menu) become a column
  * flexbox only while reordered. `> *` on each item also reaches the real items inside the
  * `display: contents` wrappers extensions use (their own children keep their order among
@@ -410,6 +422,11 @@ function crossState(area, { always = false } = {}) {
         ...childKeys(container),
         ...loose.filter(item => item.side === side && item.after).map(item => item.key),
     ]);
+    // The same, in the order they show in while a side is not arranged
+    const shown = containers.map((container, side) => {
+        const own = shownKeys(container);
+        return natural[side].map(key => (own.includes(key) ? null : key)).reduce((list, key) => [...list, key ?? own.shift()], []);
+    });
     const homeOf = (key) => {
         const saved = layouts.findIndex(layout => layout.order.includes(key));
         return saved === -1 ? natural.findIndex(keys => keys.includes(key)) : saved;
@@ -418,7 +435,7 @@ function crossState(area, { always = false } = {}) {
     // An item on the other side now, or a loose one the user arranged (its place or hiding)
     const moved = ownKeys.some((keys, index) => keys.some(key => homeOf(key) !== index))
         || loose.some(item => layouts.some(layout => layout.order.includes(item.key) || layout.hidden.includes(item.key)));
-    return moved || always ? { selectors, containers, parent, layouts, natural, homeOf, loose } : null;
+    return moved || always ? { selectors, containers, parent, layouts, natural, shown, homeOf, loose } : null;
 }
 
 /** A side's items in their arranged order: its saved order first, then the rest as on the page. */
@@ -909,7 +926,7 @@ export function listItems(selector, { natural = false } = {}) {
         const keys = children.map(element => keyOf(element, false));
         const shown = withoutOwnRules(() => children.map(child => isMeaningful(child) && isDisplayed(child)));
         const moved = crossState(findArea(selector));
-        const full = natural ? state.natural[side] : moved ? crossOrder(state, side) : arrange(order, state.natural[side]);
+        const full = natural ? state.shown[side] : moved ? crossOrder(state, side) : order.length ? arrange(order, state.natural[side]) : state.shown[side];
         entries = full.filter(key => keys.some((other, index) => other === key && shown[index])).map((key, index) => ({
             key,
             element: children.find((child, at) => keys[at] === key && child.id === key && shown[at]) ?? children.find((child, at) => keys[at] === key && shown[at]),
@@ -1040,7 +1057,12 @@ async function loadLayoutFile() {
 
 export function saveLayout(selector, { order, hidden, listed = order }) {
     const natural = listItems(selector, { natural: true }).map(item => item.key);
-    const unchanged = order.length === natural.length && order.every((key, index) => key === natural[index]);
+    // (A side of the input bar: its order is left out only when the markup's and the shown one are
+    // the same, as either may be what an order left out comes to)
+    const cross = crossState(findArea(selector), { always: true });
+    const side = cross?.selectors.indexOf(selector);
+    const plain = !cross || cross.natural[side].join('\n') === cross.shown[side].join('\n');
+    const unchanged = plain && order.length === natural.length && order.every((key, index) => key === natural[index]);
     // Items hidden before that weren't listed this time (not on the page right now) stay hidden.
     // `listed`: every item the window showed (for sides items can move between, both sides'),
     // so one that went to the other side is that side's to hide.

@@ -55,11 +55,9 @@ const cutArrow = p('M15 2.5L28.5 16.5L21.5 17.5L22.5 29L10.5 28L11 18L3.5 17z', 
 const cut = {
     ...ways(cutArrow, p('M4 2.5L28 1.5L28.5 6L4.5 7z', K) + fit(cutArrow, .76, 16, 20)),
     jump: p('M13 2.5L21 3L27 8L29.5 15.5L27 23.5L20.5 28.5L12 29L5.5 24.5L2.5 16.5L5 8z', K) + p('M13 7.5L19.5 7.3L23.5 11.5L23.3 17.5L19 21.5L13 21L9 17L9.2 11.3z', W) + hash(16.2, 14.4, .78, K, 2.7),
-    hide: p('M3.8 7.2L6.7 5.3L12.4 8.9L20 8.6L25.4 4.7L28.3 6.5L29.2 13.5L31.2 20.5L28.5 26L21.7 28.9L10.3 29.1L3.5 26.5L.8 20.7L2.8 13.7z', K)
-        + p('M6 8.6L9.4 10.5L5.4 12.9zM26.2 7.9L22.9 10.2L27 12.3z', W)
-        + p('M5.6 18.5Q8.2 22.3 11 18.7M21 18.6Q23.7 22 26.3 18.2', null, W, 2.4) + p('M13.2 22.3Q14.6 24.6 16 22.5Q17.4 24.6 18.8 22.2', null, W, 1.9),
+    hide: p('M4.3 3.5L12 8.3L20 7.9L27.2 2.8L29.3 14.5L28.6 22.7L23 28L9 28.5L3.4 23.3L2.5 15z', K) + p('M6.5 17.5L13 18.1M19 18L25.3 17.2', null, W, 2.3) + p('M14.3 21.7L17.7 21.6L16 23.7z', W),
     names: p('M3.5 6.5L28.5 5.5L29 26.5L3 27.5z', K) + p('M6 9.2L26 8.5L26.3 23.8L5.6 24.7z', W)
-        + p('M7.6 11.5L9 11.3L10.7 12.7L13.6 12.6L15.1 11L16.5 11.2L17.3 17L16.3 20.5L14 21.9L10 22L7.8 20.7L6.9 17.3z', K) + p('M10.3 17v.1M14.1 16.9v.1', null, W, 1.7)
+        + fit(p('M4.3 3.5L12 8.3L20 7.9L27.2 2.8L29.3 14.5L28.6 22.7L23 28L9 28.5L3.4 23.3L2.5 15z', K) + p('M7 17L12.5 18.4M19.5 18.3L25 16.7', null, W, 3.2), .41, 11.8, 16.7)
         + p('M20 13.3L24 13.1M20 17L24 16.8M20 20.6L22.5 20.5', null, K, 1.9),
     trash: p('M6 3L9.5 2.5L18.5 18L15 20.5zM26.5 3L23 2.5L13.5 18L17.2 20.5z', K) + p('M4 20.5L9 18.5L13.5 21L13.5 26.5L9.5 29.5L4.5 28L2.5 24z', K) + p('M28 20.5L23 18.5L18.5 21L18.5 26.5L22.5 29.5L27.5 28L29.5 24z', K) + p('M7 22.3L9.5 21.8L10.7 24.5L8.8 26.5L6.2 25z', W) + p('M25 22.3L22.5 21.8L21.3 24.5L23.2 26.5L25.8 25z', W) + c(16, 16.3, 1.2, W),
     swap: p('M12 2.5L29.5 4.5L27.5 22.5L10.5 20.5z', K) + p('M14.3 5.3L26.7 6.7L25.3 19.7L13 18.3z', W) + p('M14.3 5.3L26.7 6.7L25.3 19.7L13 18.3z', 'url(#stqa_i_dot)') + p('M2.5 11L19 9.5L21 28L4.5 29.5z', K) + p('M11.5 13.2L13.2 17L17.3 17.2L14.3 20L15.5 24.2L11.8 22L8.5 24.5L9.2 20.3L6 17.7L10.2 17z', W),
@@ -85,7 +83,7 @@ const pixel = {
     hide: bits(['', '   ###    ###   ', '  #---#  #---#  ', '  #-+-#  #-+-#  ', '  #-+-#  #-+-#  ', '  #---####---#  ', ' #------------# ', ' #------------# ', '#--------------#', '#--------------#', '#-###------###-#', '#--------------#', '#-++---##---++-#', ' #------------# ', ' ##----------## ', '   ##########   ']),
     names: bits(['', '      ####      ', '      #--#      ', '################', '#--------------#', '#---##---------#', '#--####--#####-#', '#--####--------#', '#---##---####--#', '#--####--------#', '#-######-#####-#', '#-######-------#', '#++++++++++++++#', '################']),
     trash: bits(['', '      ####      ', '  ############  ', '  #----------#  ', '  ############  ', '   #--------#   ', '   #-#-##-#+#   ', '   #-#-##-#+#   ', '   #-#-##-#+#   ', '   #-#-##-#+#   ', '   #-#-##-#+#   ', '   #-#-##-#+#   ', '   #------++#   ', '   ##########   ']),
-    swap: bits(['', '    ############', '    #++++++++++#', '    #++++++++++#', '############+++#', '#----------#+++#', '#--##--##--#+++#', '#-########-#+++#', '#-########-#+++#', '#-########-#+++#', '#--######--#+++#', '#---####---#####', '#----##----#', '#----------#', '############']),
+    swap: bits(['      ###   ###','     #---# #---#','     #----#---+#','     #-------++#','     #------+++#','      #----+++#',' ###   ###-++#','##-## #####-#','#--########-','###########','###########',' #########','  #######','   #####','    ###','     #']),
     more: bits(['', '', '', '', '', '', ' ##    ##    ##', '#--#  #--#  #--#', '#--#  #--#  #--#', ' ##    ##    ##']),
 };
 
@@ -105,8 +103,10 @@ const paw = {
 
 // ---- 고양이 표정
 const Q = '#55504f';
-const head = 'M6.5 6L12.3 9.8Q16 9 19.7 9.8L25.5 6Q28 12 28.5 18.5Q28.3 27 16 27Q3.7 27 3.5 18.5Q4 12 6.5 6Z';
-const cat = (skin, face) => p(head, skin, '#55504f', 1.7) + face;
+// (Angular ears and cheeks; the shade gathers softly inside the outline)
+const head = 'M6.4 4.6L13 7Q16 6.6 19 7L25.6 4.6Q27.2 9 28 13.4Q29.9 16.8 29.6 20.2Q29 27.5 16 27.5T2.4 20.2Q2.1 16.8 4 13.4Q4.8 9 6.4 4.6Z';
+const solid = (d, skin) => p(d, skin) + p(d, 'url(#stqa_i_dim)') + p(d, null, Q, 1.7);
+const cat = (skin, face) => solid(head, skin) + '<path d="M13 8Q10.5 10.2 8 10.3M19 8Q21.5 10.2 24 10.3" fill="none" stroke="#4a3b46" stroke-width="1.3" stroke-linecap="round" opacity=".17"/>' + face;
 const mouth = (y = 20.5) => p(`M13.3 ${y}Q14.6 ${y + 2.2} 16 ${y}Q17.4 ${y + 2.2} 18.7 ${y}`, null, Q, 1.3);
 const cheeks = (y, col = '#ffb3c6') => e(7.2, y, 1.9, 1.2, col) + e(24.8, y, 1.9, 1.2, col);
 const happy = p('M8 18Q9.5 15.3 11 18M21 18Q22.5 15.3 24 18', null, Q, 1.6) + mouth();
@@ -118,9 +118,9 @@ const cats = {
     jump: cat('#fff', c(9.3, 19, 1.7, Q) + c(22.7, 19, 1.7, Q) + e(16, 23, 1.7, 1.9, '#f7a5bb', Q, 1.1)) + c(24, 8, 7, '#ffd873', Q, 1.4) + hash(24, 8, .62, Q, 2.2),
     hide: fit(cat('#fff', p('M7.5 17.5Q9.5 20.3 11.5 17.5M20.5 17.5Q22.5 20.3 24.5 17.5', null, Q, 1.8) + cheeks(21.5) + e(16, 22.3, 1.3, 1.1, Q)), .9, 14.5, 18.3) + p('M22.3 2.2h6.7l-6.7 7h6.7', null, '#fff', 4.6) + p('M22.3 2.2h6.7l-6.7 7h6.7', null, '#7450c8', 2.5),
     names: fit(cat('#fff', happy + cheeks(21)), .8, 16, 12) + r(6, 21.5, 20, 8.5, 2.5, '#ffd9e3', Q, 1.5) + p('M10 25.8h8M21 25.8h1', null, Q, 1.7),
-    trash: cat('url(#stqa_i_red)', p('M6.8 15.5Q8.3 19.3 12.3 18.8M25.2 15.5Q23.7 19.3 19.7 18.8', null, Q, 1.9) + p('M13.7 23.5Q16 21.3 18.3 23.5', null, Q, 1.6)),
+    trash: cat('url(#stqa_i_red)', p('M6.6 15.2L12.6 18.8M25.4 15.2L19.4 18.8', null, Q, 2.1) + p('M13.7 23.5Q16 21.3 18.3 23.5', null, Q, 1.6)),
     swap: fit(cat('#ffdc9a', p('M20.5 17.5h3.5', null, Q, 1.8)), .72, 20.5, 11.5) + fit(cat('#fff', happy), .74, 11.8, 20),
-    more: p('M6.5 4.5L11.5 8H20.5L25.5 4.5Q27.7 8 28.2 11.5Q29.8 13.5 29.8 16.5Q29.8 25.5 16 25.5H12.5L6.8 29.5V24.3Q2.2 22 2.2 16.5Q2.2 13.5 3.8 11.5Q4.3 8 6.5 4.5z', '#fff', Q, 1.7) + c(9.3, 16.7, 2.1, Q) + c(16, 16.7, 2.1, Q) + c(22.7, 16.7, 2.1, Q),
+    more: solid('M6.4 3.6L12.5 6.6H19.5L25.6 3.6Q27.3 7.5 28 11Q29.9 13.5 29.8 16.5Q29.5 25.5 16 25.5H12.5L6.8 29.5V24.3Q2.3 22 2.2 16.5Q2.1 13.5 4 11Q4.7 7.5 6.4 3.6z', '#fff') + c(9.3, 16.7, 2.1, Q) + c(16, 16.7, 2.1, Q) + c(22.7, 16.7, 2.1, Q),
 };
 
 // ---- 하늘 젤리
@@ -152,13 +152,17 @@ const DEFS = `<svg id="stqa_icon_defs" width="0" height="0" style="position:abso
     <radialGradient id="stqa_i_j3" cx=".34" cy=".24" r=".95"><stop offset="0" stop-color="#fffbe0"/><stop offset=".5" stop-color="#ffe27a"/><stop offset="1" stop-color="#eab64a"/></radialGradient>
     <linearGradient id="stqa_i_j4" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d3ebfb"/><stop offset="1" stop-color="#79b0e3"/></linearGradient>
     <linearGradient id="stqa_i_red" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f2555a"/><stop offset=".85" stop-color="#ffd9d6"/></linearGradient>
+    <radialGradient id="stqa_i_dim" cx=".5" cy=".45" r=".6"><stop offset=".56" stop-color="#4a3b46" stop-opacity="0"/><stop offset=".8" stop-color="#4a3b46" stop-opacity=".13"/><stop offset="1" stop-color="#4a3b46" stop-opacity=".48"/></radialGradient>
 </defs></svg>`;
 
 /** What a button's key in the shortcuts is called in the sets. */
 const NAMED = Object.freeze({ deleteLast: 'trash', hideRange: 'hide', sharedPrompts: 'swap', toggle: 'more' });
 
+/** The set a button's icon is from: its own choice, else the one chosen for all. */
+export const setOf = key => getSettings().shortcutIconPicks?.[NAMED[key] ?? key] ?? getSettings().shortcutIcons;
+
 /** Puts the chosen set's picture on a button (or takes it off again: the plain set keeps the button's own icon). */
-export function dressIcon(element, key, set = getSettings().shortcutIcons) {
+export function dressIcon(element, key, set = setOf(key)) {
     if (!element || element.dataset.stqaDrawn === set) {
         return;
     }
@@ -176,12 +180,14 @@ export function matchPaper(colour) {
     // (color(srgb …) counts from 0 to 1)
     const light = (red * .3 + green * .59 + blue * .11) * (String(colour).startsWith('color(') ? 255 : 1) > 140;
     document.documentElement.style.setProperty('--stqa_icon_paper', light ? '#33363a' : '#f8f9f6');
+    // (Black things on a dark bar: a thin light edge around them)
+    document.documentElement.style.setProperty('--stqa_icon_edge', light ? 'drop-shadow(0 0 .7px #dfe3ee) drop-shadow(0 0 .7px #dfe3ee)' : 'none');
 }
 
 /** The picture of a button in a set, or null (the plain set, a button none was drawn for). */
 export function shortcutIcon(set, key) {
     if (set === 'silver' && SILVER.includes(key)) {
-        return `<img class="stqa_drawn_picture" src="${silverAt(key)}" alt="" draggable="false">`;
+        return `<img class="stqa_drawn_picture${key === 'hide' || key === 'swap' ? ' stqa_drawn_black' : ''}" src="${silverAt(key)}" alt="" draggable="false">`;
     }
     const drawing = Object.hasOwn(DRAWN, set) ? DRAWN[set][key] : null;
     if (!drawing) {
