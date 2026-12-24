@@ -1,16 +1,17 @@
-// A chat's own picture for its character: several kept per chat (slots), one of them shown, or the
-// card's own. Picked in ST's zoomed picture (a tap on the character's picture in a message): a row
+// A chat's own picture for its character: the pictures (slots) are kept per character, all its
+// chats sharing them, and each chat shows one of them or the card's own. Picked in ST's zoomed picture (a tap on the character's picture in a message): a row
 // of small pictures under the big one. The messages themselves are not touched: the picture is
 // drawn over the card's by CSS, so switching this off shows the card's again.
-import { MODULE, isOn } from './settings.js';
+import { MODULE, getSettings, isOn } from './settings.js';
 import { atStartScreen, isGenerating } from './util.js';
 
 const TITLE = '편의성 모음';
-// In the chat's metadata: { list: [picture, …], on: index (-1: the card's own) }
+// In the chat's metadata: { shared: true, on: picture ('': the card's own) }. Before the slots were
+// shared: { list: [picture, …], on: index (-1: the card's own) }
 const KEY = 'stqa_chat_photos';
 // One picture, as it was kept before there were slots
 const OLD_KEY = 'stqa_chat_photo';
-const MAX_SLOTS = 8;
+const MAX_SLOTS = 20;
 const MAX_SIDE = 768;
 const BAR_CLASS = 'stqa_photo_bar';
 const ctx = () => SillyTavern.getContext();
@@ -20,22 +21,34 @@ const isPicture = value => typeof value === 'string'
 
 let dispose = null;
 
+const avatarNow = () => ctx().characters[ctx().characterId]?.avatar;
+
+/** The open character's pictures and which one this chat shows (-1: the card's own). */
 function stateOf(metadata) {
-    const kept = metadata?.[KEY];
-    if (kept && Array.isArray(kept.list)) {
-        const list = kept.list.filter(isPicture);
-        return { list, on: Number.isInteger(kept.on) && kept.on >= 0 && kept.on < list.length ? kept.on : -1 };
-    }
-    return isPicture(metadata?.[OLD_KEY]) ? { list: [metadata[OLD_KEY]], on: 0 } : { list: [], on: -1 };
+    const list = (getSettings().photoSlots?.[avatarNow()] ?? []).filter(isPicture);
+    return { list, on: list.indexOf(metadata?.[KEY]?.on) };
 }
 
-function keep(metadata, state) {
-    delete metadata[OLD_KEY];
-    if (state.list.length) {
-        metadata[KEY] = { list: state.list, on: state.on };
-    } else {
-        delete metadata[KEY];
+function keepList(avatar, list) {
+    const all = (getSettings().photoSlots ??= {});
+    list.length ? (all[avatar] = list) : delete all[avatar];
+    ctx().saveSettingsDebounced();
+}
+
+/** A chat from before the slots were shared: its pictures join the character's, once. */
+function shareOld(metadata) {
+    const kept = metadata?.[KEY];
+    const old = Array.isArray(kept?.list) ? kept : isPicture(metadata?.[OLD_KEY]) ? { list: [metadata[OLD_KEY]], on: 0 } : null;
+    const avatar = avatarNow();
+    if (!old || kept?.shared || !avatar) {
+        return;
     }
+    const { list } = stateOf(metadata);
+    const added = old.list.filter(picture => isPicture(picture) && !list.includes(picture));
+    added.length && keepList(avatar, [...list, ...added]);
+    metadata[KEY] = { shared: true, on: old.list[old.on] ?? '' };
+    delete metadata[OLD_KEY];
+    ctx().saveMetadataDebounced?.();
 }
 
 /** The file made small (no side over 768) and put on the server; kept in the chat itself if the server won't take it. */
@@ -93,6 +106,7 @@ export function applyChatPhoto() {
     let looking = 0;
 
     function paint() {
+        valid() && shareOld(ctx().chatMetadata);
         const state = valid() ? stateOf(ctx().chatMetadata) : { list: [], on: -1 };
         const shown = state.list[state.on];
         // Over the pictures of this character's messages only (by name: a hidden message is still its own)
@@ -116,7 +130,7 @@ export function applyChatPhoto() {
         }
     }
 
-    /** The row under the zoomed picture: the card's own, the chat's pictures, + and (for the one shown) a bin. */
+    /** The row under the zoomed picture: the card's own, the character's pictures, + and (for the one shown) a bin. */
     function mount(zoom, original) {
         const metadata = ctx().chatMetadata;
         const chatId = ctx().getCurrentChatId();
@@ -128,24 +142,40 @@ export function applyChatPhoto() {
         input.accept = 'image/png,image/jpeg,image/webp,image/gif';
         zoom.classList.add('stqa_photo_zoom');
 
-        async function change(next, undoable) {
-            if (!same() || saving || isGenerating()) {
-                toastr.info(isGenerating() ? '답변 생성 중에는 바꿀 수 없습니다.' : '채팅이 바뀌었습니다.', TITLE);
+        const free = () => {
+            if (same() && !saving && !isGenerating()) {
+                return true;
+            }
+            toastr.info(isGenerating() ? '답변 생성 중에는 바꿀 수 없습니다.' : '채팅이 바뀌었습니다.', TITLE);
+            return false;
+        };
+
+        /** What this chat shows ('': the card's own), and the character's pictures where they change. */
+        async function change(picture, list = null) {
+            if (!free()) {
                 return;
             }
             saving = true;
-            const before = stateOf(metadata);
-            keep(metadata, next);
+            list && keepList(avatarNow(), list);
+            metadata[KEY] = { shared: true, on: picture };
             paint();
             draw();
             try {
                 await ctx().saveMetadata();
-                undoable && toastr.success('사진을 지웠습니다. 이 알림을 누르면 되돌립니다.', TITLE, {
-                    onclick: () => same() && change(before, false),
-                });
             } finally {
                 saving = false;
             }
+        }
+
+        async function removeShown() {
+            const { list, on } = stateOf(metadata);
+            const picture = list[on];
+            if (!picture || !free()) {
+                return;
+            }
+            const yes = await ctx().Popup.show.confirm('사진 삭제', '이 캐릭터의 모든 채팅에서 이 사진을 지웁니다.', { okButton: '삭제', cancelButton: '취소' });
+            // (Looked at again: the chat may have changed while the question was up)
+            yes && await change('', same() ? stateOf(metadata).list.filter(other => other !== picture) : null);
         }
 
         function thumb(picture, index, state) {
@@ -155,7 +185,7 @@ export function applyChatPhoto() {
             button.title = index < 0 ? '원래 프사' : `사진 ${index + 1}`;
             button.setAttribute('aria-pressed', String(state.on === index));
             button.style.backgroundImage = index < 0 ? `url("${picture}")` : cssUrl(picture);
-            button.onclick = () => state.on !== index && change({ list: state.list, on: index }, false);
+            button.onclick = () => state.on !== index && change(index < 0 ? '' : picture);
             return button;
         }
 
@@ -172,10 +202,7 @@ export function applyChatPhoto() {
             remove.className = 'stqa_photo_tool fa-solid fa-trash';
             remove.title = '이 사진 지우기';
             remove.hidden = state.on < 0;
-            remove.onclick = () => {
-                const now = stateOf(metadata);
-                now.on >= 0 && change({ list: now.list.filter((_, index) => index !== now.on), on: -1 }, true);
-            };
+            remove.onclick = () => removeShown().catch(error => console.error(`[${MODULE}] Chat picture not removed`, error));
             const slots = document.createElement('div');
             slots.className = 'stqa_photo_slots';
             slots.append(thumb(original, -1, state), ...state.list.map((picture, index) => thumb(picture, index, state)), add);
@@ -190,8 +217,7 @@ export function applyChatPhoto() {
             }
             try {
                 const picture = await pictureFrom(file);
-                const state = stateOf(metadata);
-                await change({ list: [...state.list, picture], on: state.list.length }, false);
+                await change(picture, same() ? [...stateOf(metadata).list, picture] : null);
             } catch (error) {
                 console.error(`[${MODULE}] Chat picture failed`, error);
                 toastr.error('사진을 넣지 못했습니다.', TITLE);
@@ -236,13 +262,28 @@ export function applyChatPhoto() {
         paint();
     }
 
+    // The slots follow a character given another file name, and go with one deleted
+    function onRenamed(old, renamed) {
+        const list = getSettings().photoSlots?.[old];
+        if (list && renamed && old !== renamed) {
+            keepList(old, []);
+            keepList(renamed, list);
+            paint();
+        }
+    }
+    const onDeleted = data => getSettings().photoSlots?.[data?.character?.avatar] && keepList(data.character.avatar, []);
+
     paint();
     document.addEventListener('click', onAvatar, true);
+    eventTypes.CHARACTER_RENAMED && eventSource.on(eventTypes.CHARACTER_RENAMED, onRenamed);
+    eventSource.on(eventTypes.CHARACTER_DELETED, onDeleted);
     eventSource.on(eventTypes.CHAT_CHANGED, onChat);
     dispose = () => {
         clearBars();
         document.removeEventListener('click', onAvatar, true);
         eventSource.removeListener(eventTypes.CHAT_CHANGED, onChat);
+        eventTypes.CHARACTER_RENAMED && eventSource.removeListener(eventTypes.CHARACTER_RENAMED, onRenamed);
+        eventSource.removeListener(eventTypes.CHARACTER_DELETED, onDeleted);
         style.remove();
         dispose = null;
     };

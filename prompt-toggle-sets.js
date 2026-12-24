@@ -254,7 +254,7 @@ export function quickSwitches() {
         return [];
     }
     const order = promptOrder();
-    return setsOf(presetName()).map(set => ({ name: set.name, current: isCurrent(set, order), apply: () => applySet(set, true) }));
+    return setsOf(presetName()).map(set => ({ name: set.name, current: isCurrent(set, order), apply: () => applySet(set) }));
 }
 
 export function applyToggleSets() {
