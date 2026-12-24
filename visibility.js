@@ -99,7 +99,7 @@ export async function openVisibility() {
         const row = document.createElement('div');
         row.className = 'stqa_vis_row';
         row.dataset.id = id;
-        row.innerHTML = '<b></b><div><span></span><p></p></div><div class="stqa_vis_eye"><i class="fa-solid"></i></div><div class="stqa_vis_bin" title="삭제"><i class="fa-solid fa-trash-can"></i></div><div class="stqa_vis_tick"><i></i></div>';
+        row.innerHTML = '<b></b><div><span></span><p></p></div><div class="stqa_vis_eye"><i class="fa-solid"></i></div><div class="stqa_vis_bin" title="삭제"><i class="fa-solid fa-trash-can"></i></div><div class="stqa_vis_tick"><i class="fa-solid fa-check"></i></div>';
         row.querySelector('b').textContent = `#${id}`;
         row.querySelector('span').textContent = message.name ?? '';
         row.querySelector('p').textContent = screenText(message.extra?.display_text ?? message.mes, message.is_user, true).replace(/\s+/g, ' ').slice(0, 160) || '(빈 메시지)';
@@ -113,7 +113,6 @@ export async function openVisibility() {
         row.querySelector('.stqa_vis_eye i').className = `fa-solid ${hidden ? 'fa-eye-slash' : 'fa-eye'}`;
         const on = ticked.has(Number(row.dataset.id));
         row.classList.toggle('stqa_vis_ticked', on);
-        row.querySelector('.stqa_vis_tick i').className = on ? 'fa-solid fa-square-check' : 'fa-regular fa-square';
     }
 
     /** Earlier rows added above those drawn (the list stays where it is). */

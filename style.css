@@ -8488,25 +8488,34 @@ dialog.popup.stqa_ed_dialog {
     color: var(--SmartThemeBlurTintColor);
 }
 
-.stqa_vis_row > .stqa_vis_tick {
+.stqa_vis .stqa_vis_row > div.stqa_vis_tick {
     flex: none;
     display: none;
     place-items: center;
     width: 36px;
     height: 36px;
-    font-size: 1.15em;
+    margin: 0;
     cursor: pointer;
 }
 
+/* The tick's box: a soft square, filled with a tick in it once ticked (no line round it) */
 .stqa_vis_tick i {
-    opacity: .4;
+    display: grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    border-radius: 7px;
+    font-size: 12px;
+    background: color-mix(in srgb, var(--SmartThemeBodyColor) 14%, transparent);
+    color: transparent;
 }
 
 .stqa_vis_ticked .stqa_vis_tick i {
-    opacity: 1;
+    background: var(--SmartThemeBodyColor);
+    color: var(--SmartThemeBlurTintColor);
 }
 
-.stqa_vis_picking .stqa_vis_row > .stqa_vis_tick {
+.stqa_vis.stqa_vis_picking .stqa_vis_row > div.stqa_vis_tick {
     display: grid;
 }
 
