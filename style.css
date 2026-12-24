@@ -9127,7 +9127,10 @@ dialog.popup.stqa_ed_dialog {
 /* Choosing one */
 .stqa_icon_sets {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+    flex: 1 1 100%;
+    width: 100%;
+    box-sizing: border-box;
+    grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
     gap: 6px;
     margin: 8px 0;
 }
