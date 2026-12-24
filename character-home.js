@@ -1,9 +1,9 @@
-// The start screen as a character home: two tabs, the characters (found by name or tag, sorted,
-// as cards or as a list) and the recent chats. It stands in the chat's place while ST shows its
-// start screen; ST's own start screen stays in the page (hidden), and its recent chats are what
-// the second tab lists and opens.
+// The start screen as a character home, on one page: a search, the chats to go on with (cards passed
+// sideways), the favourites, then every character (sorted, filtered, as cards or as a list). It
+// stands in the chat's place while ST shows its start screen; ST's own start screen stays in the page
+// (hidden), and its recent chats are what the first cards and the list of recent chats show and open.
 import { isOn } from './settings.js';
-import { atStartScreen } from './util.js';
+import { atStartScreen, screenText } from './util.js';
 import { isFav, toggleFav, openTagPopup } from './char-list-tools.js';
 import { openChatPicker } from './chat-picker.js';
 import { picture } from './icons.js';
@@ -13,7 +13,7 @@ const ctx = () => SillyTavern.getContext();
 const TITLE = '편의성 모음';
 // Cards drawn at a time: more come as the end of the list scrolls into view
 const STEP = 30;
-// How the home was left (tab, order, cards or list): kept in this browser
+// How the home was left (order, cards or list): kept in this browser
 const VIEW_KEY = 'stqa_home_view';
 // ST's own setting of how many recent chats its start screen keeps (in the account's storage)
 const RECENT_KEY = 'recentChatsSettings';
@@ -28,17 +28,18 @@ const MORE = Object.freeze([
 // Those that open ST's own editor (in its character panel, shown straight away: not its list)
 const EDITORS = Object.freeze(['rm_button_create', 'rm_button_group_chats']);
 let cleanup;
+// The home drawn anew by us while its list of recent chats is open: open on it again
+let reopenRecent = false;
 
 function readView() {
     try {
         const view = JSON.parse(localStorage.getItem(VIEW_KEY) ?? '{}');
         return {
-            tab: view.tab === 'recent' ? 'recent' : 'chars',
             order: ORDERS.some(([id]) => id === view.order) ? view.order : 'recent',
             list: view.list === true,
         };
     } catch {
-        return { tab: 'chars', order: 'recent', list: false };
+        return { order: 'recent', list: false };
     }
 }
 
@@ -89,20 +90,118 @@ const fullPictures = new IntersectionObserver((entries) => {
     }
 }, { rootMargin: '300px' });
 
-function pictureOf(avatar, big) {
+/** A picture as a few colours of its middle (3 : 4), to be told from another. */
+function printOf(img) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 12;
+    canvas.height = 16;
+    const brush = canvas.getContext('2d', { willReadFrequently: true });
+    const { naturalWidth: width, naturalHeight: height } = img;
+    const unit = Math.min(width / 3, height / 4);
+    brush.drawImage(img, (width - unit * 3) / 2, (height - unit * 4) / 2, unit * 3, unit * 4, 0, 0, 12, 16);
+    return brush.getImageData(0, 0, 12, 16).data;
+}
+
+// ST's own picture for a character without one (kept in the card itself, so only its looks tell)
+let blankPrint;
+const blankReady = () => (blankPrint ??= (async () => {
+    const img = new Image();
+    img.src = '/img/ai4.png';
+    await img.decode();
+    return (blankPrint = printOf(img));
+})().catch(() => (blankPrint = [])));
+// Thumbnails looked at already: true for the default picture
+const blanks = new Map();
+
+function isBlank(img, print) {
+    try {
+        const own = printOf(img);
+        return print.length === own.length && own.reduce((sum, value, at) => sum + Math.abs(value - print[at]), 0) / own.length < 10;
+    } catch {
+        return false;
+    }
+}
+
+/** The first letter of a name, for a character without a picture. */
+function letterOf(name) {
+    const letter = document.createElement('span');
+    letter.className = 'stqa_h_letter';
+    letter.textContent = String(name ?? '').match(/[\p{L}\p{N}]/u)?.[0] ?? '';
+    return letter;
+}
+
+/** A character's picture put in its frame. */
+function fillPicture(frame, avatar, name, big) {
+    // (A picture changed in the editor: a new address, or the page keeps the old one)
+    const version = avatar ? pictureVersion(avatar) : '';
+    const address = avatar ? `${ctx().getThumbnailUrl('avatar', avatar)}${version ? `&${version}` : ''}` : '';
+    if (!address || blanks.get(address)) {
+        frame.replaceChildren(letterOf(name));
+        return;
+    }
     const img = new Image();
     img.loading = 'lazy';
     img.decoding = 'async';
     img.alt = '';
-    // (A picture changed in the editor: a new address, or the page keeps the old one)
-    const version = pictureVersion(avatar);
-    img.src = `${ctx().getThumbnailUrl('avatar', avatar)}${version ? `&${version}` : ''}`;
-    img.onerror = () => img.remove();
-    if (big && isOn('hdAvatars')) {
-        img.dataset.full = `/characters/${encodeURIComponent(avatar)}${version ? `?${version}` : ''}`;
-        fullPictures.observe(img);
+    img.onerror = () => img.replaceWith(letterOf(name));
+    img.addEventListener('load', async () => {
+        if (!blanks.has(address)) {
+            // (Known already but for the first pictures: told before this one is painted)
+            blanks.set(address, isBlank(img, Array.isArray(blankPrint) || ArrayBuffer.isView(blankPrint) ? blankPrint : await blankReady()));
+        }
+        if (blanks.get(address)) {
+            img.replaceWith(letterOf(name));
+        } else if (big && isOn('hdAvatars')) {
+            img.dataset.full = `/characters/${encodeURIComponent(avatar)}${version ? `?${version}` : ''}`;
+            fullPictures.observe(img);
+        }
+    }, { once: true });
+    img.src = address;
+    frame.replaceChildren(img);
+}
+
+// A message's first words as the screen shows it, on one line (worked out once for each message)
+const lines = new Map();
+function lineOf(message) {
+    if (!lines.has(message)) {
+        lines.size > 200 && lines.clear();
+        const said = message
+            .replace(/<(think|thinking|thought)\b[^>]*>[\s\S]*?(<\/\1>|$)/gi, '')
+            .replace(/^[\s\S]*?<\/think(ing)?>/i, '');
+        lines.set(message, screenText(said, false, true)
+            .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
+            .replace(/^\s*(#{1,6}|>|[-*_]{3,})\s*/gm, '')
+            .replace(/[*~`]+/g, '')
+            .replace(/\s+/g, ' ').trim().slice(0, 140));
     }
-    return img;
+    return lines.get(message);
+}
+
+/** How long ago, from ST's own words for the time (another language's: its short date as it is). */
+function agoOf(long, short) {
+    const found = String(long ?? '').match(/(\d{4})\D+(\d{1,2})\D+(\d{1,2})\D*?(오전|오후)?\s*(\d{1,2}):(\d{2})/);
+    if (!found) {
+        return short;
+    }
+    const [, year, month, day, half, hour, minute] = found;
+    const hours = half ? (Number(hour) % 12) + (half === '오후' ? 12 : 0) : Number(hour);
+    const then = new Date(Number(year), Number(month) - 1, Number(day), hours, Number(minute));
+    const now = new Date();
+    const minutes = Math.floor((now - then) / 60000);
+    const days = Math.round((new Date(now.getFullYear(), now.getMonth(), now.getDate()) - new Date(then.getFullYear(), then.getMonth(), then.getDate())) / 86400000);
+    if (minutes < 1) {
+        return '방금';
+    }
+    if (minutes < 60) {
+        return `${minutes}분 전`;
+    }
+    if (days < 1) {
+        return `${Math.floor(minutes / 60)}시간 전`;
+    }
+    if (days < 7) {
+        return days === 1 ? '어제' : `${days}일 전`;
+    }
+    return then.getFullYear() === now.getFullYear() ? `${month}월 ${day}일` : `${year}. ${month}. ${day}.`;
 }
 
 function build(chat) {
@@ -110,28 +209,33 @@ function build(chat) {
     const root = document.createElement('section');
     root.id = 'stqa_home';
     root.innerHTML = `
-        <div class="stqa_h_top">
-            <div class="stqa_h_tabs" role="tablist">
-                <button type="button" role="tab" data-tab="chars">캐릭터 <small></small></button>
-                <button type="button" role="tab" data-tab="recent">최근 채팅</button>
-            </div>
-        </div>
-        <div class="stqa_h_more" hidden></div>
         <div class="stqa_h_pane" data-pane="chars">
-            <div class="stqa_h_search">
-                <label>${picture('search')}<input type="search" placeholder="이름, 태그" aria-label="이름, 태그로 찾기"></label>
-                <label class="stqa_h_select">${picture('sort')}<span></span>${picture('down')}<select aria-label="정렬"></select></label>
+            <div class="stqa_h_head">
+                <label class="stqa_h_find">${picture('search')}<input type="search" placeholder="이름, 태그" aria-label="이름, 태그로 찾기"></label>
             </div>
-            <div class="stqa_h_filters"></div>
+            <div class="stqa_h_more" hidden></div>
+            <div class="stqa_h_go" hidden></div>
+            <div class="stqa_h_favs" hidden></div>
+            <div class="stqa_h_line">
+                <div class="stqa_h_title"><span></span><small></small></div>
+                <label class="stqa_h_select"><span></span>${picture('down')}<select aria-label="정렬"></select></label>
+                <label class="stqa_h_select stqa_h_sieve" title="걸러 보기">${picture('tag')}<select aria-label="걸러 보기"></select></label>
+            </div>
             <div class="stqa_h_cards"></div>
             <div class="stqa_h_end"></div>
         </div>
-        <div class="stqa_h_pane" data-pane="recent"><div class="stqa_h_chats"></div></div>`;
+        <div class="stqa_h_pane" data-pane="recent" hidden>
+            <div class="stqa_h_line"><div class="stqa_h_title"><span>최근 채팅</span></div></div>
+            <div class="stqa_h_chats"></div>
+        </div>`;
     const find = selector => root.querySelector(selector);
     const search = find('input');
-    const order = find('.stqa_h_search select');
+    const line = find('.stqa_h_line');
+    const order = line.querySelector('select');
+    const sieve = find('.stqa_h_sieve select');
+    const go = find('.stqa_h_go');
+    const favs = find('.stqa_h_favs');
     const cards = find('.stqa_h_cards');
-    const filters = find('.stqa_h_filters');
     const more = find('.stqa_h_more');
     const end = find('.stqa_h_end');
     const chats = find('.stqa_h_chats');
@@ -143,14 +247,18 @@ function build(chat) {
 
     const save = () => localStorage.setItem(VIEW_KEY, JSON.stringify(view));
 
-    // --- top: tabs, layout, more
-    const layout = iconButton('list', '목록으로 보기');
+    // --- more: what is not needed every time
     const pick = iconButton('checkbox', '여러 개 고르기');
     const extra = iconButton('dots', '캐릭터 관리');
+    const back = iconButton('left', '돌아가기');
+    pick.className = extra.className = back.className = 'stqa_h_icon';
     const amountBox = document.createElement('label');
     amountBox.className = 'stqa_h_select';
-    amountBox.innerHTML = `${picture('list')}<span></span>${picture('down')}<select aria-label="보일 개수"></select>`;
-    find('.stqa_h_top').append(pick, layout, amountBox, extra);
+    amountBox.innerHTML = `<span></span>${picture('down')}<select aria-label="보일 개수"></select>`;
+    find('.stqa_h_head').append(extra);
+    line.append(pick);
+    find('[data-pane="recent"] .stqa_h_line').prepend(back);
+    find('[data-pane="recent"] .stqa_h_line').append(amountBox);
     extra.onclick = () => {
         more.hidden = !more.hidden;
         extra.setAttribute('aria-expanded', String(!more.hidden));
@@ -166,12 +274,21 @@ function build(chat) {
         };
         more.append(button);
     }
-    // What ST's character list did besides: several characters at once, and the tags themselves
+    // What ST's character list did besides: several characters at once, and the tags themselves; the
+    // recent chats as a list; cards or a list
+    let layout;
     for (const [icon, label, run] of [
         ['checklist', '일괄 편집', () => setPicking(true)],
         ['tag', '태그 관리', async () => {
             await openTagPopup([]);
             update(true);
+        }],
+        ['clock', '최근 채팅', () => showPane('recent')],
+        ['list', '목록으로 보기', () => {
+            view.list = !view.list;
+            save();
+            showLayout();
+            update();
         }],
     ]) {
         const button = iconButton(icon, label, label);
@@ -180,40 +297,25 @@ function build(chat) {
             Promise.resolve(run()).catch(error => console.error('[st_quick_actions] Character home menu failed', error));
         };
         more.append(button);
+        layout = button;
     }
     function showLayout() {
         cards.classList.toggle('stqa_h_list', view.list);
-        layout.innerHTML = picture(view.list ? 'grid' : 'list');
         layout.title = view.list ? '카드로 보기' : '목록으로 보기';
         layout.setAttribute('aria-label', layout.title);
+        layout.innerHTML = `${picture(view.list ? 'grid' : 'list')}<span>${layout.title}</span>`;
     }
-    layout.onclick = () => {
-        view.list = !view.list;
-        save();
-        showLayout();
-        update();
-    };
-    function showTab() {
-        for (const tab of root.querySelectorAll('[data-tab]')) {
-            tab.setAttribute('aria-selected', String(tab.dataset.tab === view.tab));
-        }
+    let shownPane = 'chars';
+    function showPane(name) {
+        shownPane = name;
         for (const pane of root.querySelectorAll('[data-pane]')) {
-            pane.hidden = pane.dataset.pane !== view.tab;
+            pane.hidden = pane.dataset.pane !== name;
         }
-        layout.hidden = pick.hidden = view.tab !== 'chars';
-        amountBox.hidden = view.tab !== 'recent';
-        view.tab === 'chars' || setPicking(false);
-        view.tab === 'recent' && drawRecent();
+        name === 'chars' || setPicking(false);
+        drawRecent();
         root.scrollTop = 0;
     }
-    find('.stqa_h_tabs').onclick = (event) => {
-        const tab = event.target.closest('[data-tab]');
-        if (tab) {
-            view.tab = tab.dataset.tab;
-            save();
-            showTab();
-        }
-    };
+    back.onclick = () => showPane('chars');
 
     // --- several characters picked (a tap on a card ticks it): starred, tagged, edited, deleted
     let picking = false;
@@ -289,32 +391,54 @@ function build(chat) {
     pick.onclick = () => setPicking(!picking);
 
     // --- characters
-    let mode = 'all';
-    let tag = '';
+    // What is shown: 'all', 'fav', 'group', or 'tag:' and a tag's id
+    let filter = 'all';
     let entries = [];
     let drawn = 0;
     const ranks = new Map();
-    const modes = [['all', 'grid', '전체'], ['fav', 'star', '즐겨찾기'], ['group', 'group', '그룹']].map(([id, icon, name]) => {
-        const button = iconButton(icon, name, name);
-        button.onclick = () => {
-            mode = id;
-            tag = '';
-            update();
-        };
-        filters.append(button);
-        return [id, button];
-    });
-    const tagMenu = document.createElement('select');
-    tagMenu.setAttribute('aria-label', '태그로 거르기');
-    const tagBox = document.createElement('label');
-    tagBox.className = 'stqa_h_select';
-    tagBox.innerHTML = `${picture('tag')}<span></span>${picture('down')}`;
-    tagBox.append(tagMenu);
-    filters.append(tagBox);
-    tagMenu.onchange = () => {
-        tag = tagMenu.value;
+    sieve.onchange = () => {
+        filter = sieve.value;
         update();
     };
+
+    /** A character (its chats to pick from, where that is on) or a group opened. */
+    async function openItem(item, group) {
+        const context = ctx();
+        if (group) {
+            await context.openGroupChat(item.id);
+            return;
+        }
+        const id = context.characters.findIndex(character => character.avatar === item.avatar);
+        if (id < 0) {
+            update();
+        } else if (isOn('chatPicker')) {
+            await openChatPicker(id);
+        } else {
+            await context.selectCharacterById(id);
+        }
+    }
+
+    // The favourites in a row, the ones talked to last first
+    let favsDrawn = null;
+    function drawFavs(hidden) {
+        const list = ctx().characters.filter(isFav).sort((a, b) => Number(b.date_last_chat || 0) - Number(a.date_last_chat || 0));
+        favs.hidden = hidden || !list.length;
+        const drawing = JSON.stringify(list.map(item => [item.avatar, item.name, pictureVersion(item.avatar)]));
+        if (drawing === favsDrawn) {
+            return;
+        }
+        favsDrawn = drawing;
+        favs.replaceChildren(...list.map((item) => {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.title = item.name;
+            button.innerHTML = '<span class="stqa_h_pic"></span><span></span>';
+            fillPicture(button.firstChild, item.avatar, item.name, true);
+            button.lastChild.textContent = item.name;
+            button.onclick = () => openItem(item, false);
+            return button;
+        }));
+    }
 
     function card(entry) {
         const { item, group, labels } = entry;
@@ -330,9 +454,9 @@ function build(chat) {
         const frame = document.createElement('span');
         frame.className = 'stqa_h_pic';
         const avatar = group ? item.members[0] : item.avatar;
-        avatar && frame.append(pictureOf(avatar, !view.list));
-        // The picture is the card, the name under it; at the picture's corner one small button
-        // that unfolds, where it is, into star, tag and edit (a list row shows the three as they are)
+        fillPicture(frame, avatar, item.name, !view.list);
+        // The picture is the card, the name under it; beside the name one small button that unfolds,
+        // over the picture's corner, star, tag and edit (a list row shows the three as they are)
         open.append(frame);
         const shot = document.createElement('div');
         shot.className = 'stqa_h_shot';
@@ -352,7 +476,6 @@ function build(chat) {
             }
         };
         open.onclick = async () => {
-            const context = ctx();
             if (picking) {
                 if (uid) {
                     picked.has(uid) ? picked.delete(uid) : picked.add(uid);
@@ -361,18 +484,7 @@ function build(chat) {
                 }
                 return;
             }
-            if (group) {
-                await context.openGroupChat(item.id);
-                return;
-            }
-            const id = context.characters.findIndex(character => character.avatar === item.avatar);
-            if (id < 0) {
-                update();
-            } else if (isOn('chatPicker')) {
-                await openChatPicker(id);
-            } else {
-                await context.selectCharacterById(id);
-            }
+            await openItem(item, group);
         };
         tile.append(shot, foot);
         if (!group) {
@@ -384,7 +496,14 @@ function build(chat) {
                 await toggleFav(item);
                 star.disabled = false;
                 star.setAttribute('aria-pressed', String(isFav(item)));
-                mode === 'fav' && update(true);
+                if (filter === 'fav') {
+                    update(true);
+                    return;
+                }
+                // (The row of favourites come or gone above: the cards stay where they are)
+                const before = cards.offsetTop;
+                drawFavs(picking || Boolean(search.value.trim()));
+                root.scrollTop += cards.offsetTop - before;
             };
             const edit = iconButton('tag', '태그');
             edit.className = 'stqa_h_tag';
@@ -404,10 +523,12 @@ function build(chat) {
             const more = iconButton('vdots', '즐겨찾기 · 태그 · 편집');
             more.className = 'stqa_h_more_button';
             more.onclick = () => {
-                cards.querySelectorAll('.stqa_h_tooling').forEach(other => other.classList.remove('stqa_h_tooling'));
-                tile.classList.add('stqa_h_tooling');
+                const open = tile.classList.contains('stqa_h_tooling');
+                foldTools();
+                tile.classList.toggle('stqa_h_tooling', !open);
             };
-            shot.append(more, tools);
+            shot.append(tools);
+            foot.append(more);
         }
         return tile;
     }
@@ -434,16 +555,27 @@ function build(chat) {
         const shown = keep === true ? Math.max(drawn, STEP) : STEP;
         const { characters, groups = [], tagMap = {}, tags = [] } = ctx();
         const names = new Map(tags.map(one => [String(one.id), one.name]));
-        tagMenu.replaceChildren(new Option('태그', ''), ...tags.map(one => new Option(one.name, one.id)));
-        tagMenu.value = tag;
-        tagBox.classList.toggle('stqa_h_picked', Boolean(tag));
-        showChoice(tagMenu);
-        modes.forEach(([id, button]) => button.setAttribute('aria-pressed', String(id === mode)));
+        const tagged = document.createElement('optgroup');
+        tagged.label = '태그';
+        tagged.append(...tags.map(one => new Option(one.name, `tag:${one.id}`)));
+        sieve.replaceChildren(new Option('전체', 'all'), new Option('즐겨찾기', 'fav'), new Option('그룹', 'group'), ...(tags.length ? [tagged] : []));
+        sieve.value = filter;
+        if (!sieve.selectedOptions.length) {
+            // (The tag is gone)
+            sieve.value = filter = 'all';
+        }
+        sieve.parentElement.classList.toggle('stqa_h_picked', filter !== 'all');
+        const tag = filter.startsWith('tag:') ? filter.slice(4) : '';
         const query = search.value.trim().toLowerCase();
-        const group = mode === 'group';
+        const group = filter === 'group';
+        // Searching or picking: the characters alone (those in view staying where they are)
+        const before = cards.offsetTop;
+        go.hidden = Boolean(query) || picking || !go.children.length;
+        drawFavs(Boolean(query) || picking);
+        const moved = cards.offsetTop - before;
         entries = [];
         for (const item of group ? groups : characters) {
-            if (mode === 'fav' && !isFav(item)) {
+            if (filter === 'fav' && !isFav(item)) {
                 continue;
             }
             const uid = group ? item.id : item.avatar;
@@ -471,7 +603,8 @@ function build(chat) {
             const field = view.order === 'size' ? 'chat_size' : 'date_last_chat';
             return Number(b.item[field] || 0) - Number(a.item[field] || 0);
         });
-        find('[data-tab="chars"] small').textContent = characters.length;
+        line.querySelector('.stqa_h_title span').textContent = sieve.selectedOptions[0].textContent;
+        line.querySelector('.stqa_h_title small').textContent = entries.length;
         // (Characters gone meanwhile are no longer picked)
         for (const avatar of [...picked]) {
             characters.some(character => character.avatar === avatar) || picked.delete(avatar);
@@ -484,7 +617,8 @@ function build(chat) {
         } else {
             cards.textContent = '없음';
         }
-        root.scrollTop = keep === true ? top : 0;
+        // (Sorted or filtered further down: from the first of them, not from the top of the page)
+        root.scrollTop = keep === true ? top + moved : query ? 0 : Math.min(top, Math.max(0, cards.offsetTop - line.offsetHeight));
     }
     search.oninput = () => update();
     order.onchange = () => {
@@ -515,43 +649,98 @@ function build(chat) {
         ctx().accountStorage?.setItem(RECENT_KEY, JSON.stringify({ maxDisplayed: max, collapsedDisplayed: Math.min(max, parseInt(kept.collapsedDisplayed) || 3) }));
         try {
             const screen = await import('../../../welcome-screen.js');
+            reopenRecent = true;
             atStartScreen() && await screen.openWelcomeScreen({ force: true, expand: true });
         } catch (error) {
             console.warn('[st_quick_actions] Start screen not drawn anew', error);
             toastr.info('새로고침하면 바뀝니다.', TITLE);
+        } finally {
+            reopenRecent = false;
         }
     };
 
+    /** What ST's row says of a chat. */
+    function readRow(row) {
+        const { avatar, group, file } = row.dataset;
+        const members = group ? ctx().groups?.find(one => String(one.id) === group)?.members : null;
+        const [name, , chatName] = row.querySelector('.chatName')?.children ?? [];
+        const date = row.querySelector('.chatDate');
+        return {
+            avatar: avatar || members?.[0],
+            name: name?.textContent.trim() ?? '',
+            chatName: chatName?.textContent.trim() ?? file ?? '',
+            message: row.querySelector('.chatMessage')?.textContent.trim() ?? '',
+            ago: agoOf(date?.title, date?.textContent.trim() ?? ''),
+            count: row.querySelector('.counterBlock')?.textContent.trim() ?? '',
+            // (ST's row pressed, whichever stands for the chat by then)
+            open: () => (row.isConnected ? row : [...chat.querySelectorAll('.welcomePanel .recentChat')]
+                .find(one => one.dataset.file === file && one.dataset.avatar === avatar && one.dataset.group === group))?.click(),
+        };
+    }
+
+    // The chats to go on with, passed sideways
+    let goDrawn = null;
+    let goTimer = 0;
+    function drawGo(list) {
+        const drawing = JSON.stringify(list.map(one => [one.avatar, one.name, one.chatName, one.ago, one.count, one.message.length]));
+        if (drawing !== goDrawn) {
+            goDrawn = drawing;
+            clearTimeout(goTimer);
+            const words = [];
+            go.replaceChildren(...list.map((one) => {
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.title = one.chatName;
+                button.innerHTML = `<span class="stqa_h_pic"></span><span><strong></strong><em></em><small><span></span>${picture('right')}</small></span>`;
+                fillPicture(button.firstChild, one.avatar, one.name, true);
+                button.querySelector('strong').textContent = one.name;
+                button.querySelector('small span').textContent = [one.ago, one.count && `${one.count}개`].filter(Boolean).join(' · ');
+                button.onclick = one.open;
+                words.push(() => (button.querySelector('em').textContent = lineOf(one.message) || one.chatName));
+                return button;
+            }));
+            // (The words of the cards in sight now, the others' one after another: long messages take time)
+            words.splice(0, 2).forEach(write => write());
+            const next = () => {
+                words.shift()?.();
+                words.length && (goTimer = setTimeout(next, 30));
+            };
+            goTimer = setTimeout(next, 200);
+        }
+        go.hidden = !list.length || picking || Boolean(search.value.trim());
+    }
+
     function drawRecent() {
-        const rows = [...chat.querySelectorAll('.welcomePanel .recentChat')];
-        chats.replaceChildren(...rows.map((row) => {
+        const list = [...chat.querySelectorAll('.welcomePanel .recentChat')].map(readRow);
+        drawGo(list);
+        if (shownPane !== 'recent') {
+            return;
+        }
+        chats.replaceChildren(...list.map((one) => {
             const button = document.createElement('button');
             button.type = 'button';
             button.className = 'stqa_h_chat';
             button.innerHTML = '<span class="stqa_h_pic"></span><span><strong></strong><small></small><em></em></span><time></time>';
-            const { avatar, group } = row.dataset;
-            const members = group ? ctx().groups?.find(one => String(one.id) === group)?.members : null;
-            const picture = avatar || members?.[0];
-            picture && button.firstChild.append(pictureOf(picture, false));
-            const [name, , chatName] = row.querySelector('.chatName')?.children ?? [];
-            button.querySelector('strong').textContent = name?.textContent.trim() ?? '';
-            button.querySelector('small').textContent = chatName?.textContent.trim() ?? row.dataset.file ?? '';
-            button.querySelector('em').textContent = row.querySelector('.chatMessage')?.textContent.trim().slice(0, 120) ?? '';
-            button.querySelector('time').textContent = row.querySelector('.chatDate')?.textContent.trim() ?? '';
-            button.onclick = () => row.isConnected && row.click();
+            fillPicture(button.firstChild, one.avatar, one.name, false);
+            button.querySelector('strong').textContent = one.name;
+            button.querySelector('small').textContent = one.chatName;
+            button.querySelector('em').textContent = lineOf(one.message);
+            button.querySelector('time').textContent = one.ago;
+            button.onclick = one.open;
             return button;
         }));
-        rows.length || (chats.textContent = '없음');
+        list.length || (chats.textContent = '없음');
     }
 
     showLayout();
     update();
-    showTab();
+    showPane(reopenRecent ? 'recent' : 'chars');
     const stop = () => {
         pager.disconnect();
+        clearTimeout(goTimer);
         document.removeEventListener('pointerdown', onTouchElsewhere, true);
     };
-    return { root, update, drawRecent: () => view.tab === 'recent' && drawRecent(), stop };
+    return { root, update, drawRecent, stop };
 }
 
 export function applyCharacterHome() {
@@ -566,7 +755,11 @@ export function applyCharacterHome() {
     let home = null;
     let welcome = null;
     // ST's recent chats are filled in a moment after its start screen is drawn
-    const recents = new MutationObserver(() => home?.drawRecent());
+    let waiting = 0;
+    const recents = new MutationObserver(() => {
+        clearTimeout(waiting);
+        waiting = setTimeout(() => home?.drawRecent(), 50);
+    });
     const drop = () => {
         recents.disconnect();
         home?.stop();

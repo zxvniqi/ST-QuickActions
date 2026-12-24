@@ -11,6 +11,8 @@ const PICTURES = Object.freeze({
     sort: `<path ${LINE} d="M4 2.5v11M1.6 11.1L4 13.5l2.4-2.4M9 4h5.5M9 8h4M9 12h2.5"/>`,
     down: `<path ${LINE} d="M3.5 5.8L8 10.3l4.5-4.5"/>`,
     right: `<path ${LINE} d="M5.8 3.5L10.3 8l-4.5 4.5"/>`,
+    left: `<path ${LINE} d="M10.2 3.5L5.7 8l4.5 4.5"/>`,
+    clock: `<circle ${LINE} cx="8" cy="8" r="6.3"/><path ${LINE} d="M8 4.4V8l2.500 1.700"/>`,
     search: `<circle ${LINE} cx="6.8" cy="6.8" r="4.6"/><path ${LINE} d="M10.4 10.4l4 4"/>`,
     list: `<circle cx="2.6" cy="3.5" r="1.2"/><circle cx="2.6" cy="8" r="1.2"/><circle cx="2.6" cy="12.5" r="1.2"/><path ${LINE} d="M6.2 3.5h8.3M6.2 8h8.3M6.2 12.5h8.3"/>`,
     checklist: `<path ${LINE} d="M1.5 4l1.4 1.4L5.4 2.8M1.5 11.2l1.4 1.4L5.4 10M8.3 4.2h6.2M8.3 11.4h6.2"/>`,

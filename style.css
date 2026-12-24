@@ -6153,51 +6153,6 @@ body:not(.stqa_chat_sort_on) .stqa_chat_sort.stqa_world_sort {
     background: var(--SmartThemeBlurTintColor);
 }
 
-#stqa_home .stqa_h_top {
-    position: sticky;
-    top: 0;
-    z-index: 2;
-    display: flex;
-    align-items: center;
-    gap: 2px;
-    padding-top: 4px;
-    background: var(--SmartThemeBlurTintColor);
-    border-bottom: 1px solid var(--stqa-line);
-}
-
-#stqa_home .stqa_h_tabs {
-    display: flex;
-    flex: 1;
-    min-width: 0;
-}
-
-#stqa_home .stqa_h_tabs button {
-    height: 44px;
-    padding: 0 12px;
-    font-size: 1.05em;
-    font-weight: 600;
-    white-space: nowrap;
-    opacity: .5;
-    border-bottom: 2px solid transparent;
-}
-
-#stqa_home .stqa_h_tabs button[aria-selected=true] {
-    opacity: 1;
-    border-bottom-color: var(--SmartThemeBodyColor);
-}
-
-#stqa_home .stqa_h_tabs small {
-    font-weight: normal;
-    opacity: .7;
-}
-
-#stqa_home .stqa_h_top > button {
-    flex: none;
-    width: 40px;
-    height: 40px;
-    border-radius: 8px;
-}
-
 #stqa_home .stqa_h_more {
     display: grid;
     grid-template-columns: repeat(2, 1fr);
@@ -6216,77 +6171,6 @@ body:not(.stqa_chat_sort_on) .stqa_chat_sort.stqa_world_sort {
     padding: 0 8px;
     font-size: .92em;
     white-space: nowrap;
-}
-
-#stqa_home .stqa_h_search {
-    display: flex;
-    gap: 6px;
-    margin: 10px 0 8px;
-}
-
-#stqa_home .stqa_h_search label {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    height: 40px;
-    padding: 0 11px;
-    border: 1px solid var(--stqa-line);
-    border-radius: 10px;
-    background: var(--stqa-tint);
-}
-
-#stqa_home .stqa_h_search input {
-    flex: 1;
-    width: 0;
-    height: 100%;
-}
-
-#stqa_home .stqa_h_search select,
-#stqa_home .stqa_h_filters select {
-    flex: none;
-    height: 40px;
-    padding: 0 8px;
-    border: 1px solid var(--stqa-line);
-    border-radius: 10px;
-    background: var(--stqa-tint);
-    font-size: .9em;
-}
-
-#stqa_home .stqa_h_filters {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    margin-bottom: 12px;
-    overflow-x: auto;
-    scrollbar-width: none;
-}
-
-#stqa_home .stqa_h_filters button {
-    flex: none;
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    height: 34px;
-    padding: 0 12px;
-    border: 1px solid var(--stqa-line);
-    border-radius: 17px;
-    font-size: .88em;
-    white-space: nowrap;
-}
-
-#stqa_home .stqa_h_filters button[aria-pressed=true] {
-    color: var(--SmartThemeBlurTintColor);
-    background: var(--SmartThemeBodyColor);
-    border-color: var(--SmartThemeBodyColor);
-}
-
-#stqa_home .stqa_h_filters select {
-    height: 34px;
-    margin-left: auto;
-    max-width: 34%;
-    border-radius: 17px;
 }
 
 #stqa_home .stqa_h_cards {
@@ -6646,10 +6530,6 @@ body:not(.stqa_chat_sort_on) .stqa_chat_sort.stqa_world_sort {
     cursor: pointer;
 }
 
-#stqa_home .stqa_h_search .stqa_h_select {
-    flex: none;
-}
-
 #stqa_home .stqa_h_select span {
     max-width: 6em;
     overflow: hidden;
@@ -6678,26 +6558,6 @@ body:not(.stqa_chat_sort_on) .stqa_chat_sort.stqa_world_sort {
 
 #stqa_home .stqa_h_select .fa-chevron-down {
     font-size: .65em;
-}
-
-#stqa_home .stqa_h_filters .stqa_h_select {
-    height: 34px;
-    margin-left: auto;
-    border-radius: 17px;
-    font-size: .88em;
-}
-
-#stqa_home .stqa_h_filters .stqa_h_select span {
-    max-width: 4.5em;
-}
-
-#stqa_home .stqa_h_filters button {
-    padding: 0 10px;
-}
-
-#stqa_home .stqa_h_top .stqa_h_select {
-    height: 34px;
-    margin: 0 2px;
 }
 
 #stqa_home .stqa_h_select.stqa_h_picked {
@@ -6738,10 +6598,6 @@ body:not(.stqa_chat_sort_on) .stqa_chat_sort.stqa_world_sort {
 
 #stqa_home.stqa_h_picking :is(.stqa_h_star, .stqa_h_tag) {
     display: none;
-}
-
-#stqa_home .stqa_h_top > button[aria-pressed=true] {
-    box-shadow: inset 0 0 0 2px var(--SmartThemeBodyColor);
 }
 
 #stqa_home .stqa_h_ticked .stqa_h_pic {
@@ -7705,7 +7561,7 @@ body:not(.stqa_chat_sort_on) .stqa_chat_sort.stqa_world_sort {
 }
 
 /* ---- Character home: icons sit in the middle of their buttons; a card's one button */
-#stqa_home :is(.stqa_h_top > button, .stqa_h_more_button, .stqa_h_bar button),
+#stqa_home :is(.stqa_h_more_button, .stqa_h_bar button),
 #stqa_home .stqa_h_shot .stqa_h_tools button {
     display: grid;
     place-items: center;
@@ -7748,21 +7604,8 @@ body:not(.stqa_chat_sort_on) .stqa_chat_sort.stqa_world_sort {
     opacity: .65;
 }
 
-#stqa_home .stqa_h_select .stqa_svg:first-of-type,
-#stqa_home .stqa_h_search label > .stqa_svg {
+#stqa_home .stqa_h_select .stqa_svg:first-of-type {
     opacity: .75;
-}
-
-#stqa_home .stqa_h_tabs button,
-#stqa_home .stqa_h_filters button {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    line-height: 1;
-}
-
-#stqa_home .stqa_h_tabs button {
-    gap: 5px;
 }
 
 #stqa_home .stqa_h_select {
@@ -7877,7 +7720,6 @@ body:not(.stqa_chat_sort_on) .stqa_chat_sort.stqa_world_sort {
     line-height: 1;
 }
 
-#stqa_home .stqa_h_top > button .stqa_svg,
 #stqa_home .stqa_h_bar button .stqa_svg {
     width: 1.2em;
     height: 1.2em;
@@ -8579,4 +8421,304 @@ dialog.popup.stqa_ed_dialog {
 .stqa_vis_none .stqa_vis_deed {
     opacity: .3;
     pointer-events: none;
+}
+
+/* ---- Character home on one page: search, chats to go on with, favourites, every character */
+#stqa_home {
+    position: relative;
+    overflow-anchor: none;
+    padding: 0 12px 18px;
+}
+
+#stqa_home .stqa_h_head {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 8px 0 12px;
+    margin-right: -6px;
+}
+
+#stqa_home .stqa_h_find {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    height: 42px;
+    margin: 0;
+    padding: 0 13px;
+    border-radius: 13px;
+    background: var(--stqa-tint);
+}
+
+#stqa_home .stqa_h_find > .stqa_svg {
+    opacity: .65;
+}
+
+#stqa_home .stqa_h_find input {
+    flex: 1;
+    width: 0;
+    height: 100%;
+}
+
+#stqa_home .stqa_h_icon {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+    line-height: 1;
+}
+
+#stqa_home .stqa_h_icon .stqa_svg {
+    width: 18px;
+    height: 18px;
+}
+
+#stqa_home .stqa_h_icon[aria-pressed=true],
+#stqa_home .stqa_h_icon[aria-expanded=true] {
+    background: color-mix(in srgb, var(--SmartThemeBodyColor) 12%, transparent);
+}
+
+#stqa_home .stqa_h_more {
+    margin: 0 0 12px;
+    border-radius: 14px;
+}
+
+#stqa_home :is(.stqa_h_go, .stqa_h_favs) {
+    display: flex;
+    margin: 0 -12px;
+    padding: 0 12px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+}
+
+#stqa_home :is(.stqa_h_go, .stqa_h_favs)::-webkit-scrollbar {
+    display: none;
+}
+
+/* A chat to go on with: the picture to the card's edges, who, what was said last, when */
+#stqa_home .stqa_h_go {
+    gap: 10px;
+    scroll-padding: 12px;
+    scroll-snap-type: x mandatory;
+}
+
+#stqa_home .stqa_h_go > button {
+    flex: none;
+    display: flex;
+    width: min(300px, 84%);
+    height: 142px;
+    overflow: hidden;
+    border-radius: 16px;
+    background: var(--stqa-tint);
+    text-align: start;
+    scroll-snap-align: start;
+}
+
+#stqa_home .stqa_h_go .stqa_h_pic {
+    height: 100%;
+    border-radius: 0;
+}
+
+#stqa_home .stqa_h_go > button > span:last-child {
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    padding: 13px 14px 12px;
+}
+
+#stqa_home .stqa_h_go strong {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-size: 1.05em;
+    font-weight: 600;
+    line-height: 1.35;
+}
+
+#stqa_home .stqa_h_go em {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    margin-top: 5px;
+    font-size: .92em;
+    font-style: normal;
+    line-height: 1.45;
+    color: inherit;
+    opacity: .75;
+}
+
+#stqa_home .stqa_h_go small {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: auto;
+    font-size: .85em;
+    line-height: 1.2;
+}
+
+#stqa_home .stqa_h_go small span {
+    opacity: .6;
+}
+
+/* The favourites: round, the name under each */
+#stqa_home .stqa_h_favs {
+    gap: 14px;
+    padding-top: 18px;
+}
+
+#stqa_home .stqa_h_favs button {
+    flex: none;
+    width: 58px;
+    text-align: center;
+}
+
+#stqa_home .stqa_h_favs .stqa_h_pic {
+    width: 58px;
+    height: 58px;
+    aspect-ratio: 1;
+    margin-bottom: 5px;
+    border-radius: 50%;
+}
+
+#stqa_home .stqa_h_favs button > span:last-child {
+    display: block;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-size: .8em;
+    line-height: 1.35;
+}
+
+/* The heading of the characters (it stays at the top while they scroll): how they are sorted, filtered, picked */
+#stqa_home .stqa_h_line {
+    position: sticky;
+    top: -1px;
+    z-index: 3;
+    display: flex;
+    align-items: center;
+    margin: 10px -12px 0;
+    padding: 6px 6px 6px 12px;
+    background: var(--SmartThemeBlurTintColor);
+}
+
+#stqa_home [data-pane=recent] .stqa_h_line {
+    margin-top: 0;
+    padding-left: 4px;
+}
+
+#stqa_home .stqa_h_title {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    font-size: 1.08em;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+#stqa_home .stqa_h_title span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+#stqa_home .stqa_h_title small {
+    font-size: .85em;
+    font-weight: normal;
+    opacity: .55;
+}
+
+#stqa_home .stqa_h_line .stqa_h_select {
+    gap: 5px;
+    margin: 0;
+    padding: 0 8px;
+    border: 0;
+    background: none;
+}
+
+#stqa_home .stqa_h_line .stqa_h_sieve {
+    justify-content: center;
+    width: 40px;
+    padding: 0;
+    color: inherit;
+}
+
+#stqa_home .stqa_h_line .stqa_h_sieve .stqa_svg {
+    width: 18px;
+    height: 18px;
+    opacity: 1;
+}
+
+#stqa_home .stqa_h_line .stqa_h_sieve.stqa_h_picked {
+    background: color-mix(in srgb, var(--SmartThemeBodyColor) 12%, transparent);
+}
+
+#stqa_home .stqa_h_cards {
+    gap: 14px 9px;
+}
+
+#stqa_home .stqa_h_pic {
+    border-radius: 12px;
+}
+
+/* A character without a picture: the first letter of its name */
+#stqa_home .stqa_h_letter {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    font-size: 34px;
+    font-weight: 300;
+    line-height: 1;
+    opacity: .5;
+}
+
+#stqa_home :is(.stqa_h_favs, .stqa_h_list, .stqa_h_chat) .stqa_h_letter {
+    font-size: 20px;
+}
+
+/* A card's name with its one button beside it, the picture left free */
+#stqa_home .stqa_h_cards:not(.stqa_h_list) .stqa_h_foot {
+    flex-direction: row;
+    align-items: flex-start;
+    margin-top: 6px;
+}
+
+#stqa_home .stqa_h_foot .stqa_h_name {
+    flex: 1;
+}
+
+#stqa_home .stqa_h_cards:not(.stqa_h_list) .stqa_h_more_button {
+    position: relative;
+    right: auto;
+    bottom: auto;
+    flex: none;
+    width: 20px;
+    height: 24px;
+    margin: -3px -4px 0 0;
+    font-size: .95em;
+    color: inherit;
+    background: none;
+    opacity: .5;
+}
+
+/* (Easier to hit than it looks) */
+#stqa_home .stqa_h_cards:not(.stqa_h_list) .stqa_h_more_button::after {
+    content: '';
+    position: absolute;
+    inset: -6px -6px -10px -12px;
+}
+
+#stqa_home:not(.stqa_h_picking) .stqa_h_cards:not(.stqa_h_list) .stqa_h_tooling .stqa_h_more_button {
+    display: grid;
+    opacity: 1;
 }
