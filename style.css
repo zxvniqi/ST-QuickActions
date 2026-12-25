@@ -9362,7 +9362,7 @@ dialog.popup.stqa_ed_dialog {
     border-radius: 7px;
     background: color-mix(in srgb, var(--SmartThemeQuoteColor) 26%, var(--SmartThemeBlurTintColor));
     color: color-mix(in srgb, var(--SmartThemeQuoteColor) 45%, var(--SmartThemeBodyColor));
-    font-weight: 600;
+    font-weight: 600 !important;
 }
 
 .stqa_qk_line > .stqa_qk_folder.stqa_active {
@@ -9421,7 +9421,7 @@ dialog.popup.stqa_ed_dialog {
     background: color-mix(in srgb, var(--SmartThemeBodyColor) 7%, transparent);
     color: inherit;
     font: inherit;
-    resize: none;
+    resize: none !important;
 }
 
 .stqa_qk_line > .stqa_qk_field {
@@ -9445,9 +9445,10 @@ dialog.popup.stqa_ed_dialog {
 
 .stqa_qk_list .stqa_qk_field {
     flex: 1;
-    height: 34px;
-    line-height: 24px;
-    padding-left: 4px;
+    height: 34px !important;
+    min-height: 0 !important;
+    line-height: 24px !important;
+    padding: 5px 4px !important;
     background: none;
 }
 
