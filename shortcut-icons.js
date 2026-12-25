@@ -2,6 +2,7 @@
 // The first three and the paws take the bar's own text colour (what is "paper" in them comes from
 // --stqa_icon_paper); the others bring their colours. 은색 is drawn as solid things and kept as pictures.
 import { getSettings } from './settings.js';
+import { dotted } from './shortcut-dots.js';
 
 export const ICON_SETS = Object.freeze([
     { value: 'basic', label: '기본' },
@@ -12,6 +13,8 @@ export const ICON_SETS = Object.freeze([
     { value: 'cats', label: '고양이 표정' },
     { value: 'jelly', label: '하늘 젤리' },
     { value: 'silver', label: '은색 소품' },
+    { value: 'angelcore', label: '엔젤코어' },
+    { value: 'devilcore', label: '데빌코어' },
 ]);
 
 // Sets in the text's colour: dimmed like the icons beside them
@@ -191,7 +194,7 @@ function shortcutIcon(set, key) {
     if (set === 'silver' && SILVER.includes(key)) {
         return `<img class="stqa_drawn_picture${key === 'hide' || key === 'swap' ? ' stqa_drawn_black' : ''}" src="${silverAt(key)}" alt="" draggable="false">`;
     }
-    const drawing = Object.hasOwn(DRAWN, set) ? DRAWN[set][key] : null;
+    const drawing = Object.hasOwn(DRAWN, set) ? DRAWN[set][key] : dotted(set, key);
     if (!drawing) {
         return null;
     }

@@ -5,7 +5,7 @@
     "js": "index.js",
     "css": "style.css",
     "author": "zxvniqi",
-    "version": "2.4.79",
+    "version": "2.4.80",
     "homePage": "https://github.com/zxvniqi/ST-QuickActions",
     "auto_update": true,
     "cache_files": [
@@ -33,6 +33,7 @@
         "message-tools.js",
         "floating-panel.js",
         "shortcut-icons.js",
+        "shortcut-dots.js",
         "icons/silver-top.png",
         "icons/silver-up.png",
         "icons/silver-down.png",
