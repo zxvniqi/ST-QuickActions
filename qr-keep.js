@@ -2,12 +2,23 @@
 // folder's texts in their place, and while something is typed the texts it is found in.
 // Kept in the settings: qrKeepFolders (names, in order) and qrKeepItems ({ text, folder }; '' is none).
 import { getSettings } from './settings.js';
+import { escapeHtml } from './util.js';
 
 const MOST_FOUND = 40;
 // A text being written grows with its lines, to this many pixels
-const MOST_HIGH = 140;
+const MOST_HIGH = 200;
 
 const saveSettings = () => SillyTavern.getContext().saveSettingsDebounced();
+
+/** Asked before anything kept is deleted; the beginning of the text is shown. */
+const sure = (title, text) => SillyTavern.getContext().Popup.show.confirm(title,
+    `<div class="stqa_qk_sure">${escapeHtml(text)}</div>`, { okButton: '삭제', cancelButton: '취소' });
+
+/** A box as high as its text, whatever line height the theme gives it. */
+function fit(box) {
+    box.style.setProperty('height', 'auto', 'important');
+    box.style.setProperty('height', `${Math.min(box.scrollHeight, MOST_HIGH)}px`, 'important');
+}
 
 /** What is being written now: the part after the last comma or line break. */
 const lastPart = value => value.split(/,\s*|\n/).at(-1).trim();
@@ -199,7 +210,10 @@ export function addKeeper(input) {
                 edit.querySelectorAll('.stqa_qk_of').forEach(of => (of.textContent = value));
                 saveSettings();
             });
-            head.append(name, button('stqa_qk_icon', () => {
+            head.append(name, button('stqa_qk_icon', async () => {
+                if (!await sure('폴더 삭제', `${open} (안의 글은 남습니다)`)) {
+                    return;
+                }
                 // (Its texts stay, in no folder)
                 folders.splice(folders.indexOf(open), 1);
                 items.forEach(item => item.folder === open && (item.folder = ''));
@@ -215,13 +229,9 @@ export function addKeeper(input) {
         const text = field('textarea', fresh, '새 글');
         text.placeholder = '새 글';
         text.rows = 1;
-        const fit = () => {
-            text.style.setProperty('height', 'auto', 'important');
-            text.style.setProperty('height', `${Math.min(text.scrollHeight, MOST_HIGH)}px`, 'important');
-        };
         text.addEventListener('input', () => {
             fresh = text.value;
-            fit();
+            fit(text);
         });
         row.append(text, button('stqa_qk_icon', () => {
             if (!fresh.trim()) {
@@ -235,38 +245,47 @@ export function addKeeper(input) {
             edit.querySelector('.stqa_qk_fresh textarea').focus();
         }, { icon: 'fa-solid fa-plus', title: '넣기' }));
         edit.append(row);
-        fresh && fit();
+        fit(text);
         const list = document.createElement('div');
         list.className = 'stqa_qk_list';
         list.append(...items.filter(item => !open || item.folder === open).map((item) => {
             const row = document.createElement('div');
             row.className = 'stqa_qk_row';
-            const text = field('textarea', item.text, '보관한 글');
-            text.rows = 1;
-            text.addEventListener('input', () => {
-                if (text.value.trim()) {
-                    item.text = text.value.trim();
-                    saveSettings();
-                }
+            // Its first two lines; a tap opens all of it, to be read and changed
+            const text = button('stqa_qk_kept', () => {
+                const box = field('textarea', item.text, '보관한 글');
+                box.rows = 1;
+                box.addEventListener('input', () => {
+                    fit(box);
+                    if (box.value.trim()) {
+                        item.text = box.value.trim();
+                        saveSettings();
+                    }
+                });
+                box.addEventListener('blur', () => {
+                    if (box.isConnected) {
+                        text.firstElementChild.textContent = item.text;
+                        box.replaceWith(text);
+                    }
+                });
+                text.replaceWith(box);
+                fit(box);
+                box.focus();
+                row.scrollIntoView({ block: 'nearest' });
             });
-            // One line in the list; all of it while it is being changed
-            const grow = () => {
-                text.style.setProperty('height', '34px', 'important');
-                text.style.setProperty('height', `${Math.min(text.scrollHeight, MOST_HIGH)}px`, 'important');
-            };
-            text.addEventListener('focus', grow);
-            text.addEventListener('input', grow);
-            text.addEventListener('blur', () => {
-                text.style.removeProperty('height');
-                text.scrollTop = 0;
-            });
+            const lines = document.createElement('span');
+            lines.textContent = item.text;
+            text.append(lines);
             const of = button('stqa_qk_of', () => {
                 moving = moving === item ? null : item;
                 draw();
             }, { text: item.folder || '폴더 없음', title: '다른 폴더로 옮기기' });
             // (No folders made: nothing about them)
             of.hidden = !folders.length;
-            row.append(text, of, button('stqa_qk_icon', () => {
+            row.append(text, of, button('stqa_qk_icon', async () => {
+                if (!await sure('보관한 글 삭제', item.text)) {
+                    return;
+                }
                 items.splice(items.indexOf(item), 1);
                 moving = null;
                 saveSettings();
@@ -277,13 +296,16 @@ export function addKeeper(input) {
         edit.append(list);
     };
 
-    const keepButton = button('stqa_qk_icon', () => {
+    const keepButton = button('stqa_qk_icon', async () => {
         const text = written();
         const at = items.findIndex(item => item.text === text);
         if (!text) {
             return;
         }
         if (at >= 0) {
+            if (!await sure('보관한 글 삭제', text)) {
+                return;
+            }
             items.splice(at, 1);
         } else {
             // (Into the folder open on the line; none is asked for)

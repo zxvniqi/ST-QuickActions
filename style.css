@@ -9438,22 +9438,43 @@ dialog.popup.stqa_ed_dialog {
 }
 
 .stqa_qk_list {
-    max-height: 204px;
+    max-height: 40vh;
     overflow-y: auto;
     padding-right: 6px;
 }
 
-.stqa_qk_list .stqa_qk_field {
-    flex: 1;
-    height: 34px;
-    min-height: 34px !important;
-    line-height: 24px !important;
-    padding: 5px 4px !important;
-    background: none;
+.stqa_qk_list > .stqa_qk_row + .stqa_qk_row {
+    border-top: 1px solid color-mix(in srgb, var(--SmartThemeBodyColor) 9%, transparent);
 }
 
-.stqa_qk_list .stqa_qk_field:focus {
-    background: color-mix(in srgb, var(--SmartThemeBodyColor) 7%, transparent);
+.stqa_qk_kept {
+    flex: 1;
+    min-width: 0;
+    padding: 8px 4px;
+    cursor: pointer;
+}
+
+/* (The padding is on the box around it: a third line would show in it) */
+.stqa_qk_kept > span {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+}
+
+.stqa_qk_list .stqa_qk_field {
+    flex: 1;
+    margin: 4px 0;
+}
+
+.stqa_qk_sure {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    overflow: hidden;
+    overflow-wrap: anywhere;
 }
 
 .stqa_qk_of {
@@ -9464,18 +9485,15 @@ dialog.popup.stqa_ed_dialog {
     cursor: pointer;
 }
 
-/* At rest only the first line: the next one would show through the padding */
-.stqa_qk_list .stqa_qk_field:not(:focus) {
-    clip-path: inset(5px 0);
-}
-
 .stqa_qk_fresh {
     margin: 2px 0 4px;
 }
 
 .stqa_qk_fresh .stqa_qk_field {
     flex: 1;
-    height: 34px;
-    min-height: 34px !important;
-    line-height: 24px !important;
+}
+
+.stqa_qk .stqa_qk_row > textarea.stqa_qk_field {
+    min-height: 0 !important;
+    padding: 8px 7px;
 }
