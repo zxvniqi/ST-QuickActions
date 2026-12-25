@@ -492,7 +492,7 @@ async function askAndJump() {
         toastr.info('메시지가 없습니다.', TITLE);
         return;
     }
-    const popup = new context.Popup('<h3>이동할 메시지 번호</h3>', context.POPUP_TYPE.INPUT, '');
+    const popup = new context.Popup('<h3>이동할 메시지 번호</h3>', context.POPUP_TYPE.INPUT, '', { okButton: '확인', cancelButton: '취소' });
     // The numbers there are, on one line with the box
     const line = document.createElement('div');
     line.className = 'stqa_jump_line';
