@@ -4,6 +4,8 @@
 import { getSettings } from './settings.js';
 
 const MOST_FOUND = 40;
+// A text being written grows with its lines, to this many pixels
+const MOST_HIGH = 140;
 
 const saveSettings = () => SillyTavern.getContext().saveSettingsDebounced();
 
@@ -51,14 +53,15 @@ export function addKeeper(input) {
     const bar = root.querySelector('.stqa_qk_bar');
     const line = root.querySelector('.stqa_qk_line');
     const edit = root.querySelector('.stqa_qk_edit');
-    // '' the line | 'keep' a folder for the text now written | 'edit' putting them in order
+    // '' the line | 'edit' adding texts and putting them in order
     let mode = '';
     // The folder open on the line; the one shown while editing ('' for all)
     let open = '';
     let typed = false;
     // The text a folder is picked for while editing
     let moving = null;
-    let pasting = false;
+    // What is written for a new text, kept while the list is drawn anew
+    let fresh = '';
     let shown = '';
 
     const written = () => input.value.trim();
@@ -123,26 +126,17 @@ export function addKeeper(input) {
         name.focus();
     };
 
-    const chooseFolder = (question, then) => {
+    const chooseFolder = (then) => {
         const asked = document.createElement('b');
-        asked.textContent = question;
-        line.replaceChildren(asked, ...folders.map(folder => button('stqa_qk_folder', () => then(folder), { text: folder })),
+        asked.textContent = '옮길 폴더';
+        line.replaceChildren(asked, ...['', ...folders].filter(folder => folder !== moving.folder).map(folder => button('stqa_qk_folder', () => then(folder), { text: folder || '폴더 없음' })),
             button('stqa_qk_new', () => askFolder(then), { text: '새 폴더', icon: 'fa-solid fa-plus' }));
     };
 
     const drawLine = () => {
         const seeking = typed && written();
-        if (mode === 'keep') {
-            chooseFolder('어디에 보관할까요?', (folder) => {
-                add(written(), folder);
-                saveSettings();
-                mode = '';
-                typed = false;
-                open = folder;
-                draw();
-            });
-        } else if (moving) {
-            chooseFolder('옮길 폴더', (folder) => {
+        if (moving) {
+            chooseFolder((folder) => {
                 moving.folder = folder;
                 moving = null;
                 saveSettings();
@@ -152,7 +146,6 @@ export function addKeeper(input) {
             const tab = (folder, name) => {
                 const element = button('stqa_qk_folder', () => {
                     open = folder;
-                    pasting = false;
                     draw();
                 }, { text: name });
                 element.classList.toggle('stqa_active', folder === open);
@@ -206,33 +199,43 @@ export function addKeeper(input) {
                 edit.querySelectorAll('.stqa_qk_of').forEach(of => (of.textContent = value));
                 saveSettings();
             });
-            const paste = button('stqa_qk_icon', () => {
-                pasting = !pasting;
-                draw();
-            }, { icon: 'fa-solid fa-paste', title: '여러 줄 한꺼번에 넣기' });
-            paste.classList.toggle('stqa_active', pasting);
-            head.append(name, paste, button('stqa_qk_icon', () => {
+            head.append(name, button('stqa_qk_icon', () => {
                 // (Its texts stay, in no folder)
                 folders.splice(folders.indexOf(open), 1);
                 items.forEach(item => item.folder === open && (item.folder = ''));
                 open = '';
-                pasting = false;
                 saveSettings();
                 draw();
             }, { icon: 'fa-solid fa-trash-can', title: '폴더 삭제 (안의 글은 남음)' }));
             edit.append(head);
-            if (pasting) {
-                const lines = field('textarea', '', '한 줄에 하나씩');
-                lines.placeholder = '한 줄에 하나씩 붙여 넣기';
-                lines.rows = 4;
-                edit.append(lines, button('menu_button stqa_qk_put', () => {
-                    lines.value.split('\n').map(text => text.trim()).filter(Boolean).reverse().forEach(text => add(text, open));
-                    pasting = false;
-                    saveSettings();
-                    draw();
-                }, { text: '넣기' }));
-            }
         }
+        // A new one: a text as it is, its line breaks too, into the folder shown (or none)
+        const row = document.createElement('div');
+        row.className = 'stqa_qk_row stqa_qk_fresh';
+        const text = field('textarea', fresh, '새 글');
+        text.placeholder = '새 글';
+        text.rows = 1;
+        const fit = () => {
+            text.style.setProperty('height', 'auto', 'important');
+            text.style.setProperty('height', `${Math.min(text.scrollHeight, MOST_HIGH)}px`, 'important');
+        };
+        text.addEventListener('input', () => {
+            fresh = text.value;
+            fit();
+        });
+        row.append(text, button('stqa_qk_icon', () => {
+            if (!fresh.trim()) {
+                text.focus();
+                return;
+            }
+            add(fresh.trim(), open);
+            fresh = '';
+            saveSettings();
+            draw();
+            edit.querySelector('.stqa_qk_fresh textarea').focus();
+        }, { icon: 'fa-solid fa-plus', title: '넣기' }));
+        edit.append(row);
+        fresh && fit();
         const list = document.createElement('div');
         list.className = 'stqa_qk_list';
         list.append(...items.filter(item => !open || item.folder === open).map((item) => {
@@ -246,10 +249,24 @@ export function addKeeper(input) {
                     saveSettings();
                 }
             });
-            row.append(text, button('stqa_qk_of', () => {
+            // One line in the list; all of it while it is being changed
+            const grow = () => {
+                text.style.setProperty('height', '34px', 'important');
+                text.style.setProperty('height', `${Math.min(text.scrollHeight, MOST_HIGH)}px`, 'important');
+            };
+            text.addEventListener('focus', grow);
+            text.addEventListener('input', grow);
+            text.addEventListener('blur', () => {
+                text.style.removeProperty('height');
+                text.scrollTop = 0;
+            });
+            const of = button('stqa_qk_of', () => {
                 moving = moving === item ? null : item;
                 draw();
-            }, { text: item.folder || '폴더 없음', title: '다른 폴더로 옮기기' }), button('stqa_qk_icon', () => {
+            }, { text: item.folder || '폴더 없음', title: '다른 폴더로 옮기기' });
+            // (No folders made: nothing about them)
+            of.hidden = !folders.length;
+            row.append(text, of, button('stqa_qk_icon', () => {
                 items.splice(items.indexOf(item), 1);
                 moving = null;
                 saveSettings();
@@ -268,16 +285,23 @@ export function addKeeper(input) {
         }
         if (at >= 0) {
             items.splice(at, 1);
-            saveSettings();
         } else {
-            mode = mode === 'keep' ? '' : 'keep';
+            // (Into the folder open on the line; none is asked for)
+            add(text, open);
         }
+        saveSettings();
+        typed = false;
         draw();
     }, { icon: 'fa-regular fa-bookmark', title: '지금 쓴 내용 보관' });
     const editButton = button('stqa_qk_icon', () => {
+        // (Done with a new text written but not put in yet: it goes in)
+        if (mode === 'edit' && fresh.trim()) {
+            add(fresh.trim(), open);
+            fresh = '';
+            saveSettings();
+        }
         mode = mode === 'edit' ? '' : 'edit';
         moving = null;
-        pasting = false;
         typed = false;
         draw();
     }, { icon: 'fa-solid fa-pen', title: '보관한 글 정리' });
@@ -290,7 +314,7 @@ export function addKeeper(input) {
         const kept = items.some(item => item.text === text);
         keepButton.hidden = mode === 'edit';
         keepButton.classList.toggle('stqa_qk_off', !text);
-        keepButton.classList.toggle('stqa_active', kept || mode === 'keep');
+        keepButton.classList.toggle('stqa_active', kept);
         keepButton.firstElementChild.className = `${kept ? 'fa-solid' : 'fa-regular'} fa-bookmark`;
         editButton.classList.toggle('stqa_active', mode === 'edit');
         editButton.firstElementChild.className = `fa-solid ${mode === 'edit' ? 'fa-check' : 'fa-pen'}`;
@@ -304,7 +328,6 @@ export function addKeeper(input) {
     root.addEventListener('mousedown', event => event.target.closest('.stqa_qk_field') || event.preventDefault());
     input.addEventListener('input', () => {
         typed = true;
-        mode === 'keep' && (mode = '');
         mode === 'edit' || draw();
     });
     draw();

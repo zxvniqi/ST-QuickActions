@@ -9445,8 +9445,8 @@ dialog.popup.stqa_ed_dialog {
 
 .stqa_qk_list .stqa_qk_field {
     flex: 1;
-    height: 34px !important;
-    min-height: 0 !important;
+    height: 34px;
+    min-height: 34px !important;
     line-height: 24px !important;
     padding: 5px 4px !important;
     background: none;
@@ -9464,7 +9464,13 @@ dialog.popup.stqa_ed_dialog {
     cursor: pointer;
 }
 
-.stqa_qk_put.menu_button {
-    width: fit-content;
-    margin: 6px 0 4px auto;
+.stqa_qk_fresh {
+    margin: 2px 0 4px;
+}
+
+.stqa_qk_fresh .stqa_qk_field {
+    flex: 1;
+    height: 34px;
+    min-height: 34px !important;
+    line-height: 24px !important;
 }
