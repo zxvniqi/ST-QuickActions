@@ -7,14 +7,14 @@ import { dotted } from './shortcut-dots.js';
 export const ICON_SETS = Object.freeze([
     { value: 'basic', label: '기본' },
     { value: 'thin', label: '얇은 선' },
-    { value: 'cut', label: '종이 오리기' },
+    { value: 'cut', label: '종이' },
     { value: 'pixel', label: '도트' },
     { value: 'paw', label: '발바닥' },
-    { value: 'cats', label: '고양이 표정' },
+    { value: 'cats', label: '고양이' },
     { value: 'jelly', label: '하늘 젤리' },
-    { value: 'silver', label: '은색 소품' },
-    { value: 'angelcore', label: '엔젤코어' },
-    { value: 'devilcore', label: '데빌코어' },
+    { value: 'silver', label: '실버' },
+    { value: 'angelcore', label: '엔젤' },
+    { value: 'devilcore', label: '데빌' },
 ]);
 
 // Sets in the text's colour: dimmed like the icons beside them
