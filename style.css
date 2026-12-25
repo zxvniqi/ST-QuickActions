@@ -9464,6 +9464,11 @@ dialog.popup.stqa_ed_dialog {
     cursor: pointer;
 }
 
+/* At rest only the first line: the next one would show through the padding */
+.stqa_qk_list .stqa_qk_field:not(:focus) {
+    clip-path: inset(5px 0);
+}
+
 .stqa_qk_fresh {
     margin: 2px 0 4px;
 }
