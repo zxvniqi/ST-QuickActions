@@ -21,6 +21,7 @@ const defaultSettings = Object.freeze({
     layoutManager: true,
     qrBar: true,
     qrHistory: true,
+    qrKeep: true,
     // Swiping a message a QR made runs the QR again (same answers) for a new swipe
     qrSwipe: true,
     regexFolders: true,
@@ -140,6 +141,9 @@ const defaultSettings = Object.freeze({
     qrRecentInputs: [],
     // How many recent answers the QR input window lists: any QR's + this chat's own
     qrRecentShape: '3+2',
+    // Texts kept for QR input windows: folder names in order, and [{ text, folder }] ('' for none)
+    qrKeepFolders: [],
+    qrKeepItems: [],
     // Prompt (preset) names in the order the prompt list shows them
     presetOrder: [],
     // Folders: { area: [{ id, name, keys: string[] }] }; which ones are open is not kept

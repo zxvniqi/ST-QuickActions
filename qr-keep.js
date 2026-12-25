@@ -1,0 +1,312 @@
+// The texts kept for a QR's input window, on one line under its input box: folders first, a tapped
+// folder's texts in their place, and while something is typed the texts it is found in.
+// Kept in the settings: qrKeepFolders (names, in order) and qrKeepItems ({ text, folder }; '' is none).
+import { getSettings } from './settings.js';
+
+const MOST_FOUND = 40;
+
+const saveSettings = () => SillyTavern.getContext().saveSettingsDebounced();
+
+/** What is being written now: the part after the last comma or line break. */
+const lastPart = value => value.split(/,\s*|\n/).at(-1).trim();
+
+function has(text, part) {
+    return Boolean(part) && text.toLowerCase().includes(part.toLowerCase());
+}
+
+function button(className, onTap, { text = '', icon = '', title = '' } = {}) {
+    const element = document.createElement('span');
+    element.className = `${className} interactable`;
+    element.tabIndex = 0;
+    element.setAttribute('role', 'button');
+    if (title) {
+        element.title = title;
+    }
+    if (icon) {
+        element.innerHTML = `<i class="${icon}"></i>`;
+    }
+    element.append(text);
+    element.addEventListener('click', onTap);
+    return element;
+}
+
+/** A field of the line's own: what is typed in it stays its own (Enter there does not send the window). */
+function field(tag, value, label) {
+    const element = document.createElement(tag);
+    element.className = 'stqa_qk_field';
+    element.value = value;
+    element.setAttribute('aria-label', label);
+    element.addEventListener('keydown', event => event.key === 'Enter' && event.stopPropagation());
+    return element;
+}
+
+/** Puts the line under an input window's box. */
+export function addKeeper(input) {
+    const settings = getSettings();
+    const folders = settings.qrKeepFolders;
+    const items = settings.qrKeepItems;
+    const root = document.createElement('div');
+    root.className = 'stqa_qk';
+    root.innerHTML = '<div class="stqa_qk_bar"><div class="stqa_qk_line"></div></div><div class="stqa_qk_edit" hidden></div>';
+    const bar = root.querySelector('.stqa_qk_bar');
+    const line = root.querySelector('.stqa_qk_line');
+    const edit = root.querySelector('.stqa_qk_edit');
+    // '' the line | 'keep' a folder for the text now written | 'edit' putting them in order
+    let mode = '';
+    // The folder open on the line; the one shown while editing ('' for all)
+    let open = '';
+    let typed = false;
+    // The text a folder is picked for while editing
+    let moving = null;
+    let pasting = false;
+    let shown = '';
+
+    const written = () => input.value.trim();
+    const add = (text, folder) => items.some(item => item.text === text) || items.unshift({ text, folder });
+
+    const found = () => {
+        const whole = written();
+        const part = lastPart(input.value);
+        return items.filter(({ text }) => text !== whole && (has(text, whole) || has(text, part))).slice(0, MOST_FOUND);
+    };
+
+    /** A kept text into the box: in place of what is being typed (after a comma, of that part only). */
+    const put = (text) => {
+        const before = typed && !has(text, written()) ? input.value.match(/^[\s\S]*(?:,\s*|\n)/)?.[0] ?? '' : '';
+        input.value = before + text;
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        typed = false;
+        draw();
+    };
+
+    const chip = ({ text }) => {
+        const element = button('stqa_qk_text', () => put(text));
+        const part = typed ? [written(), lastPart(input.value)].find(one => has(text, one)) : '';
+        const at = part ? text.toLowerCase().indexOf(part.toLowerCase()) : -1;
+        if (at < 0) {
+            element.textContent = text;
+        } else {
+            const mark = document.createElement('b');
+            mark.textContent = text.slice(at, at + part.length);
+            element.append(text.slice(0, at), mark, text.slice(at + part.length));
+        }
+        return element;
+    };
+
+    /** The name of a new folder, asked on the line itself. */
+    const askFolder = (then) => {
+        const name = field('input', '', '폴더 이름');
+        name.placeholder = '폴더 이름';
+        let done = false;
+        const finish = () => {
+            if (done) {
+                return;
+            }
+            done = true;
+            const value = name.value.trim();
+            if (!value) {
+                draw();
+                return;
+            }
+            folders.includes(value) || folders.push(value);
+            saveSettings();
+            then(value);
+        };
+        name.addEventListener('keydown', (event) => {
+            if (event.key === 'Enter' && !event.isComposing) {
+                event.preventDefault();
+                finish();
+            }
+        });
+        name.addEventListener('blur', finish);
+        line.replaceChildren(name);
+        name.focus();
+    };
+
+    const chooseFolder = (question, then) => {
+        const asked = document.createElement('b');
+        asked.textContent = question;
+        line.replaceChildren(asked, ...folders.map(folder => button('stqa_qk_folder', () => then(folder), { text: folder })),
+            button('stqa_qk_new', () => askFolder(then), { text: '새 폴더', icon: 'fa-solid fa-plus' }));
+    };
+
+    const drawLine = () => {
+        const seeking = typed && written();
+        if (mode === 'keep') {
+            chooseFolder('어디에 보관할까요?', (folder) => {
+                add(written(), folder);
+                saveSettings();
+                mode = '';
+                typed = false;
+                open = folder;
+                draw();
+            });
+        } else if (moving) {
+            chooseFolder('옮길 폴더', (folder) => {
+                moving.folder = folder;
+                moving = null;
+                saveSettings();
+                draw();
+            });
+        } else if (mode === 'edit') {
+            const tab = (folder, name) => {
+                const element = button('stqa_qk_folder', () => {
+                    open = folder;
+                    pasting = false;
+                    draw();
+                }, { text: name });
+                element.classList.toggle('stqa_active', folder === open);
+                return element;
+            };
+            line.replaceChildren(tab('', '전체'), ...folders.map(folder => tab(folder, folder)), button('stqa_qk_new', () => askFolder((folder) => {
+                open = folder;
+                draw();
+            }), { text: '폴더', icon: 'fa-solid fa-plus' }));
+        } else if (seeking) {
+            line.replaceChildren(...found().map(chip));
+        } else if (open) {
+            line.replaceChildren(button('stqa_qk_folder stqa_qk_back', () => {
+                open = '';
+                draw();
+            }, { text: open, icon: 'fa-solid fa-chevron-left', title: '폴더 목록으로' }), ...items.filter(item => item.folder === open).map(chip));
+        } else {
+            line.replaceChildren(...folders.map(folder => button('stqa_qk_folder', () => {
+                open = folder;
+                typed = false;
+                draw();
+            }, { text: folder })), ...items.filter(item => !item.folder).map(chip));
+        }
+        // Another list on the line: from its start
+        const now = JSON.stringify([mode, Boolean(moving), mode === 'edit' || open, seeking && input.value]);
+        if (now !== shown) {
+            shown = now;
+            line.scrollLeft = 0;
+        }
+    };
+
+    const drawEdit = () => {
+        edit.hidden = mode !== 'edit';
+        edit.replaceChildren();
+        if (edit.hidden) {
+            return;
+        }
+        if (open) {
+            const head = document.createElement('div');
+            head.className = 'stqa_qk_row stqa_qk_head';
+            const name = field('input', open, '폴더 이름');
+            name.addEventListener('input', () => {
+                const value = name.value.trim();
+                if (!value || folders.includes(value)) {
+                    return;
+                }
+                folders[folders.indexOf(open)] = value;
+                items.forEach(item => item.folder === open && (item.folder = value));
+                open = value;
+                line.querySelector('.stqa_active').textContent = value;
+                edit.querySelectorAll('.stqa_qk_of').forEach(of => (of.textContent = value));
+                saveSettings();
+            });
+            const paste = button('stqa_qk_icon', () => {
+                pasting = !pasting;
+                draw();
+            }, { icon: 'fa-solid fa-paste', title: '여러 줄 한꺼번에 넣기' });
+            paste.classList.toggle('stqa_active', pasting);
+            head.append(name, paste, button('stqa_qk_icon', () => {
+                // (Its texts stay, in no folder)
+                folders.splice(folders.indexOf(open), 1);
+                items.forEach(item => item.folder === open && (item.folder = ''));
+                open = '';
+                pasting = false;
+                saveSettings();
+                draw();
+            }, { icon: 'fa-solid fa-trash-can', title: '폴더 삭제 (안의 글은 남음)' }));
+            edit.append(head);
+            if (pasting) {
+                const lines = field('textarea', '', '한 줄에 하나씩');
+                lines.placeholder = '한 줄에 하나씩 붙여 넣기';
+                lines.rows = 4;
+                edit.append(lines, button('menu_button stqa_qk_put', () => {
+                    lines.value.split('\n').map(text => text.trim()).filter(Boolean).reverse().forEach(text => add(text, open));
+                    pasting = false;
+                    saveSettings();
+                    draw();
+                }, { text: '넣기' }));
+            }
+        }
+        const list = document.createElement('div');
+        list.className = 'stqa_qk_list';
+        list.append(...items.filter(item => !open || item.folder === open).map((item) => {
+            const row = document.createElement('div');
+            row.className = 'stqa_qk_row';
+            const text = field('textarea', item.text, '보관한 글');
+            text.rows = 1;
+            text.addEventListener('input', () => {
+                if (text.value.trim()) {
+                    item.text = text.value.trim();
+                    saveSettings();
+                }
+            });
+            row.append(text, button('stqa_qk_of', () => {
+                moving = moving === item ? null : item;
+                draw();
+            }, { text: item.folder || '폴더 없음', title: '다른 폴더로 옮기기' }), button('stqa_qk_icon', () => {
+                items.splice(items.indexOf(item), 1);
+                moving = null;
+                saveSettings();
+                draw();
+            }, { icon: 'fa-solid fa-trash-can', title: '삭제' }));
+            return row;
+        }));
+        edit.append(list);
+    };
+
+    const keepButton = button('stqa_qk_icon', () => {
+        const text = written();
+        const at = items.findIndex(item => item.text === text);
+        if (!text) {
+            return;
+        }
+        if (at >= 0) {
+            items.splice(at, 1);
+            saveSettings();
+        } else {
+            mode = mode === 'keep' ? '' : 'keep';
+        }
+        draw();
+    }, { icon: 'fa-regular fa-bookmark', title: '지금 쓴 내용 보관' });
+    const editButton = button('stqa_qk_icon', () => {
+        mode = mode === 'edit' ? '' : 'edit';
+        moving = null;
+        pasting = false;
+        typed = false;
+        draw();
+    }, { icon: 'fa-solid fa-pen', title: '보관한 글 정리' });
+    bar.append(keepButton, editButton);
+
+    const draw = () => {
+        const at = edit.querySelector('.stqa_qk_list')?.scrollTop ?? 0;
+        folders.includes(open) || (open = '');
+        const text = written();
+        const kept = items.some(item => item.text === text);
+        keepButton.hidden = mode === 'edit';
+        keepButton.classList.toggle('stqa_qk_off', !text);
+        keepButton.classList.toggle('stqa_active', kept || mode === 'keep');
+        keepButton.firstElementChild.className = `${kept ? 'fa-solid' : 'fa-regular'} fa-bookmark`;
+        editButton.classList.toggle('stqa_active', mode === 'edit');
+        editButton.firstElementChild.className = `fa-solid ${mode === 'edit' ? 'fa-check' : 'fa-pen'}`;
+        drawLine();
+        drawEdit();
+        const list = edit.querySelector('.stqa_qk_list');
+        list && (list.scrollTop = at);
+    };
+
+    // A tap on the line leaves the box being typed in as it is (the phone's keyboard neither shuts nor opens)
+    root.addEventListener('mousedown', event => event.target.closest('.stqa_qk_field') || event.preventDefault());
+    input.addEventListener('input', () => {
+        typed = true;
+        mode === 'keep' && (mode = '');
+        mode === 'edit' || draw();
+    });
+    draw();
+    input.after(root);
+}

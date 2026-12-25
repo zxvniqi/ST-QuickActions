@@ -204,6 +204,29 @@ function agoOf(long, short) {
     return then.getFullYear() === now.getFullYear() ? `${month}월 ${day}일` : `${year}. ${month}. ${day}.`;
 }
 
+/** The colour seen behind the home (themes lay it on different things), or the windows' where it is a picture. */
+function groundBehind(root) {
+    const { left, top, width } = root.getBoundingClientRect();
+    const layers = [];
+    const seen = document.elementsFromPoint(left + width / 2, top + 4);
+    // (What lies over the home is not looked at)
+    for (const element of seen.includes(root) ? seen.slice(seen.indexOf(root)) : []) {
+        const { backgroundColor, backgroundImage } = getComputedStyle(element);
+        if (backgroundImage !== 'none') {
+            break;
+        }
+        const alpha = backgroundColor === 'transparent' ? 0 : Number(backgroundColor.match(/[,/]\s*([\d.]+)\)$/)?.[1] ?? 1);
+        const solid = !/^rgba|\//.test(backgroundColor) && backgroundColor !== 'transparent' || alpha === 1;
+        if (solid || alpha > 0) {
+            layers.push(`linear-gradient(${backgroundColor}, ${backgroundColor})`);
+        }
+        if (solid) {
+            return layers.join(', ');
+        }
+    }
+    return 'var(--SmartThemeBlurTintColor)';
+}
+
 function build(chat) {
     const view = readView();
     const root = document.createElement('section');
@@ -595,6 +618,15 @@ function build(chat) {
     }
     const pager = new IntersectionObserver(found => found.some(entry => entry.isIntersecting) && drawMore(), { root, rootMargin: '400px' });
     pager.observe(end);
+    // The heading takes a ground of its own only while it is held at the top with pictures passing under it
+    const holder = new IntersectionObserver((found) => {
+        for (const { target, boundingClientRect, rootBounds } of found) {
+            const held = Boolean(rootBounds) && boundingClientRect.height > 0 && boundingClientRect.top < rootBounds.top;
+            held && target.style.setProperty('--stqa_behind', groundBehind(root));
+            target.classList.toggle('stqa_h_held', held);
+        }
+    }, { root, threshold: 1 });
+    root.querySelectorAll('.stqa_h_line').forEach(one => holder.observe(one));
     /** The end looked at anew: still in sight after more came (a wide screen), nothing would tell of it again. */
     function watchEnd() {
         pager.unobserve(end);

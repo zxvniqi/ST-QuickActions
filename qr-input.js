@@ -8,6 +8,7 @@
 import { MODULE, getSettings, isOn } from './settings.js';
 import { isGenerating, syncShownSwipe } from './util.js';
 import { withoutTrash } from './message-trash.js';
+import { addKeeper } from './qr-keep.js';
 import { hasNothing, retryLimit, deletesEmpty, tellEmpty } from './empty-reply.js';
 // Whole modules, not names: one ST renames leaves the rest of this extension loading
 import * as script from '../../../../script.js';
@@ -196,6 +197,9 @@ function onInputPopup(dialog) {
     }
     if (isOn('qrHistory')) {
         addTools(input);
+    }
+    if (isOn('qrKeep')) {
+        addKeeper(input);
     }
     const chatId = SillyTavern.getContext().getCurrentChatId();
     const answered = waitOf(run);
@@ -976,7 +980,7 @@ export function initQrInput() {
     const execute = QuickReplySet.prototype.executeWithOptions;
     QuickReplySet.prototype.executeWithOptions = async function (qr, options = {}) {
         // None of the features that look at runs on (or the whole extension off): ST's own run
-        if (!isOn('qrHistory') && !isOn('qrSwipe') && !isOn('emptyReplyDelete')) {
+        if (!isOn('qrHistory') && !isOn('qrKeep') && !isOn('qrSwipe') && !isOn('emptyReplyDelete')) {
             return execute.call(this, qr, options);
         }
         // Automatic QRs (and what they start with /run) and the editor's test runs are not the user's

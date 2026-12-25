@@ -5,7 +5,7 @@
     "js": "index.js",
     "css": "style.css",
     "author": "zxvniqi",
-    "version": "2.4.81",
+    "version": "2.4.82",
     "homePage": "https://github.com/zxvniqi/ST-QuickActions",
     "auto_update": true,
     "cache_files": [
@@ -46,6 +46,7 @@
         "icons/silver-more.png",
         "qr-bar.js",
         "qr-input.js",
+        "qr-keep.js",
         "status-guard.js",
         "display-tweaks.js",
         "folders.js",

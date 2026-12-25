@@ -92,6 +92,7 @@ const FEATURES = Object.freeze({
     hdAvatars: ['프로필 사진 고화질', '채팅과 캐릭터 목록의 프로필 사진을 썸네일 대신 원본으로 보여 줍니다.\n· 목록 사진은 화면에 보일 때, 원본을 다 받은 뒤에 바꿉니다.\n· 큰 사진이 많아 느리면 이것부터 꺼 봅니다.'],
     qrBar: ['QR바 정리', '입력창 위 QR 버튼을 세트별로 한 줄씩 두고, 줄마다 옆으로 밀어서 넘깁니다.\n· 여는 방법은 아래에서 고릅니다: ▲▼ 버튼(마법봉 옆), 얇은 바(입력창 바로 위), 세트 이름.'],
     qrHistory: ['QR 입력창 도구', 'QR 입력창의 버튼 줄 왼쪽에 지우기·복사, 오른쪽에 최근 입력 버튼이 생깁니다.\n· 최근 입력은 어느 채팅·QR에서 입력했든 나오는 것 3개와, 그 아래 지금 채팅에서 입력한 것 2개입니다. 개수는 아래에서 고릅니다.'],
+    qrKeep: ['QR 입력 보관함', 'QR 입력창에 자주 넣는 글을 보관해 두고, 입력칸 바로 아래 한 줄에서 골라 넣습니다.\n· 폴더를 누르면 그 안의 글이 나오고, 옆으로 밀어서 넘깁니다.\n· 입력칸에 글자를 치면 맞는 글만 나옵니다. 쉼표로 이어 쓰면 마지막 부분으로 찾습니다.\n· 책갈피는 지금 쓴 글을 보관하고, 연필은 보관한 글과 폴더를 정리합니다.\n· 연필을 누르고 폴더를 고르면 여러 줄을 한꺼번에 넣을 수 있습니다.'],
     qrSwipe: ['QR 답변도 스와이프로 다시 만들기', 'QR이 만든 메시지(/gen → /sendas 등)의 마지막 스와이프에서 오른쪽으로 넘기면 같은 입력값으로 그 QR을 다시 실행합니다.\n· 결과는 새 스와이프로 들어갑니다.\n· 켠 뒤에 QR로 만든 메시지부터 적용됩니다.'],
     hideInputPlaceholder: ['입력창 안내 문구 숨기기', '입력창에 흐리게 보이는 "Type a message…" 문구를 숨깁니다.'],
     floatingPanel: ['바로가기 버튼', '자주 쓰는 버튼(최근 메시지 삭제, 맨 위·아래, 한 메시지 위·아래, 번호로 이동, 범위 숨기기, 이름 바꾸기)을 한곳에 모아 둡니다.\n· 최근 메시지 삭제는 마지막 답변에 스와이프가 여러 개면 그 스와이프만 지울지 고릅니다.\n· 한 메시지 위·아래는 화면 맨 위 메시지를 기준으로 하나씩 움직이고, 꾹 누르고 있으면 그 방향으로 천천히 스크롤됩니다.\n· 보이는 방식은 입력창 위에 펼치기(··· 로 열고 닫기), 늘 보이기, 떠 있는 버튼(··· 를 꾹 눌러 끌어 옮김) 중에서 고릅니다.\n· "아이콘"에서 세트를 고르면 ··· 와 프롬프트 스위치 버튼까지 함께 바뀝니다. 버튼을 하나 골라 그 아이콘만 바꿀 수도 있습니다. 직접 추가한 메뉴 항목은 원래 아이콘 그대로입니다.\n· 칩을 눌러 보일 버튼을 고르고, 꾹 눌러 끌면 순서가 바뀝니다.\n· "메뉴 항목 추가"로 마법봉·옵션 메뉴·입력창 버튼과 확장 설정도 넣을 수 있습니다. 확장 설정은 누르면 그 설정만 창으로 뜹니다.'],
@@ -150,7 +151,7 @@ const CATEGORIES = Object.freeze([
         ['페르소나', ['personaTools']],
     ] },
     { title: '입력창·QR', icon: 'fa-keyboard', groups: [
-        ['QR', ['qrBar', 'qrHistory', 'qrSwipe']],
+        ['QR', ['qrBar', 'qrHistory', 'qrKeep', 'qrSwipe']],
         ['입력창', ['hideInputPlaceholder']],
     ] },
     { title: '바로가기', icon: 'fa-bolt', groups: [
@@ -194,7 +195,7 @@ const ICONS = Object.freeze({
     runnerReplace: 'fa-code',
     selectionTools: 'fa-i-cursor', swipeList: 'fa-layer-group', emptyReplyDelete: 'fa-rotate', keepStatusPanels: 'fa-wand-magic-sparkles',
     messageTrash: 'fa-trash-arrow-up', chatPicker: 'fa-list', welcomeRecent: 'fa-house', charListTools: 'fa-star', hdAvatars: 'fa-image',
-    personaTools: 'fa-id-card', qrBar: 'fa-keyboard', qrHistory: 'fa-clock', qrSwipe: 'fa-repeat', hideInputPlaceholder: 'fa-eye-slash',
+    personaTools: 'fa-id-card', qrBar: 'fa-keyboard', qrHistory: 'fa-clock', qrKeep: 'fa-bookmark', qrSwipe: 'fa-repeat', hideInputPlaceholder: 'fa-eye-slash',
     floatingPanel: 'fa-bolt', rangeStepButtons: 'fa-arrows-up-down', presetFolders: 'fa-folder', presetReplace: 'fa-file-arrow-up', layoutManager: 'fa-sliders', extensionLinks: 'fa-link', regexFolders: 'fa-folder-tree',
     koFill: 'fa-language', entryTranslate: 'fa-language', hideSettingHints: 'fa-text-slash', worldPicker: 'fa-book-atlas',
 });
@@ -273,6 +274,7 @@ const WHERE = Object.freeze({
     floatingPanel: '입력창 위 (떠 있게 둘 수도 있음)',
     qrBar: '입력창 위',
     qrHistory: 'QR 입력창',
+    qrKeep: 'QR 입력창',
     qrSwipe: 'QR 메시지 스와이프',
     hideInputPlaceholder: '입력창',
     presetFolders: '프롬프트 선택 칸',
