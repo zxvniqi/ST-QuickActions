@@ -26,7 +26,7 @@ import { applyRunnerReplace } from './runner-replace.js';
 import { initRangeDelete, applyRangeDelete } from './range-delete.js';
 import { initSaveGuard } from './save-guard.js';
 import { initErrorLog } from './error-log.js';
-import { initVertexProfileFix, vertexProfileSummary } from './vertex-profile-fix.js';
+import { initVertexProfileFix } from './vertex-profile-fix.js';
 import { initCharListTools, applyCharListTools } from './char-list-tools.js';
 import { initChatExport, applyChatExport } from './chat-export.js';
 import { initChatName, applyChatName } from './chat-name.js';
@@ -110,7 +110,7 @@ const FEATURES = Object.freeze({
     regexFolders: ['정규식 폴더', '정규식을 폴더로 묶으면 실행 순서도 바뀔 수 있습니다.\n· 정규식은 목록 순서대로 실행됩니다. 떨어져 있던 항목을 한 폴더에 모은 뒤에는 순서를 확인하세요.\n· 정규식 창에서 ‘폴더’를 눌러 폴더를 만듭니다. 정규식을 폴더 이름 위로 끌어 넣고, 꺼낼 때는 폴더 밖으로 끕니다.'],
     koFill: ['화면 한국어 번역 보완', '영어로 남은 메뉴를 번역하고 어색한 한국어 표현을 고칩니다.\n· 실리태번을 한국어로 쓸 때 버튼과 메뉴, 설정, 알림에 적용됩니다. 예를 들어 ‘스포일러 무료 모드’를 ‘스포일러 방지 모드’로 바꿉니다.\n· 샘플러 용어와 서비스·모델 이름 등은 영어로 유지합니다. 기능을 끈 뒤 새로고침하면 원래 문구로 돌아갑니다.'],
     hideSettingHints: ['설정 안내 문구 숨기기', '실리태번 설정 항목 아래의 흐린 설명을 숨깁니다.'],
-    errorLog: ['오류 자세히 보기', '빨간 오류 알림의 돋보기를 누르면 오류 내용을 확인할 수 있습니다. 공유용 문구는 주소와 원문을 제외합니다.\n· 원본 복사에는 주소와 서버 응답이 포함될 수 있습니다. 이전 오류를 접어 두면 현재 오류만 복사합니다. 펼치면 이전 오류도 함께 복사합니다.\n· 서버 응답과 화면 스크립트 오류, 오류 알림을 최근 30개까지 보관합니다. 새로고침하면 기록이 사라집니다.\n· 선택 사항인 서버 플러그인(server-plugin)을 설치하면 ‘서버 화면’에서 최근 서버 기록도 볼 수 있습니다.'],
+    errorLog: ['오류 자세히 보기', '빨간 오류 알림의 돋보기를 누르면 오류 내용을 확인하고 복사할 수 있습니다.\n· 이전 오류를 접어 두면 현재 오류만 복사합니다. 펼치면 이전 오류도 함께 복사합니다.\n· 서버 응답과 화면 스크립트 오류, 오류 알림을 최근 30개까지 보관합니다. 새로고침하면 기록이 사라집니다.\n· 선택 사항인 서버 플러그인(server-plugin)을 설치하면 ‘서버 화면’에서 최근 서버 기록도 볼 수 있습니다.'],
     vertexProfileFix: ['Vertex AI 연결 오류 수정', '연결 프로필에서 빠진 Vertex AI 서비스 계정 정보를 보완합니다.\n· 번역이나 요약을 요청할 때 현재 Vertex AI 설정의 로그인 방식, 프로젝트와 지역 정보를 사용합니다.\n· 같은 방식으로 연결 프로필을 쓰는 다른 확장에도 적용됩니다.'],
     worldPicker: ['월드인포 검색·즐겨찾기', '월드인포를 이름으로 찾고 자주 쓰는 항목에 별을 표시합니다.\n· 월드인포 선택 칸을 누르면 목록 창이 열립니다. ★를 누른 항목은 ‘즐겨찾기’에 모입니다. 검색창 옆에서 기본 순이나 최근 본 순으로 정렬합니다.\n· 현재 캐릭터와 채팅, 페르소나에 연결된 항목과 모든 채팅에 적용되는 항목이 먼저 나옵니다.\n· 사진을 눌러 이름을 확인하고 ‘이동’을 누르면 해당 캐릭터로 이동합니다. 말풍선이 붙은 사진은 연결된 채팅으로 이동합니다.\n· 채팅 연결 정보는 이 기능을 켠 뒤 열어 본 채팅에만 표시됩니다. ‘연결된 캐릭터·채팅 보기’로 사진을 숨길 수 있습니다.'],
     entryTranslate: ['프롬프트·월드인포 번역', '프롬프트, 월드인포, 캐릭터·페르소나 설명을 한국어로 봅니다.\n· 답변을 생성할 때는 원문을 사용합니다. 번역할 글은 선택한 서비스로 전송되며 번역문은 서버에 저장됩니다. 같은 서버에 접속하면 다른 브라우저에서도 볼 수 있습니다.\n· 기본 번역은 구글 번역입니다. AI 번역은 연결할 API와 번역 프롬프트를 따로 지정할 수 있습니다.\n· 프롬프트 목록의 ✚ 옆이나 월드인포를 선택한 뒤 페이지 버튼 옆의 文A로 목록 전체를 번역합니다.\n· 항목이나 설명의 文A를 누르면 하나씩 번역합니다. 프롬프트 편집 창과 월드인포에서는 이름만, 내용만 또는 둘 다 선택할 수 있습니다.\n· 번역 중인 버튼을 다시 누르면 멈춥니다. 여러 곳을 동시에 번역할 수 있습니다.\n· ⇄로 원문과 번역문을 전환합니다. 수정할 때는 원문으로 돌아갑니다. ⤢로 번역문을 크게 볼 수 있습니다.\n· 번역문만 보거나 줄마다 원문을 함께 표시할 수 있습니다. 설정이나 목록의 文A 메뉴에서 바꿉니다.\n· 다른 방식으로 번역하려면 지우개로 기존 번역을 삭제합니다. ‘안 쓰는 번역 정리’는 원문이 바뀌거나 사라진 번역을 지웁니다.'],
@@ -124,60 +124,50 @@ const FEATURES = Object.freeze({
  */
 const CATEGORIES = Object.freeze([
     { title: '메시지', icon: 'fa-message', groups: [
-        ['답변 선택', ['footerSwipe', 'swipeList']],
-        ['편집·표시', [
+        ['버튼', [
             { id: 'messageMenu', name: '메시지 메뉴 버튼', icon: 'fa-ellipsis', summary: '메시지를 편집하지 않고 바로 삭제하거나 다시 그립니다.', parts: [['deleteButton', '삭제', 'fa-trash-can'], ['redrawButton', '다시 그리기', 'fa-arrows-rotate']] },
-            'selectionTools',
+            'footerSwipe',
         ]],
+        ['편집', ['selectionTools', 'swipeList']],
         ['자동 처리', ['emptyReplyDelete', 'keepStatusPanels']],
     ] },
     { title: '채팅', icon: 'fa-comments', groups: [
         ['☰ 옵션 메뉴', [
-            { id: 'optionMenu', name: '채팅에서 찾기·편집', icon: 'fa-bars', summary: '입력창 왼쪽 ☰에 검색과 편집 도구를 추가합니다.', parts: [['chatSearch', '찾기', 'fa-magnifying-glass'], ['chatReplace', '단어 바꾸기', 'fa-right-left'], ['rangeHide', '범위 숨기기', 'fa-eye-slash'], ['rangeDelete', '범위 삭제', 'fa-eraser']] },
+            { id: 'optionMenu', name: '채팅에서 찾기·편집', icon: 'fa-bars', summary: '입력창 왼쪽 ☰에 검색과 편집 도구를 추가합니다.', parts: [['rangeDelete', '범위 삭제', 'fa-eraser'], ['rangeHide', '범위 숨기기', 'fa-eye-slash'], ['chatReplace', '단어 바꾸기', 'fa-right-left'], ['chatSearch', '찾기', 'fa-magnifying-glass']] },
             'rangeStepButtons',
             'messageTrash',
         ]],
         ['채팅 목록', [
-            { id: 'chatHistory', name: '채팅 목록 도구', icon: 'fa-clock-rotate-left', summary: '채팅을 정렬하거나 여러 개를 한꺼번에 관리합니다.', parts: [['chatSort', '정렬', 'fa-arrow-down-wide-short'], ['chatQuickRename', '이름 바꾸기', 'fa-user-pen'], ['chatManage', '이동·일괄 편집', 'fa-list-check'], ['chatExportAll', '전체 내보내기·불러오기', 'fa-file-zipper'], ['backupView', '백업 보기', 'fa-box-archive']] },
+            { id: 'chatHistory', name: '채팅 목록 도구', icon: 'fa-clock-rotate-left', summary: '채팅을 정렬하거나 여러 개를 한꺼번에 관리합니다.', parts: [['chatExportAll', '전체 내보내기·불러오기', 'fa-file-zipper'], ['chatSort', '정렬', 'fa-arrow-down-wide-short'], ['chatQuickRename', '이름 바꾸기', 'fa-user-pen'], ['chatManage', '이동·일괄 편집', 'fa-list-check'], ['backupView', '백업 보기', 'fa-box-archive']] },
+        ]],
+        ['채팅 이름', [
             { id: 'chatNaming', name: '새 채팅·분기 이름', icon: 'fa-signature', summary: '새 채팅의 이름은 직접 정하고 분기 이름은 자동으로 붙입니다.', parts: [['newChatName', '새 채팅 이름 입력', 'fa-pen'], ['branchName', '분기에 원본 이름 넣기', 'fa-code-branch']] },
         ]],
+        ['채팅 열기', ['characterHome', 'chatPicker', 'welcomeRecent']],
     ] },
-    { title: '시작·캐릭터', icon: 'fa-user', groups: [
-        ['시작 화면', ['characterHome', 'welcomeRecent']],
-        ['캐릭터 목록', ['chatPicker', 'charListTools']],
-        ['프로필 사진', ['chatPhoto', 'hdAvatars']],
+    { title: '캐릭터', icon: 'fa-user', groups: [
+        ['목록', ['charListTools', 'chatPhoto', 'hdAvatars']],
         ['페르소나', ['personaTools']],
     ] },
     { title: '입력창·QR', icon: 'fa-keyboard', groups: [
+        ['QR', ['qrBar', 'qrHistory', 'qrKeep', 'qrSwipe']],
         ['입력창', ['hideInputPlaceholder']],
-        ['빠른 답장(QR)', ['qrBar', 'qrSwipe']],
-        ['QR 입력창', ['qrHistory', 'qrKeep']],
     ] },
     { title: '바로가기', icon: 'fa-bolt', groups: [
         ['', ['floatingPanel']],
     ] },
     { title: '프롬프트', icon: 'fa-file-lines', groups: [
-        ['채팅 중 사용', ['sharedPrompts', 'noteSlots']],
-        ['프롬프트 관리', ['presetFolders', 'presetReplace']],
-        ['항목별 도구', [
-            { id: 'promptList', name: '프롬프트 항목 관리', icon: 'fa-list-check', summary: '항목을 추가하거나 교체하고, 켜 둔 조합을 저장합니다.', parts: [['toggleSetChips', '빠른 전환', 'fa-toggle-on'], ['promptImport', '항목 가져오기', 'fa-file-import'], ['promptReplace', '항목 교체', 'fa-right-left'], ['promptCopy', '복사·이동·삭제', 'fa-ellipsis'], ['promptTapMove', '눌러서 이동', 'fa-hand-pointer']] },
-        ]],
+        ['', ['sharedPrompts', 'noteSlots', 'presetFolders', 'presetReplace', { id: 'promptList', name: '프롬프트 항목 관리', icon: 'fa-list-check', summary: '항목을 추가하거나 교체하고, 켜 둔 조합을 저장합니다.', parts: [['toggleSetChips', '빠른 전환', 'fa-toggle-on'], ['promptCopy', '복사·이동·삭제', 'fa-ellipsis'], ['promptImport', '항목 가져오기', 'fa-file-import'], ['promptReplace', '항목 교체', 'fa-right-left'], ['promptTapMove', '눌러서 이동', 'fa-hand-pointer']] }]],
     ] },
-    { title: '메뉴·화면', icon: 'fa-table-columns', groups: [
-        ['메뉴 표시 방식', [
-            'layoutManager',
-            { id: 'menuGrids', name: '메뉴를 아이콘으로 보기', icon: 'fa-table-cells', summary: '메뉴 이름을 숨기고 한 줄에 아이콘 두 개씩 표시합니다.', parts: [['wandGrid', '확장 메뉴', 'fa-wand-magic-sparkles'], ['optionsGrid', '옵션 메뉴', 'fa-bars']] },
-            'extensionLinks',
-        ]],
-        ['화면 표시', ['hideSettingHints', 'koFill']],
+    { title: '메뉴 정리', icon: 'fa-table-columns', groups: [
+        ['정리', ['layoutManager', { id: 'menuGrids', name: '메뉴를 아이콘으로 보기', icon: 'fa-table-cells', summary: '메뉴 이름을 숨기고 한 줄에 아이콘 두 개씩 표시합니다.', parts: [['wandGrid', '확장 메뉴', 'fa-wand-magic-sparkles'], ['optionsGrid', '옵션 메뉴', 'fa-bars']] }]],
+        ['넣기', ['extensionLinks', 'regexFolders']],
     ] },
-    { title: '도구·번역', icon: 'fa-display', groups: [
-        ['콘텐츠 번역', ['entryTranslate']],
-        ['월드인포·정규식', ['worldPicker', 'regexFolders']],
-        ['태번 헬퍼', ['runnerReplace']],
-        ['오류', [
-            { id: 'errors', name: '오류 확인·수정', icon: 'fa-triangle-exclamation', summary: '오류 기록을 보거나 Vertex AI 연결 설정을 보완합니다.', parts: [['errorLog', '오류 자세히 보기', 'fa-magnifying-glass'], ['vertexProfileFix', 'Vertex AI 연결 오류 수정', 'fa-cloud']] },
-        ]],
+    { title: '화면·기타', icon: 'fa-display', groups: [
+        ['번역', ['koFill', 'entryTranslate']],
+        ['화면', ['hideSettingHints']],
+        ['도구', ['worldPicker', 'runnerReplace']],
+        ['오류', [{ id: 'errors', name: '오류 확인·수정', icon: 'fa-triangle-exclamation', summary: '오류 기록을 보거나 Vertex AI 연결 설정을 보완합니다.', parts: [['errorLog', '오류 자세히 보기', 'fa-magnifying-glass'], ['vertexProfileFix', 'Vertex AI 연결 오류 수정', 'fa-cloud']] }]],
     ] },
 ]);
 
@@ -208,7 +198,7 @@ const ICONS = Object.freeze({
     koFill: 'fa-language', entryTranslate: 'fa-language', hideSettingHints: 'fa-text-slash', worldPicker: 'fa-book-atlas',
 });
 
-/** Include previous feature and row names so existing searches still work. */
+/** More words a feature is found by. */
 const TERMS = Object.freeze({
     characterHome: '홈 봇 불러오기 캐릭터 관리',
     chatPhoto: '프사 이미지 아바타',
@@ -258,11 +248,6 @@ const TERMS = Object.freeze({
     errorLog: '오류 알림 자세히 보기',
     vertexProfileFix: '연결 프로필 버텍스(서비스 계정) 오류 픽스 버텍스 프로필 픽스 버텍스 AI',
     worldPicker: '월드인포 목록 창 로어북',
-    optionMenu: '옵션 메뉴 항목',
-    chatHistory: '채팅 목록 창 버튼',
-    promptList: '프롬프트 항목 목록 버튼',
-    menuGrids: '메뉴를 아이콘으로',
-    errors: '오류 도구',
     qrHistory: '퀵리플라이 빠른 답장',
     qrKeep: '퀵리플라이 빠른 답장',
 });
@@ -388,10 +373,6 @@ function whereLine(key) {
     line.innerHTML = '<i class="fa-solid fa-location-dot"></i><span></span>';
     line.querySelector('span').textContent = WHERE[key] ?? '';
     line.hidden = !WHERE[key];
-    if (key === 'vertexProfileFix') {
-        const profiles = vertexProfileSummary();
-        if (profiles.length) line.querySelector('span').textContent = `요청 시 자동 보완 · ${profiles.join(' / ')}`;
-    }
     return line;
 }
 
@@ -404,7 +385,7 @@ function placeOf(keys) {
  * One row of the settings window: a feature with its switch, or features of one kind (parts)
  * with a chip each. Its settings show under it while it is on; its help folds under 도움말.
  */
-function featureRow(item, category, group) {
+function featureRow(item, category) {
     const settings = getSettings();
     const single = typeof item === 'string';
     const keys = single ? [item] : item.parts.map(([key]) => key);
@@ -431,8 +412,7 @@ function featureRow(item, category, group) {
     row.querySelector('.stqa_set_name > b').textContent = words.length ? `${words.join(' ')} ` : '';
     row.querySelector('.stqa_set_name_end > b').textContent = last;
     // (Its ⌄ stays with the last word too)
-    const summary = single ? firstSentence(FEATURES[item][1]) : item.summary;
-    const sumWords = summary.split(' ');
+    const sumWords = (single ? firstSentence(FEATURES[item][1]) : item.summary).split(' ');
     const sumLast = sumWords.pop();
     row.querySelector('.stqa_set_sum > span').textContent = sumWords.length ? `${sumWords.join(' ')} ` : '';
     row.querySelector('.stqa_set_sum .stqa_set_name_end > span').textContent = sumLast;
@@ -480,20 +460,21 @@ function featureRow(item, category, group) {
         box.append(extra);
         options.append(box);
     }
-    // The summary stays visible. For grouped controls, keep help separate from the switches.
+    // Help: the descriptions as they are, with where each shows up (a row of several: each
+    // under its own name)
     const help = row.querySelector('.stqa_set_help');
     if (single) {
-        help.append(whereLine(item), helpText(FEATURES[item][1].slice(summary.length)));
+        help.append(helpText(FEATURES[item][1]), whereLine(item));
     } else {
         for (const [key, label, icon] of item.parts) {
-            const part = document.createElement('details');
+            const part = document.createElement('div');
             part.className = 'stqa_set_part';
             part.dataset.key = key;
-            const title = document.createElement('summary');
+            const title = document.createElement('div');
             title.className = 'stqa_set_part_title';
-            title.innerHTML = `<i class="fa-solid ${icon}"></i><span></span><span class="stqa_set_chev"></span>`;
+            title.innerHTML = `<i class="fa-solid ${icon}"></i><span></span>`;
             title.querySelector('span').textContent = label;
-            part.append(title, whereLine(key), helpText(FEATURES[key][1]));
+            part.append(title, helpText(FEATURES[key][1]), whereLine(key));
             help.append(part);
         }
     }
@@ -504,20 +485,15 @@ function featureRow(item, category, group) {
         delete row.dataset.autoHelp;
     };
     helpButton.addEventListener('click', toggleHelp);
-    row.querySelector('.stqa_set_name').addEventListener('click', event => {
-        if (!event.target.closest('.stqa_set_fav')) {
-            toggleHelp();
-        }
-    });
     helpButton.addEventListener('keydown', event => (event.key === 'Enter' || event.key === ' ') && (event.preventDefault(), toggleHelp()));
-    row.dataset.search = searchable([name, summary, place, category, group, single ? '' : TERMS[item.id] ?? '',
+    row.dataset.search = searchable([name, row.querySelector('.stqa_set_sum').textContent, place, category,
         ...(single ? [] : item.parts.map(([, label]) => label)),
         ...keys.flatMap(key => [FEATURES[key][0], FEATURES[key][1], WHERE[key] ?? '', TERMS[key] ?? ''])].join(' '));
     row.stqaKeys = keys;
     // Each chip's own words, so a search can point at the chip it found
     row.stqaPartSearch = single ? null : Object.fromEntries(item.parts.map(([key, label]) => [key,
         searchable([label, FEATURES[key][0], FEATURES[key][1], WHERE[key] ?? '', TERMS[key] ?? ''].join(' '))]));
-    row.stqaOwnSearch = searchable([name, summary].join(' '));
+    row.stqaOwnSearch = searchable([name, row.querySelector('.stqa_set_sum').textContent].join(' '));
     syncRow(row);
     return row;
 }
@@ -1079,7 +1055,7 @@ function buildPanel() {
                 groups.push(label);
             }
             for (const item of items) {
-                const row = featureRow(item, title, groupTitle);
+                const row = featureRow(item, title);
                 list.append(row);
                 rows.push(row);
             }
@@ -1189,13 +1165,7 @@ function buildPanel() {
         marks?.delete('stqa-found');
         rows.forEach((row) => {
             row.querySelectorAll('.stqa_set_chip').forEach(chip => chip.classList.remove('stqa_chip_found', 'stqa_chip_dim'));
-            row.querySelectorAll('.stqa_set_part').forEach(part => {
-                part.hidden = false;
-                if (part.dataset.autoOpen) {
-                    part.open = false;
-                    delete part.dataset.autoOpen;
-                }
-            });
+            row.querySelectorAll('.stqa_set_part').forEach(part => (part.hidden = false));
             row.querySelector('.stqa_set_cat').hidden = true;
             if (row.dataset.autoHelp) {
                 row.querySelector('.stqa_set_help').hidden = true;
@@ -1254,19 +1224,13 @@ function buildPanel() {
             const parts = row.stqaPartSearch;
             const hits = parts && !words.every(word => row.stqaOwnSearch.includes(word))
                 ? Object.keys(parts).filter(key => words.every(word => parts[key].includes(word))) : [];
-            if (hits.length) {
+            if (hits.length && hits.length < Object.keys(parts).length) {
                 row.querySelectorAll('.stqa_set_chip').forEach((chip) => {
                     const hit = hits.includes(chip.dataset.key);
                     chip.classList.toggle('stqa_chip_found', hit);
                     chip.classList.toggle('stqa_chip_dim', !hit);
                 });
-                row.querySelectorAll('.stqa_set_part').forEach(part => {
-                    part.hidden = !hits.includes(part.dataset.key);
-                    if (!part.hidden && !part.open) {
-                        part.open = true;
-                        part.dataset.autoOpen = '1';
-                    }
-                });
+                row.querySelectorAll('.stqa_set_part').forEach(part => (part.hidden = !hits.includes(part.dataset.key)));
                 if (help.hidden) {
                     help.hidden = false;
                     row.querySelector('.stqa_set_helpbtn').setAttribute('aria-expanded', 'true');

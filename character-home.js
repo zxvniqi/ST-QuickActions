@@ -705,12 +705,7 @@ function build(chat) {
         root.scrollTop = keep === true ? top + moved : query ? 0 : Math.min(top, Math.max(0, cards.offsetTop - line.offsetHeight));
         watchEnd();
     }
-    let searchTimer = 0;
-    search.oninput = event => {
-        clearTimeout(searchTimer);
-        if (!event.isComposing) searchTimer = setTimeout(() => root.isConnected && update(), 100);
-    };
-    search.oncompositionend = () => search.oninput({ isComposing: false });
+    search.oninput = () => update();
     order.onchange = () => {
         showChoice(order);
         view.order = order.value;
@@ -828,19 +823,11 @@ function build(chat) {
     update();
     showPane(reopenRecent ? 'recent' : 'chars');
     const stop = () => {
-        clearTimeout(searchTimer);
         pager.disconnect();
         clearTimeout(goTimer);
         document.removeEventListener('pointerdown', onTouchElsewhere, true);
     };
-    const remember = () => ({ query: search.value, top: root.scrollTop });
-    const restore = state => {
-        if (!state) return;
-        search.value = state.query;
-        if (state.query) update();
-        root.scrollTop = state.top;
-    };
-    return { root, update, drawRecent, stop, remember, restore };
+    return { root, update, drawRecent, stop };
 }
 
 export function applyCharacterHome() {
@@ -852,7 +839,6 @@ export function applyCharacterHome() {
     if (!chat || !isOn('characterHome')) {
         return;
     }
-    let viewState = null;
     let home = null;
     let welcome = null;
     // ST's recent chats are filled in a moment after its start screen is drawn
@@ -863,7 +849,6 @@ export function applyCharacterHome() {
     });
     const drop = () => {
         recents.disconnect();
-        if (home) viewState = home.remember();
         home?.stop();
         home?.root.remove();
         home = welcome = null;
@@ -881,7 +866,6 @@ export function applyCharacterHome() {
         welcome = panel;
         home = build(chat);
         chat.before(home.root);
-        home.restore(viewState);
         recents.observe(panel, { childList: true, subtree: true });
     };
     const refresh = () => home?.update(true);

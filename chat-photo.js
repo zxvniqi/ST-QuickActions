@@ -136,7 +136,6 @@ export function applyChatPhoto() {
         const same = () => isOn('chatPhoto') && valid() && ctx().chatMetadata === metadata && ctx().getCurrentChatId() === chatId;
         const bar = document.createElement('div');
         bar.className = BAR_CLASS;
-        bar.title = `${chatId} · 첫 번째 사진을 선택하면 기본 프로필 사진으로 돌아갑니다.`;
         const input = document.createElement('input');
         input.type = 'file';
         input.accept = 'image/png,image/jpeg,image/webp,image/gif';
@@ -183,7 +182,7 @@ export function applyChatPhoto() {
             const button = document.createElement('button');
             button.type = 'button';
             button.className = 'stqa_photo_slot';
-            button.title = index < 0 ? `${chatId} · 기본 프로필 사진으로 돌아가기` : `${chatId} · 사진 ${index + 1}`;
+            button.title = index < 0 ? '기본 프로필 사진으로 돌아가기' : `사진 ${index + 1}`;
             button.setAttribute('aria-pressed', String(state.on === index));
             button.style.backgroundImage = index < 0 ? `url("${picture}")` : cssUrl(picture);
             button.onclick = () => state.on !== index && change(index < 0 ? '' : picture);
@@ -207,9 +206,7 @@ export function applyChatPhoto() {
             const slots = document.createElement('div');
             slots.className = 'stqa_photo_slots';
             slots.append(thumb(original, -1, state), ...state.list.map((picture, index) => thumb(picture, index, state)), add);
-            const hint = document.createElement('small');
-            hint.textContent = `${chatId} · 첫 사진을 누르면 기본 사진으로 돌아갑니다.`;
-            bar.replaceChildren(slots, remove, hint);
+            bar.replaceChildren(slots, remove);
         }
 
         input.onchange = async () => {

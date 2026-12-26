@@ -91,9 +91,7 @@ function drawCount(swipes, at, total, more = true, makes = more) {
     const last = at >= total;
     swipes.classList.toggle('stqa_footer_first', at <= 1);
     swipes.classList.toggle('stqa_footer_end', last && !more);
-    const next = swipes.querySelector('[data-stqa-action="next"]');
-    next.title = last && more ? (makes ? '새 답변 생성' : '첫 답변으로') : '다음 답변';
-    next.setAttribute('aria-label', next.title);
+    swipes.querySelector('[data-stqa-action="next"]').title = last && more ? (makes ? '새 답변 생성' : '첫 답변으로') : '다음 답변';
     swipes.querySelector('[data-stqa-action="next"] > span').textContent = last && makes ? '새 답변' : '다음';
 }
 
@@ -126,7 +124,7 @@ function injectRedraw(box) {
     }
     const button = document.createElement('div');
     button.className = `mes_button ${REDRAW_CLASS} fa-solid fa-arrows-rotate`;
-    button.title = '화면 다시 그리기 · 답변 내용은 그대로 유지됩니다.';
+    button.title = '다시 그리기';
     box.append(button);
 }
 

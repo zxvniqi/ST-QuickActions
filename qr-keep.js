@@ -158,10 +158,9 @@ export function addKeeper(input, tools = null) {
         } else if (mode === 'edit') {
             const tab = (folder, name) => {
                 const element = button('stqa_qk_folder', () => {
-                    open = element.dataset.folder;
+                    open = folder;
                     draw();
                 }, { text: name });
-                element.dataset.folder = folder;
                 element.classList.toggle('stqa_active', folder === open);
                 return element;
             };
@@ -191,31 +190,6 @@ export function addKeeper(input, tools = null) {
         }
     };
 
-    function duplicate() {
-        const item = items.find(entry => entry.text === fresh.trim());
-        if (!item) return false;
-        edit.querySelector('.stqa_duplicate')?.remove();
-        const panel = document.createElement('div');
-        panel.className = 'stqa_summary stqa_duplicate';
-        panel.textContent = `‘${item.folder || '폴더 없음'}’에 같은 글이 있습니다.`;
-        const view = () => {
-            open = item.folder;
-            fresh = '';
-            draw();
-            const row = [...edit.querySelectorAll('.stqa_qk_kept')].find(el => el.textContent === item.text);
-            row?.scrollIntoView({ block: 'nearest' });
-            row?.click();
-        };
-        panel.append(button('menu_button', view, { text: '기존 글 보기' }));
-        if (open && item.folder !== open) panel.append(button('menu_button', () => {
-            item.folder = open;
-            saveSettings();
-            view();
-        }, { text: `${open} 폴더로 이동` }));
-        edit.querySelector('.stqa_qk_fresh').after(panel);
-        return true;
-    }
-
     const drawEdit = () => {
         closeBox = null;
         edit.hidden = mode !== 'edit';
@@ -227,19 +201,15 @@ export function addKeeper(input, tools = null) {
             const head = document.createElement('div');
             head.className = 'stqa_qk_row stqa_qk_head';
             const name = field('input', open, '폴더 이름');
-            name.addEventListener('keydown', event => event.key === 'Enter' && !event.isComposing && name.blur());
-            name.addEventListener('blur', () => {
+            name.addEventListener('input', () => {
                 const value = name.value.trim();
-                if (!value || folders.includes(value) || !folders.includes(open)) {
-                    if (value !== open) toastr.info(value ? '이미 쓰는 폴더 이름입니다.' : '폴더 이름을 입력하세요.', '편의성 모음');
-                    name.value = open;
+                if (!value || folders.includes(value)) {
                     return;
                 }
                 folders[folders.indexOf(open)] = value;
                 items.forEach(item => item.folder === open && (item.folder = value));
                 open = value;
-                const current = line.querySelector('.stqa_active');
-                if (current) current.textContent = current.dataset.folder = value;
+                line.querySelector('.stqa_active').textContent = value;
                 edit.querySelectorAll('.stqa_qk_of').forEach(of => (of.textContent = value));
                 saveSettings();
             });
@@ -264,7 +234,6 @@ export function addKeeper(input, tools = null) {
         text.rows = 1;
         text.addEventListener('input', () => {
             fresh = text.value;
-            edit.querySelector('.stqa_duplicate')?.remove();
             fit(text);
         });
         row.append(text, button('stqa_qk_icon', () => {
@@ -272,7 +241,6 @@ export function addKeeper(input, tools = null) {
                 text.focus();
                 return;
             }
-            if (duplicate()) return;
             add(fresh.trim(), open);
             fresh = '';
             saveSettings();
@@ -369,7 +337,6 @@ export function addKeeper(input, tools = null) {
     const editButton = button('stqa_qk_icon', () => {
         // (Done with a new text written but not put in yet: it goes in)
         if (mode === 'edit' && fresh.trim()) {
-            if (duplicate()) return;
             add(fresh.trim(), open);
             fresh = '';
             saveSettings();
@@ -387,8 +354,6 @@ export function addKeeper(input, tools = null) {
         folders.includes(open) || (open = '');
         const text = written();
         const kept = items.some(item => item.text === text);
-        keepButton.title = kept ? '보관함에서 삭제' : '보관함에 저장';
-        editButton.title = mode === 'edit' ? '편집 완료' : '보관한 글 정리';
         keepButton.hidden = !tools && mode === 'edit';
         keepButton.classList.toggle('stqa_qk_off', !text);
         keepButton.classList.toggle('stqa_active', kept);

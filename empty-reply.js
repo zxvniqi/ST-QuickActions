@@ -50,7 +50,7 @@ export function tellEmpty(again, next, tries) {
     if (next) {
         toastr.info(`빈 답변${deleted ? '을 지우고' : '이라'} ${again}합니다. (${next}/${limit})`, TITLE);
     } else if (limit && tries) {
-        toastr.warning(`${deleted ? '빈 답변을 지웠습니다. ' : ''}${again.startsWith('QR') ? 'QR을 ' : ''}${tries}번 ${again.replace(/^QR을 /, '')}했지만 답변이 비어 있습니다. 재시도를 멈췄습니다.`, TITLE);
+        toastr.warning(`${deleted ? '빈 답변을 지웠습니다. ' : ''}${again.startsWith('QR') ? 'QR을 ' : ''}${limit}번 ${again.replace(/^QR을 /, '')}했지만 답변이 비어 있습니다. 재시도를 멈췄습니다.`, TITLE);
     } else if (deleted) {
         toastr.info('빈 답변을 지웠습니다.', TITLE);
     }
@@ -271,10 +271,7 @@ async function onEmptyError(current, kind) {
     const limit = retryLimit();
     const next = current.attempt + 1;
     if (next > limit || emptyRun.count > limit) {
-        if (limit && (current.attempt || emptyRun.count > 1)) {
-            const reason = kind.key === 'emptyRetryEmpty' ? '답변이 비어 있습니다.' : '답변을 생성하지 못했습니다.';
-            toastr.warning(`${current.attempt ? `${current.attempt}번 다시 시도했지만 ` : ''}${reason} 재시도를 멈췄습니다.`, TITLE);
-        }
+        limit && (current.attempt || emptyRun.count > 1) && toastr.warning(`${limit}번 다시 시도했지만 ${kind.key === 'emptyRetryEmpty' ? '답변이 비어 있습니다' : '답변을 생성하지 못했습니다'}. 재시도를 멈췄습니다.`, TITLE);
         return;
     }
     toastr.info(`${kind.label}${kind.key === 'emptyRetryEmpty' ? '이라' : '라'} 다시 생성합니다. (${next}/${limit})`, TITLE);

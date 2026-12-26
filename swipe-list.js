@@ -173,37 +173,6 @@ async function openList(messageId) {
             }
             render();
         });
-        if (!picking && total > 1) bottom.append(button('fa-columns', '답변 비교', async () => {
-            if (blocked()) return;
-            const now = message.swipe_id ?? 0;
-            const texts = message.swipes.map((text, i) => String(screenText((translated && translationOf(i)) || text, false, true) || '(빈 답변)'));
-            const compare = document.createElement('div');
-            compare.className = 'stqa_review';
-            compare.innerHTML = '<h3>답변 비교</h3><small>달라진 문장을 강조합니다.</small><strong></strong><div></div><select aria-label="비교할 답변"></select><div></div>';
-            compare.querySelector('strong').textContent = `현재 답변 ${now + 1}`;
-            const select = compare.querySelector('select');
-            texts.forEach((_, i) => i !== now && select.add(new Option(`답변 ${i + 1}`, String(i))));
-            const split = value => value.split(/(?<=[.!?。！？\n])/u);
-            const paint = () => {
-                const parts = [split(texts[now]), split(texts[Number(select.value)])];
-                compare.querySelectorAll('div').forEach((el, i) => {
-                    const common = new Set(parts[1-i].map(s => s.trim()));
-                    el.replaceChildren(...parts[i].map(s => {
-                        if (common.has(s.trim())) return document.createTextNode(s);
-                        const mark = document.createElement('mark');
-                        mark.textContent = s;
-                        return mark;
-                    }));
-                });
-            };
-            select.onchange = paint;
-            paint();
-            const result = await new Popup(compare, POPUP_TYPE.CONFIRM, '', { okButton: '비교한 답변 선택', cancelButton: '현재 답변 유지' }).show();
-            const chosen = Number(select.value);
-            if (result === context.POPUP_RESULT.AFFIRMATIVE && !blocked() && message.swipes[chosen] !== undefined) {
-                list.children[chosen]?.click();
-            }
-        }));
         bottom.append(deleteTicked, pickButton);
         content.append(bottom);
     };

@@ -301,7 +301,6 @@ export async function openLayoutEditor() {
         <div class="stqa_hint">≡를 끌거나, ≡를 누른 뒤 옮길 위치를 누르세요.<br>숨기기: 눈 아이콘(🔒는 숨길 수 없음). 저장해야 적용됩니다.</div>
         <div class="stqa_tabs"></div>
         <div class="stqa_layout_actions">
-            <div class="menu_button stqa_panel_button stqa_layout_preview"><i class="fa-solid fa-eye"></i> 미리 보기</div>
             <div class="menu_button stqa_panel_button stqa_layout_reset"><i class="fa-solid fa-rotate-left"></i> 이 탭 초기화</div>
         </div>
         <div class="stqa_tab_body"></div>`;
@@ -334,41 +333,6 @@ export async function openLayoutEditor() {
         tab.addEventListener('click', () => showArea(area));
         tabs.append(tab);
     }
-    root.querySelector('.stqa_layout_preview').onclick = async () => {
-        const view = document.createElement('div');
-        view.className = 'stqa_review';
-        view.innerHTML = '<h3></h3>';
-        view.firstChild.textContent = `${activeArea.title} 미리 보기`;
-        for (const { selector, label } of activeArea.containers) {
-            const rows = drafts.get(selector);
-            const heading = document.createElement('strong');
-            heading.textContent = label || '표시할 항목';
-            const items = document.createElement('div');
-            items.className = 'stqa_menu_sample';
-            for (const item of rows.filter(row => !row.hidden && !(row.key === HINT_KEY && folding.fold === 'open'))) {
-                const entry = document.createElement('span');
-                const icon = document.createElement('i');
-                icon.className = item.icon || FALLBACK_ICON;
-                entry.append(icon, document.createTextNode(item.label));
-                items.append(entry);
-            }
-            if (!items.childElementCount) items.textContent = '표시할 항목이 없습니다.';
-            view.append(heading, items);
-            const hidden = rows.filter(row => row.hidden);
-            if (hidden.length) {
-                const hint = document.createElement('small');
-                hint.textContent = `숨김 · ${hidden.map(row => row.label).join(', ')}`;
-                view.append(hint);
-            }
-        }
-        const shortcuts = [...document.querySelectorAll('#stqa_floating_panel [data-caption]:not([hidden])')].map(el => el.dataset.caption);
-        if (shortcuts.length) {
-            const note = document.createElement('div');
-            note.textContent = `바로가기는 그대로 유지됩니다.\n${shortcuts.join(' · ')}`;
-            view.append(note);
-        }
-        await new Popup(view, POPUP_TYPE.TEXT, '', { okButton: '편집으로 돌아가기' }).show();
-    };
     root.querySelector('.stqa_layout_reset').addEventListener('click', () => {
         listArea(activeArea, { natural: true }).forEach((items, selector) => {
             drafts.set(selector, items);

@@ -563,7 +563,6 @@ function drawRows(box, rows, part) {
             line.dataset.key = row.key;
             line.innerHTML = `${ticking ? `<i class="fa-solid ${ticked ? 'fa-square-check' : 'fa-square'} stqa_switch_tick"></i>` : ''}<span></span>${row.doubled ? '<small title="지금 프롬프트에 같은 글이 켜져 있어 한 번만 보냅니다.">중복</small>' : ''}<i class="fa-solid ${row.on ? 'fa-toggle-on' : 'fa-toggle-off'}"></i>`;
             line.querySelector('span').textContent = row.name;
-            line.title = group ? `${row.group} · ${row.name}` : row.name;
             box.append(line);
         }
     }

@@ -96,18 +96,9 @@ function renderList(select) {
     // Searching: every prompt whose name has the words, folders or not, in the list's order
     const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean).map(searchable);
     if (words.length) {
-        const names = presetEntries().flatMap(({ name, folder, members }) => folder
-            ? members.map(member => ({ name: member, group: folder.name })) : [{ name, group: '' }]);
-        const found = names.filter(({ name, group }) => words.every(word => searchable(`${group} ${name}`).includes(word)));
-        rows.push(...found.map(({ name, group }) => {
-            const row = itemRow(select, name, current, false);
-            if (group) {
-                const path = document.createElement('small');
-                path.textContent = ` · ${group}`;
-                row.append(path);
-            }
-            return row;
-        }));
+        const names = presetEntries().flatMap(({ name, folder, members }) => (folder ? members : [name]));
+        const found = names.filter(name => words.every(word => searchable(name).includes(word)));
+        rows.push(...found.map(name => itemRow(select, name, current, false)));
         if (!found.length) {
             const none = document.createElement('div');
             none.className = 'stqa_preset_none';

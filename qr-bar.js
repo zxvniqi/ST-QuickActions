@@ -131,12 +131,11 @@ function drawSetNames() {
             }
         });
     }
-    line.replaceChildren(...sets.map(({ name, dom }) => {
+    line.replaceChildren(...sets.map(({ name }) => {
         const chip = document.createElement('div');
         chip.className = `qr--button stqa_qr_setname${name === openSet ? ' stqa_active' : ''}`;
         chip.dataset.set = name;
-        const count = dom.querySelectorAll('.qr--button').length;
-        chip.textContent = count && name !== openSet ? `${name} · ${count}` : name;
+        chip.textContent = name;
         return chip;
     }));
     for (const { dom, name } of sets) {
