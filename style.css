@@ -3779,30 +3779,6 @@ body.stqa_chat_export_on #select_chat_popup [name="selectChatPopupHeader"] > .me
     margin: 0;
 }
 
-/* Two rows whatever the width: the title with the buttons, then Backups, the search, the order.
-   (Left to wrap by themselves, Backups went up or down with the width of the screen) */
-body:is(.stqa_chat_export_on, .stqa_chat_manage_on) #select_chat_popup [name="selectChatPopupHeader"] {
-    row-gap: 5px;
-}
-
-body:is(.stqa_chat_export_on, .stqa_chat_manage_on) #select_chat_popup [name="selectChatPopupHeader"]::after {
-    content: '';
-    order: 1;
-    flex: 0 0 100%;
-    height: 0;
-}
-
-body:is(.stqa_chat_export_on, .stqa_chat_manage_on) #select_chat_popup [name="selectChatPopupHeader"] > :is(.menu_button:has(> .fa-box-open), #select_chat_search, .stqa_chat_sort, #select_chat_cross) {
-    order: 2;
-}
-
-/* (Room for all the buttons in the first row on a phone: the link to ST's help gives way) */
-@media (max-width: 480px) {
-    body:is(.stqa_chat_export_on, .stqa_chat_manage_on) #selectChatPopupHeaderText .notes-link {
-        display: none;
-    }
-}
-
 body:not(.stqa_chat_export_on) .stqa_chat_io {
     display: none !important;
 }
