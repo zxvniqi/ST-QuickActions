@@ -255,9 +255,12 @@ async function writeTrash(key, items, chat = null) {
  * The open chat's trash put back in the index when another device's settings lost it (its file
  * is named after the chat), so the cleanup by age finds it again.
  */
+// Chats found to have no trash file (asked once while the page is open, not each time they are drawn)
+const noTrashFile = new Set();
+
 function relinkOpenChat() {
     const chat = openChat();
-    if (!chat || !isOn('messageTrash') || getSettings().trashIndex?.[chat.key]) {
+    if (!chat || !isOn('messageTrash') || getSettings().trashIndex?.[chat.key] || noTrashFile.has(chat.key)) {
         return;
     }
     queued(async () => {
@@ -265,6 +268,7 @@ function relinkOpenChat() {
             return;
         }
         const items = await readFile(fileFor(chat.key), chat.key);
+        items?.length || noTrashFile.add(chat.key);
         if (items?.length) {
             const settings = getSettings();
             settings.trashIndex ??= {};
@@ -761,6 +765,11 @@ async function openTrash() {
         }
         if (isGenerating()) {
             toastr.info('답변을 만드는 중에는 쓸 수 없습니다.', TITLE);
+            return true;
+        }
+        // (The chat may be drawn anew, which would throw away what is being written)
+        if (document.querySelector('#chat .edit_textarea')) {
+            toastr.info('메시지 편집을 마친 뒤 다시 시도해 주세요.', TITLE);
             return true;
         }
         return false;

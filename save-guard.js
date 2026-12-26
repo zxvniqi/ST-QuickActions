@@ -115,6 +115,29 @@ function note(key) {
  * it whole: a read by something else, while ST still holds the first message in the chat's
  * place, gives ST nothing.
  */
+/**
+ * Whether an answer came to its end and starts as a chat does ([ or {). Read as it comes, not
+ * made into one long text first (a long chat is tens of megabytes).
+ */
+async function cameWhole(copy) {
+    if (!copy.body) {
+        return /^\s*[[{]/.test(await copy.text());
+    }
+    const reader = copy.body.getReader();
+    // Spaces, line breaks and the byte order mark before it
+    const blank = new Set([0x20, 0x09, 0x0A, 0x0D, 0xEF, 0xBB, 0xBF]);
+    let first = null;
+    for (;;) {
+        const { done, value } = await reader.read();
+        if (done) {
+            return first === 0x5B || first === 0x7B;
+        }
+        for (let i = 0; first === null && i < value.length; i++) {
+            blank.has(value[i]) || (first = value[i]);
+        }
+    }
+}
+
 function watchRead(key, request) {
     return request.then(async (response) => {
         const loading = loadingNow(key);
@@ -137,7 +160,7 @@ function watchRead(key, request) {
         // ST then takes it for a new chat all the same. Looked at before ST gets it
         let whole = false;
         try {
-            whole = /^\s*[[{]/.test(await response.clone().text());
+            whole = await cameWhole(response.clone());
         } catch {
             // It did not come whole
         }

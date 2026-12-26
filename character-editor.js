@@ -590,7 +590,9 @@ export async function editCharacterCard(startAvatar) {
             okButton: '취소',
             customButtons: [{ text: '파일', result: POPUP_RESULT.CUSTOM1 }, { text: '주소', result: POPUP_RESULT.CUSTOM2 }],
         }).show();
-        const kept = { chat: ctx().characters[id].chat, fav: isFav(ctx().characters[id]) };
+        // (And the pictures chat-photo.js keeps with the card, which its chats go by)
+        const photos = ctx().characters[id].data?.extensions?.stqa_photos;
+        const kept = { chat: ctx().characters[id].chat, fav: isFav(ctx().characters[id]), photos: Array.isArray(photos) && photos.length ? { stqa_photos: photos } : {} };
         if (choice === POPUP_RESULT.CUSTOM1) {
             const file = await pickFile('.png,.json,.yaml,.yml,.charx,.byaf');
             if (!file) {
@@ -615,7 +617,7 @@ export async function editCharacterCard(startAvatar) {
         } else {
             return;
         }
-        await post('/api/characters/merge-attributes', { avatar, chat: kept.chat, fav: kept.fav, data: { extensions: { fav: kept.fav } } });
+        await post('/api/characters/merge-attributes', { avatar, chat: kept.chat, fav: kept.fav, data: { extensions: { fav: kept.fav, ...kept.photos } } });
         await fetch(ctx().getThumbnailUrl('avatar', avatar), { cache: 'reload' }).catch(() => {});
         await fetch(`/characters/${encodeURIComponent(avatar)}`, { cache: 'reload' }).catch(() => {});
         versions.set(avatar, Date.now().toString(36));

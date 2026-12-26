@@ -7,7 +7,7 @@ import { askNewChatName } from './chat-new-name.js';
 import { openBackups } from './backup-view.js';
 import { deleteCharacters } from './character-editor.js';
 import { exportAllChats, importChatFiles } from './chat-export.js';
-import { sortChats, createSortButton } from './chat-sort.js';
+import { sortChats, createSortButton, chatSortMode } from './chat-sort.js';
 import { askMoveChats, createBulk } from './chat-manage.js';
 
 const CHARACTER_LIST_ID = 'rm_print_characters_block';
@@ -204,7 +204,11 @@ async function showChatPicker(character, initialChats) {
         onGone: () => refresh(),
     });
     listElement.before(bulk.bar);
-    await show();
+    // Up at once, as fetched. Another order follows when the chats' dates are known (the first
+    // time they are read from the chats' files, which takes a while with many chats)
+    renderChatList(listElement, fetched, character.chat);
+    bulk.sync();
+    chatSortMode() === 'recent' || show().catch(error => console.error(`[${MODULE}] Sorting the chats failed`, error));
     searchInput.after(createSortButton(() => {
         ++refreshSeq;
         show();

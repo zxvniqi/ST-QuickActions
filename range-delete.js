@@ -249,4 +249,6 @@ export function initRangeDelete() {
     applyRangeDelete();
     const { eventSource, eventTypes } = SillyTavern.getContext();
     eventSource.on(eventTypes.CHAT_CHANGED, stop);
+    // A message deleted some other way while picking: the numbers picked are other messages now
+    eventSource.on(eventTypes.MESSAGE_DELETED, stop);
 }

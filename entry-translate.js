@@ -585,7 +585,7 @@ function standIn(box, translation) {
     stand.dataset.original = boxValue(box);
     fill(stand, boxValue(box), translation, box.matches('input'));
     box.classList.add(HIDDEN);
-    !stand.dataset.sized && sizeStand(stand, box);
+    !stand.dataset.sized && !stand.dataset.waiting && sizeStand(stand, box);
     return stand;
 }
 
@@ -612,10 +612,13 @@ function sizeStand(stand, box) {
             const own = entry.target.previousElementSibling;
             if (entry.isIntersecting && own) {
                 sizer.unobserve(entry.target);
+                delete entry.target.dataset.waiting;
                 sizeStand(entry.target, own);
             }
         }));
         sizer.observe(stand);
+        // (Not measured again each time the list is gone over: once it comes into sight)
+        stand.dataset.waiting = '1';
         return;
     }
     // Full width when the box is (so it follows the panel's width); a text box keeps its
@@ -909,7 +912,7 @@ async function everyText(state) {
     };
     // This window's lists are as old as the page: a prompt, a world info or a character made in
     // another browser since is in the server's own lists only, so those count too
-    const saved = await read('/api/settings/get', {});
+    const saved = await read('/api/settings/get', { lazyThemes: true });
     const characters = await read('/api/characters/all', {});
     // The server's own copies of the prompts are whole. This window's are read only when they are
     // not: a prompt not opened yet is fetched there one by one, the page standing still meanwhile
