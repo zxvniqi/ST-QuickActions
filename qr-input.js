@@ -8,6 +8,7 @@
 import { MODULE, getSettings, isOn } from './settings.js';
 import { isGenerating, syncShownSwipe } from './util.js';
 import { withoutTrash } from './message-trash.js';
+import { showFooterCount } from './message-tools.js';
 import { addKeeper } from './qr-keep.js';
 import { hasNothing, retryLimit, deletesEmpty, tellEmpty } from './empty-reply.js';
 // Whole modules, not names: one ST renames leaves the rest of this extension loading
@@ -619,8 +620,9 @@ const widthOf = messageId => document.querySelector(`#chat .mes[mesid="${message
 /** "2/3" on the message (ST's counter and the ‹ › one). */
 function showCount(messageId, message) {
     const element = document.querySelector(`#chat .mes[mesid="${messageId}"]`);
-    const text = `${(message.swipe_id ?? 0) + 1}/${message.swipes?.length ?? 1}`;
-    element?.querySelectorAll('.swipes-counter, .stqa_footer_count').forEach(counter => (counter.textContent = text));
+    const [at, total] = [(message.swipe_id ?? 0) + 1, message.swipes?.length ?? 1];
+    element?.querySelectorAll('.swipes-counter').forEach(counter => (counter.textContent = `${at}/${total}`));
+    showFooterCount(element, at, total);
 }
 
 /** The message turned to another version as ST's swipe does: out one side, in from the other. */

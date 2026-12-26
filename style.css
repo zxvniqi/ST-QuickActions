@@ -2868,14 +2868,219 @@ body.stqa_preset_list_on #settings_preset_openai {
 .stqa_toggle_sets.stqa_editing .stqa_variant_chip:not(.stqa_variant_add) {
     border-style: dashed;
 }
-/* ‹ 1/3 › in one box with no lines inside */
+/* ‹ 1/3 ›, in the look chosen. 기본: in one box with no lines inside */
 .stqa_footer_swipe {
     display: flex;
+    align-items: center;
     box-sizing: border-box;
     height: 28px;
+}
+
+.stqa_look_box {
     border: 1px solid color-mix(in srgb, var(--SmartThemeBorderColor) 80%, transparent);
     border-radius: 8px;
     overflow: hidden;
+}
+
+/* Nothing before the first version; › with nothing to make after the last */
+.stqa_footer_first .stqa_footer_button[data-stqa-action="prev"],
+.stqa_footer_end .stqa_footer_button[data-stqa-action="next"] {
+    opacity: 0.2;
+}
+
+.stqa_footer_button > span {
+    display: none;
+}
+
+/* 알약 */
+.stqa_look_pill {
+    height: 30px;
+    border-radius: 99px;
+    background: color-mix(in srgb, currentColor 8%, transparent);
+}
+
+/* 동그라미 */
+.stqa_look_round {
+    gap: 5px;
+    height: 30px;
+}
+
+.stqa_look_round .stqa_footer_button {
+    width: 30px;
+    border-radius: 50%;
+    background: color-mix(in srgb, currentColor 10%, transparent);
+}
+
+/* 글자만, and those without an edge of their own: the arrow in line with the text above */
+.stqa_look_bare .stqa_footer_button {
+    width: 34px;
+}
+
+.stqa_look_dots .stqa_footer_button {
+    width: 36px;
+}
+
+body.stqa_swipe_at_left .stqa_mes_footer > :is(.stqa_look_bare, .stqa_look_dots, .stqa_look_bar, .stqa_look_page) {
+    margin-left: -12px;
+}
+
+body.stqa_swipe_at_right .stqa_mes_footer > :is(.stqa_look_bare, .stqa_look_dots, .stqa_look_bar, .stqa_look_page) {
+    margin-right: -12px;
+}
+
+/* 점: the version shown in the accent colour */
+.stqa_look_dots .stqa_footer_count {
+    gap: 6px;
+    min-width: 34px;
+    height: 100%;
+    opacity: 1;
+}
+
+.stqa_look_dots .stqa_footer_count > span {
+    flex: none;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+    opacity: 0.25;
+}
+
+.stqa_look_dots .stqa_footer_count > .stqa_dot_on {
+    background: var(--SmartThemeQuoteColor);
+    opacity: 1;
+    transform: scale(1.25);
+}
+
+.stqa_look_dots .stqa_footer_count > .stqa_dot_cut {
+    transform: scale(0.55);
+}
+
+/* 막대: the number over a line, the version's own part of it in the accent colour */
+.stqa_look_bar .stqa_footer_count {
+    position: relative;
+    align-items: flex-start;
+    box-sizing: border-box;
+    width: 92px;
+    height: 20px;
+    padding: 0;
+    line-height: 1;
+    opacity: 1;
+}
+
+.stqa_look_bar .stqa_footer_count::before,
+.stqa_look_bar .stqa_footer_count::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    width: 100%;
+    height: 3px;
+    border-radius: 3px;
+    background: color-mix(in srgb, currentColor 16%, transparent);
+}
+
+.stqa_look_bar .stqa_footer_count::after {
+    left: calc(var(--stqa-at) / var(--stqa-of) * 100%);
+    width: max(4px, 100% / var(--stqa-of));
+    background: var(--SmartThemeQuoteColor);
+}
+
+/* 쪽번호: a book's page number, with a line over the rest of the width */
+.stqa_look_page {
+    flex: 1;
+}
+
+.stqa_look_page::before,
+.stqa_look_page::after {
+    content: '';
+    flex: 1;
+    border-top: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+}
+
+.stqa_look_page .stqa_footer_button {
+    width: 38px;
+}
+
+.stqa_look_page .stqa_footer_count {
+    font-family: 'Noto Serif KR', 'Nanum Myeongjo', Batang, serif;
+    font-size: 0.87em;
+    opacity: 0.75;
+}
+
+body.stqa_swipe_at_left .stqa_mes_footer > .stqa_look_page::before,
+body.stqa_swipe_at_right .stqa_mes_footer > .stqa_look_page::after {
+    display: none;
+}
+
+/* 양끝: over the whole width */
+.stqa_look_wide {
+    flex: 1;
+    justify-content: space-between;
+}
+
+.stqa_look_wide .stqa_footer_button {
+    width: 56px;
+}
+
+.stqa_look_wide .stqa_footer_button[data-stqa-action="prev"] {
+    justify-content: flex-start;
+}
+
+.stqa_look_wide .stqa_footer_button[data-stqa-action="next"] {
+    justify-content: flex-end;
+}
+
+/* 말로: words in place of the arrows (whatever a theme draws those with) */
+.stqa_look_word .stqa_footer_button {
+    width: auto;
+    padding: 0 9px;
+    font-family: inherit !important;
+    font-weight: inherit;
+    white-space: nowrap;
+}
+
+.stqa_look_word .stqa_footer_button::before {
+    display: none !important;
+}
+
+.stqa_look_word .stqa_footer_button > span {
+    display: inline;
+}
+
+.stqa_look_word .stqa_footer_count {
+    min-width: 0;
+    padding: 0 5px;
+}
+
+body.stqa_swipe_at_left .stqa_mes_footer > .stqa_look_word {
+    margin-left: -9px;
+}
+
+body.stqa_swipe_at_right .stqa_mes_footer > .stqa_look_word {
+    margin-right: -9px;
+}
+
+/* Choosing it: samples, a little narrower */
+.stqa_look_picker .stqa_footer_swipe {
+    pointer-events: none;
+    font-size: 15px;
+}
+
+.stqa_look_picker .stqa_footer_swipe:not(.stqa_look_word, .stqa_look_round) .stqa_footer_button {
+    width: 28px;
+}
+
+.stqa_look_picker .stqa_look_bar .stqa_footer_count {
+    width: 56px;
+}
+
+.stqa_look_picker :is(.stqa_look_page, .stqa_look_wide) {
+    flex: 0 0 116px;
+}
+
+.stqa_look_picker .stqa_icon_set > div {
+    justify-content: center;
+    height: 32px;
 }
 
 body.stqa_swipe_at_center .stqa_mes_footer {
@@ -5898,6 +6103,11 @@ body:not(.stqa_chat_sort_on) .stqa_chat_sort.stqa_world_sort {
     flex-wrap: wrap;
     align-items: center;
     gap: 6px;
+}
+
+/* (One control of a feature's that is not for now) */
+.stqa_set_opt > [hidden] {
+    display: none !important;
 }
 
 .stqa_set_opt_title {

@@ -110,6 +110,8 @@ const defaultSettings = Object.freeze({
     swipeList: true,
     // left | center | right
     footerSwipePos: 'left',
+    // One of FOOTER_LOOKS
+    footerSwipeLook: 'box',
     // Floating shortcut panel
     floatingPanel: true,
     floatingButtons: { deleteLast: true, top: true, up: true, jump: true, down: true, bottom: true, hideRange: true, names: true },
@@ -159,6 +161,9 @@ const defaultSettings = Object.freeze({
     settingsPalette: 'forest',
     hdAvatars: true,
     hideInputPlaceholder: false,
+    // hide | text (the user's own in its place)
+    inputPlaceholderMode: 'hide',
+    inputPlaceholderText: '',
     hideSettingHints: true,
     // Korean for the parts of ST's screens its translation leaves in English
     koFill: true,

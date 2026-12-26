@@ -7,13 +7,13 @@ import { initSelectionTools } from './selection-tools.js';
 import { initLayoutManager, applyLayoutSettings } from './layout-manager.js';
 import { openLayoutEditor } from './layout-editor.js';
 import { createInlineSelect } from './inline-select.js';
-import { FOOTER_POSITIONS, initMessageTools, applyMessageToolSettings } from './message-tools.js';
+import { FOOTER_LOOKS, FOOTER_POSITIONS, footerLook, footerSample, initMessageTools, applyMessageToolSettings } from './message-tools.js';
 import { FLOATING_LAYOUTS, orderedFloatingButtons, initFloatingPanel, applyFloatingSettings, pickMenuItems } from './floating-panel.js';
 import { ICON_SETS, dressIcon, setOf } from './shortcut-icons.js';
 import { QR_MODES, initQrBar, applyQrPreset } from './qr-bar.js';
 import { initQrInput, refreshQrMessage } from './qr-input.js';
 import { initStatusGuard } from './status-guard.js';
-import { initDisplayTweaks, applyDisplayTweaks } from './display-tweaks.js';
+import { PLACEHOLDER_MODES, initDisplayTweaks, applyDisplayTweaks, syncPlaceholder } from './display-tweaks.js';
 import { FOLDER_AREAS, initFolders, applyFolders } from './folders.js';
 import { initPresetFolders, applyFolderButtons } from './preset-folders.js';
 import { initPresetReplace, applyPresetReplace } from './preset-replace.js';
@@ -66,7 +66,7 @@ const FEATURES = Object.freeze({
     noteSlots: ['작가 노트 슬롯', '작가 노트를 이름 붙여 저장해 두고 바꿔 씁니다.\n· 작가 노트 글상자 위에서 슬롯을 고르면 그 내용과 위치·깊이·주기가 이 채팅의 노트로 들어옵니다.\n· "새 슬롯"은 지금 노트를 새 슬롯으로, "저장"은 고친 노트를 고른 슬롯에 저장합니다.\n· "다른 채팅에서": 이 캐릭터의 다른 채팅을 누르면 그 채팅의 작가 노트가 펼쳐지고, "이 노트 넣기"로 가져옵니다.\n· 기본 작가 노트 위의 두 버튼으로 채팅 노트를 기본으로 저장하거나, 기본 노트를 이 채팅에 넣습니다.\n· 노트를 넣거나 슬롯을 지운 뒤 알림을 누르면 되돌립니다.'],
     runnerReplace: ['태번 헬퍼 스크립트 교체', '태번 헬퍼 스크립트의 코드를 파일로 바꿉니다.\n· 스크립트 줄의 ··· 를 누르면 내보내기 옆에 교체 버튼이 생깁니다.\n· 스크립트 파일(.json, .js)을 고르면 코드만 바뀌고, 자리·이름·켜짐 상태·저장된 값은 그대로입니다.\n· 바꾼 뒤 알림을 누르면 되돌립니다.'],
     deleteButton: ['삭제 버튼 꺼내 두기', '편집(연필)을 눌러야 보이는 휴지통 버튼을 연필 옆에 꺼내 둡니다.\n· 지우는 방식은 ST와 같습니다.\n· 스와이프가 여러 개인 마지막 답변은 그 스와이프만 지울지 묻습니다(ST 삭제 확인이 켜져 있을 때).'],
-    footerSwipe: ['답변 넘기기 버튼', '마지막 답변 아래에 ‹ 1/3 › 이 생깁니다.\n· ‹ 는 이전 답변, › 는 다음 답변입니다.\n· 마지막 답변에서 › 를 누르면 새로 생성합니다.\n· 켜 두면 ST 스와이프 화살표는 숨깁니다.\n· 위치는 아래에서 고릅니다.'],
+    footerSwipe: ['답변 넘기기 버튼', '마지막 답변 아래에 ‹ 1/3 › 이 생깁니다.\n· ‹ 는 이전 답변, › 는 다음 답변입니다.\n· 마지막 답변에서 › 를 누르면 새로 생성합니다.\n· 켜 두면 ST 스와이프 화살표는 숨깁니다.\n· 모양과 위치는 아래에서 고릅니다.'],
     swipeList: ['스와이프 목록', '스와이프 번호(2/3)를 누르면 그 메시지의 스와이프가 카드로 뜹니다.\n· 카드에는 번호, 글자 수, 앞부분이 보이고, 보고 있는 것은 "지금"으로 표시됩니다.\n· 카드를 누르면 그 스와이프로 바뀌고, 오른쪽 위 버튼으로 전체를 봅니다.\n· 번역해서 보는 메시지면 카드에 번역문이 보이고, 크게 보기에서 원문과 번역문을 바꿔 봅니다.\n· "여러 개 고르기"로 한 번에 지울 수 있습니다(하나는 남습니다).\n· 휴지통이 켜져 있으면 지운 스와이프도 휴지통으로 갑니다.'],
     selectionTools: ['드래그해서 수정·삭제', '글자를 드래그해 고르면 "수정"·"삭제" 버튼이 뜹니다.\n· 수정은 고른 부분만 고치는 창을 엽니다. 번역된 메시지면 번역문을 고치고, 원문도 고치려면 창의 "원문 전환"을 누릅니다. 자동으로 찾은 원문 부분이 맞는지 보고 고칩니다.\n· 삭제는 고른 부분만 지웁니다. 번역된 메시지면 확인 창에서 번역문·원문 중 지울 쪽을 고릅니다. 뜨는 알림을 누르면 되돌립니다.\n· 버튼 위치는 아래에서 고릅니다.'],
     emptyReplyDelete: ['빈 답변 자동 삭제·재생성', '오류 등으로 답변이 아무것도 없이 오면 알림을 띄우고 아래에서 고른 대로 합니다. QR이 만든 답변에도 적용됩니다.\n· 지우기만: 그 메시지(스와이프면 그 스와이프만)를 지웁니다.\n· 다시 생성만: 빈 메시지는 두고 새로 생성합니다(일반 답변은 새 스와이프로).\n· 지우고 다시 생성: 지운 뒤 새로 생성합니다.\n· 다시 생성은 정한 횟수(최대 10번)만큼 하고, 그래도 비어 있으면 멈추고 알려 줍니다.\n· 글자, 추론, 사진·파일이 하나도 없을 때만 빈 답변으로 봅니다. 직접 멈춘 생성은 건드리지 않습니다.\n· 오류가 나서 메시지가 아예 안 생겼을 때도, 아래 칩으로 켠 오류면 다시 생성합니다: 빈 답변 오류(Candidate text empty 등), 과부하, 시간 초과, 요청 많음. 요청 많음은 5초 쉬었다가 합니다.'],
@@ -93,7 +93,7 @@ const FEATURES = Object.freeze({
     qrHistory: ['QR 입력창 도구', 'QR 입력창의 버튼 줄 왼쪽에 지우기·복사, 오른쪽에 최근 입력 버튼이 생깁니다.\n· 최근 입력은 어느 채팅·QR에서 입력했든 나오는 것 3개와, 그 아래 지금 채팅에서 입력한 것 2개입니다. 개수는 아래에서 고릅니다.'],
     qrKeep: ['QR 입력 보관함', 'QR 입력창에 자주 넣는 글을 보관해 두고, 입력칸 바로 아래 한 줄에서 골라 넣습니다. 줄은 옆으로 밀어서 넘깁니다.\n· 입력칸에 글자를 치면 맞는 글만 나옵니다. 쉼표로 이어 쓰면 마지막 부분으로 찾습니다.\n· 책갈피를 누르면 지금 쓴 글이 바로 보관되고, 다시 누르면 빠집니다.\n· 연필을 누르면 새 글을 넣고, 보관한 글을 고치거나 지웁니다. 줄바꿈이 있는 글도 통째로 들어갑니다.\n· 폴더는 필요할 때만 만듭니다. 폴더 이름(또는 "폴더 없음")을 누르면 글을 옮길 수 있습니다.'],
     qrSwipe: ['QR 답변도 스와이프로 다시 만들기', 'QR이 만든 메시지(/gen → /sendas 등)의 마지막 스와이프에서 오른쪽으로 넘기면 같은 입력값으로 그 QR을 다시 실행합니다.\n· 결과는 새 스와이프로 들어갑니다.\n· 켠 뒤에 QR로 만든 메시지부터 적용됩니다.'],
-    hideInputPlaceholder: ['입력창 안내 문구 숨기기', '입력창에 흐리게 보이는 "Type a message…" 문구를 숨깁니다.'],
+    hideInputPlaceholder: ['입력창 안내 문구', '입력창에 흐리게 보이는 "Type a message…" 문구를 숨기거나 바꿉니다.\n· 숨기기: 아무 문구도 보이지 않습니다.\n· 바꾸기: 아래 칸에 적은 문구가 보입니다. 비워 두면 원래 문구가 보입니다.'],
     floatingPanel: ['바로가기 버튼', '자주 쓰는 버튼(최근 메시지 삭제, 맨 위·아래, 한 메시지 위·아래, 번호로 이동, 메시지 숨기기·삭제, 이름 바꾸기)을 한곳에 모아 둡니다.\n· 최근 메시지 삭제는 마지막 답변에 스와이프가 여러 개면 그 스와이프만 지울지 고릅니다.\n· 메시지 숨기기·삭제는 윗줄이 숨기기·보이기, 아랫줄이 삭제입니다. 번호를 비워 두면 처음부터, 끝까지입니다. 오른쪽 위 "메시지"를 누르면 목록에서 하나씩, 또는 체크 버튼으로 여러 개를 골라 숨기거나 지웁니다.\n· 한 메시지 위·아래는 화면 맨 위 메시지를 기준으로 하나씩 움직이고, 꾹 누르고 있으면 그 방향으로 천천히 스크롤됩니다.\n· 보이는 방식은 입력창 위에 펼치기(··· 로 열고 닫기), 늘 보이기, 떠 있는 버튼(··· 를 꾹 눌러 끌어 옮김) 중에서 고릅니다.\n· "아이콘"에서 세트를 고르면 ··· 와 프롬프트 스위치 버튼까지 함께 바뀝니다. 버튼을 하나 골라 그 아이콘만 바꿀 수도 있습니다. 직접 추가한 메뉴 항목은 원래 아이콘 그대로입니다.\n· 칩을 눌러 보일 버튼을 고르고, 꾹 눌러 끌면 순서가 바뀝니다.\n· "메뉴 항목 추가"로 마법봉·옵션 메뉴·입력창 버튼과 확장 설정도 넣을 수 있습니다. 확장 설정은 누르면 그 설정만 창으로 뜹니다.'],
     rangeStepButtons: ['삭제·숨기기 중 이동 버튼', '메시지를 지우거나 숨길 범위를 고르는 동안 아래쪽 버튼 줄 위 가운데에 이동 버튼이 뜹니다.\n· 한 메시지씩 위·아래로, 또는 맨 위·맨 아래로 갑니다.\n· 바로가기 버튼을 꺼도 쓸 수 있습니다.'],
     presetReplace: ['프롬프트 교체 (새 버전으로 덮어쓰기)', '프롬프트를 새 버전 파일로 덮어씁니다. 이름은 파일 이름으로 바뀌고, 폴더, 빠른 전환, 채팅 연결은 그대로 따라옵니다. 같은 이름의 프롬프트가 이미 있으면 이름은 그대로 둡니다.\n· 프롬프트 관리 창의 그 줄에 있는 교체 버튼을 누르고 파일을 고릅니다. 그 프롬프트로 바꾸지 않아도 됩니다. 프롬프트 선택 칸 옆 교체 버튼은 지금 프롬프트를 바꿉니다.\n· 비교 창에는 교체 후 항목 목록이 나옵니다. 위의 바뀜·추가·빠짐을 누르면 그것만 보입니다.\n· 이름을 누르면 내용과 바뀐 부분이 펼쳐집니다. 거기서 기존 내용과 바뀐 내용 중 쓸 것을 고르거나 목록에서 뺍니다.\n· 빠짐에는 새 파일에 없는 기존 항목과 목록에서 뺀 항목이 모입니다. + 를 누르면 원래 있던 자리 근처에 들어갑니다.\n· 줄 앞의 손잡이(〓)를 누르고 옮길 자리의 항목을 누르면 순서가 바뀝니다. 맨 위·맨 아래는 그때 위에 뜨는 ⇈ ⇊ 로 옮깁니다.\n· 설정 탭에서 값이 다른 설정마다 기존 값과 변경된 값 중 쓸 것을 고릅니다.\n· 프록시·주소 같은 연결 설정은 파일 것을 쓰지 않고 지금 것을 둡니다.\n· 교체 직후 뜨는 알림을 누르면 되돌립니다.'],
@@ -193,7 +193,7 @@ const ICONS = Object.freeze({
     runnerReplace: 'fa-code',
     footerSwipe: 'fa-left-right', selectionTools: 'fa-i-cursor', swipeList: 'fa-layer-group', emptyReplyDelete: 'fa-rotate', keepStatusPanels: 'fa-wand-magic-sparkles',
     messageTrash: 'fa-trash-arrow-up', chatPicker: 'fa-list', welcomeRecent: 'fa-house', charListTools: 'fa-star', hdAvatars: 'fa-image',
-    personaTools: 'fa-id-card', qrBar: 'fa-keyboard', qrHistory: 'fa-clock', qrKeep: 'fa-bookmark', qrSwipe: 'fa-repeat', hideInputPlaceholder: 'fa-eye-slash',
+    personaTools: 'fa-id-card', qrBar: 'fa-keyboard', qrHistory: 'fa-clock', qrKeep: 'fa-bookmark', qrSwipe: 'fa-repeat', hideInputPlaceholder: 'fa-i-cursor',
     floatingPanel: 'fa-bolt', rangeStepButtons: 'fa-arrows-up-down', presetFolders: 'fa-folder', presetReplace: 'fa-file-arrow-up', layoutManager: 'fa-sliders', extensionLinks: 'fa-link', regexFolders: 'fa-folder-tree',
     koFill: 'fa-language', entryTranslate: 'fa-language', hideSettingHints: 'fa-text-slash', worldPicker: 'fa-book-atlas',
 });
@@ -675,6 +675,47 @@ function iconSetPicker(settings) {
     return root;
 }
 
+/** The looks of ‹ 1/3 ›, folded into one line showing the one chosen. */
+function lookPicker(settings, onPick) {
+    const root = document.createElement('div');
+    root.className = 'stqa_icon_picker stqa_look_picker';
+    root.innerHTML = `
+        <div class="stqa_icon_line interactable" role="button" tabindex="0" aria-expanded="false"><span>모양</span><b></b><div></div><i class="fa-solid fa-chevron-down"></i></div>
+        <div class="stqa_icon_body" hidden><div class="stqa_icon_sets" role="radiogroup"></div></div>`;
+    const line = root.querySelector('.stqa_icon_line');
+    const body = root.querySelector('.stqa_icon_body');
+    const tiles = FOOTER_LOOKS.map(({ value, label }) => {
+        const tile = document.createElement('div');
+        tile.className = 'stqa_icon_set interactable';
+        tile.tabIndex = 0;
+        tile.setAttribute('role', 'radio');
+        const sample = document.createElement('div');
+        sample.append(footerSample(value));
+        const name = document.createElement('span');
+        name.textContent = label;
+        tile.append(sample, name);
+        tile.addEventListener('click', () => {
+            settings.footerSwipeLook = value;
+            draw();
+            onPick();
+        });
+        return tile;
+    });
+    root.querySelector('.stqa_icon_sets').append(...tiles);
+    const draw = () => {
+        const look = footerLook();
+        line.querySelector('b').textContent = FOOTER_LOOKS.find(({ value }) => value === look).label;
+        line.querySelector('div').replaceChildren(footerSample(look));
+        tiles.forEach((tile, index) => tile.setAttribute('aria-checked', String(FOOTER_LOOKS[index].value === look)));
+    };
+    line.addEventListener('click', () => {
+        body.hidden = !body.hidden;
+        line.setAttribute('aria-expanded', String(!body.hidden));
+    });
+    draw();
+    return root;
+}
+
 /** Controls that belong to a feature: shown under it. */
 function extrasFor(key) {
     const settings = getSettings();
@@ -686,11 +727,41 @@ function extrasFor(key) {
             saveSettings();
         });
     } else if (key === 'footerSwipe') {
-        select(FOOTER_POSITIONS, settings.footerSwipePos, (value) => {
-            settings.footerSwipePos = value;
+        const apply = () => {
             saveSettings();
             applyMessageToolSettings();
+        };
+        const place = createInlineSelect({ options: FOOTER_POSITIONS, value: settings.footerSwipePos, onChange: (value) => {
+            settings.footerSwipePos = value;
+            apply();
+        } });
+        // (양끝 takes the whole line: nowhere else to put it)
+        const showPlace = () => (place.hidden = footerLook() === 'wide');
+        extra.append(lookPicker(settings, () => {
+            showPlace();
+            apply();
+        }), place);
+        showPlace();
+    } else if (key === 'hideInputPlaceholder') {
+        const text = document.createElement('input');
+        text.type = 'text';
+        text.className = 'text_pole';
+        text.placeholder = '입력창에 보일 문구';
+        text.value = settings.inputPlaceholderText;
+        text.addEventListener('input', () => {
+            settings.inputPlaceholderText = text.value;
+            saveSettings();
+            syncPlaceholder();
         });
+        const showText = () => (text.hidden = settings.inputPlaceholderMode !== 'text');
+        select(PLACEHOLDER_MODES, settings.inputPlaceholderMode === 'text' ? 'text' : 'hide', (value) => {
+            settings.inputPlaceholderMode = value;
+            saveSettings();
+            syncPlaceholder();
+            showText();
+        });
+        extra.append(text);
+        showText();
     } else if (key === 'emptyReplyDelete') {
         // 지우기만 / 다시 생성만 / 지우고 다시 생성, and for the last two: 다시 생성 [n]번
         const label = document.createElement('label');

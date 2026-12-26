@@ -15,13 +15,97 @@ export const FOOTER_POSITIONS = Object.freeze([
     { value: 'right', label: '위치: 오른쪽' },
 ]);
 
+/** How ‹ 1/3 › looks. */
+export const FOOTER_LOOKS = Object.freeze([
+    { value: 'box', label: '기본' },
+    { value: 'bare', label: '글자만' },
+    { value: 'pill', label: '알약' },
+    { value: 'round', label: '동그라미' },
+    { value: 'dots', label: '점' },
+    { value: 'bar', label: '막대' },
+    { value: 'page', label: '쪽번호' },
+    { value: 'wide', label: '양끝' },
+    { value: 'word', label: '말로' },
+]);
+// Dots shown at most: with more versions, those around the one shown
+const DOTS = 7;
+
 const FOOTER_CLASS = 'stqa_mes_footer';
 const REDRAW_CLASS = 'stqa_mes_redraw';
 const FOOTER_BUTTONS = Object.freeze([
-    { action: 'prev', icon: 'fa-chevron-left', title: '이전 답변' },
+    { action: 'prev', icon: 'fa-chevron-left', title: '이전 답변', word: '이전' },
     { action: 'count', title: '답변 번호' },
-    { action: 'next', icon: 'fa-chevron-right', title: '다음 답변 (마지막이면 새로 생성)' },
+    { action: 'next', icon: 'fa-chevron-right', title: '다음 답변 (마지막이면 새로 생성)', word: '다음' },
 ]);
+
+/** The look chosen. */
+export function footerLook() {
+    const { footerSwipeLook } = getSettings();
+    return FOOTER_LOOKS.some(look => look.value === footerSwipeLook) ? footerSwipeLook : 'box';
+}
+
+function setLook(swipes, look) {
+    FOOTER_LOOKS.forEach(({ value }) => swipes.classList.toggle(`stqa_look_${value}`, value === look));
+}
+
+/** ‹ 1/3 › itself, in a look. */
+function buildSwipes(look) {
+    const swipes = document.createElement('div');
+    swipes.className = 'stqa_footer_swipe';
+    setLook(swipes, look);
+    for (const { action, icon, title, word } of FOOTER_BUTTONS) {
+        const button = document.createElement('div');
+        button.className = action === 'count' ? 'stqa_footer_count' : `stqa_footer_button fa-solid ${icon}`;
+        button.dataset.stqaAction = action;
+        button.title = title;
+        if (word) {
+            // (Shown in place of the arrow in the look with words)
+            const text = document.createElement('span');
+            text.textContent = word;
+            button.append(text);
+        }
+        swipes.append(button);
+    }
+    return swipes;
+}
+
+/** Version `at` of `total` shown in it. `more`: › on the last one makes a new one. */
+function drawCount(swipes, at, total, more = true) {
+    const count = swipes.querySelector('.stqa_footer_count');
+    if (swipes.classList.contains('stqa_look_dots')) {
+        const shown = Math.min(total, DOTS);
+        const first = Math.max(1, Math.min(at - Math.floor(DOTS / 2), total - shown + 1));
+        count.replaceChildren(...Array.from({ length: shown }, (_, index) => {
+            const number = first + index;
+            const dot = document.createElement('span');
+            // (Small at an end with more past it)
+            const cut = (index === 0 && number > 1) || (index === shown - 1 && number < total);
+            dot.className = number === at ? 'stqa_dot_on' : cut ? 'stqa_dot_cut' : '';
+            return dot;
+        }));
+    } else {
+        count.textContent = `${at}/${total}`;
+    }
+    count.style.setProperty('--stqa-at', at - 1);
+    count.style.setProperty('--stqa-of', total);
+    const last = at >= total;
+    swipes.classList.toggle('stqa_footer_first', at <= 1);
+    swipes.classList.toggle('stqa_footer_end', last && !more);
+    swipes.querySelector('[data-stqa-action="next"] > span').textContent = last && more ? '새 답변' : '다음';
+}
+
+/** A sample of a look, for the settings window. */
+export function footerSample(look) {
+    const swipes = buildSwipes(look);
+    drawCount(swipes, 2, 4);
+    return swipes;
+}
+
+/** The number on a message drawn (its `.mes` element, the version shown and how many there are). */
+export function showFooterCount(element, at, total) {
+    const swipes = element?.querySelector(`.${FOOTER_CLASS} > .stqa_footer_swipe`);
+    swipes && drawCount(swipes, at, total, canMakeNew(element));
+}
 
 function injectFooter(block) {
     if (block.querySelector(`:scope > .${FOOTER_CLASS}`)) {
@@ -29,17 +113,7 @@ function injectFooter(block) {
     }
     const footer = document.createElement('div');
     footer.className = FOOTER_CLASS;
-    // ‹ 1/3 › sit in one box
-    const swipes = document.createElement('div');
-    swipes.className = 'stqa_footer_swipe';
-    footer.append(swipes);
-    for (const { action, icon, title } of FOOTER_BUTTONS) {
-        const button = document.createElement('div');
-        button.className = action === 'count' ? 'stqa_footer_count' : `stqa_footer_button fa-solid ${icon}`;
-        button.dataset.stqaAction = action;
-        button.title = title;
-        swipes.append(button);
-    }
+    footer.append(buildSwipes(footerLook()));
     block.append(footer);
 }
 
@@ -107,10 +181,9 @@ function updateCount() {
     const { chat } = SillyTavern.getContext();
     const last = chat.length - 1;
     const message = chat[last];
-    const count = document.querySelector(`#chat .mes[mesid="${last}"] .stqa_footer_count`);
-    if (count && message) {
+    if (message) {
         const total = Math.max(1, message.swipes?.length ?? 1);
-        count.textContent = `${Math.min((message.swipe_id ?? 0) + 1, total)}/${total}`;
+        showFooterCount(document.querySelector(`#chat .mes[mesid="${last}"]`), Math.min((message.swipe_id ?? 0) + 1, total), total);
     }
 }
 
@@ -161,6 +234,8 @@ function onChatClick(event) {
 export function applyMessageToolSettings() {
     const settings = getSettings();
     document.body.classList.toggle('stqa_footer_swipe_on', isOn('footerSwipe'));
+    const look = footerLook();
+    document.querySelectorAll(`#message_template .${FOOTER_CLASS} > .stqa_footer_swipe, #chat .${FOOTER_CLASS} > .stqa_footer_swipe`).forEach(swipes => setLook(swipes, look));
     for (const { value } of FOOTER_POSITIONS) {
         document.body.classList.toggle(`stqa_swipe_at_${value}`, value === settings.footerSwipePos);
     }

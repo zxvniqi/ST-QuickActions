@@ -1,7 +1,7 @@
 // Small display options: sharp avatars (the full picture instead of the small thumbnail), no
 // placeholder text in the input bar, the wand menu as a grid of icons, and a start screen that
 // lists recent chats instead of the assistant.
-import { isOn } from './settings.js';
+import { isOn, getSettings } from './settings.js';
 
 // Thumbnail address -> full picture address, per kind of picture
 const FULL_PICTURE = { avatar: '/characters/', persona: '/User Avatars/' };
@@ -208,24 +208,34 @@ function watchAvatars() {
     }
 }
 
-// The placeholder ST puts in the input bar (kept to give back when the option is off)
-let placeholder = null;
+/** What is done with the input bar's placeholder. */
+export const PLACEHOLDER_MODES = Object.freeze([
+    { value: 'hide', label: '숨기기' },
+    { value: 'text', label: '바꾸기' },
+]);
 
-/** Themes may colour the placeholder with !important, so the text itself is taken out. */
-function syncPlaceholder() {
+// The placeholder the page put in the input bar (given back when the option is off), and the one
+// put in its place here (null: none)
+let pagePlaceholder = '';
+let ownPlaceholder = null;
+
+/** Themes may colour the placeholder with !important, so the text itself is taken out (or changed). */
+export function syncPlaceholder() {
     const input = document.getElementById('send_textarea');
     if (!input) {
         return;
     }
-    if (isOn('hideInputPlaceholder')) {
-        if (input.getAttribute('placeholder')) {
-            placeholder = input.getAttribute('placeholder');
-            input.setAttribute('placeholder', '');
-        }
-    } else if (placeholder !== null && !input.getAttribute('placeholder')) {
-        input.setAttribute('placeholder', placeholder);
-        placeholder = null;
+    const now = input.getAttribute('placeholder') ?? '';
+    if (now !== ownPlaceholder) {
+        pagePlaceholder = now;
     }
+    const { inputPlaceholderMode, inputPlaceholderText } = getSettings();
+    const own = !isOn('hideInputPlaceholder') ? null
+        : inputPlaceholderMode === 'text' ? String(inputPlaceholderText ?? '').trim() || null : '';
+    // (Noted first: setting it brings the page's watcher back here)
+    ownPlaceholder = own;
+    const next = own ?? pagePlaceholder;
+    next !== now && input.setAttribute('placeholder', next);
 }
 
 // What ST puts in the chat on its start screen: the assistant's greeting and a row of buttons
