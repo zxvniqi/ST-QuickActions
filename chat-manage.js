@@ -39,19 +39,33 @@ function face(character) {
     return image;
 }
 
-function askSure(name, target) {
+function askSure(names, target) {
     const { Popup, POPUP_TYPE } = SillyTavern.getContext();
     const content = document.createElement('div');
     content.className = 'stqa_move_sure';
     content.innerHTML = '<h3>채팅 이동</h3><div class="stqa_move_chat"></div><i class="fa-solid fa-arrow-down"></i><div class="stqa_move_to"><b></b></div>';
-    content.querySelector('.stqa_move_chat').textContent = name;
+    // (Several: how many, and their names under it)
+    content.querySelector('.stqa_move_chat').textContent = names.length > 1 ? `채팅 ${names.length}개` : names[0];
+    names.length > 1 && content.querySelector('.stqa_move_chat').after(nameList(names));
     content.querySelector('.stqa_move_to').prepend(face(target));
     content.querySelector('b').textContent = target.name;
     return new Popup(content, POPUP_TYPE.CONFIRM, '', { okButton: '이동', cancelButton: '취소' }).show();
 }
 
-/** The character a chat goes to: picked from all of them, then confirmed (no: back to the list). */
-async function askTarget(character, name) {
+/** The names of the chats something is about to be done to. */
+function nameList(names) {
+    const box = document.createElement('div');
+    box.className = 'stqa_bulk_names';
+    box.append(...names.map((name) => {
+        const line = document.createElement('div');
+        line.textContent = name;
+        return line;
+    }));
+    return box;
+}
+
+/** The character chats go to: picked from all of them, then confirmed (no: back to the list). */
+async function askTarget(character, names) {
     const { Popup, POPUP_TYPE, POPUP_RESULT, characters } = SillyTavern.getContext();
     const others = characters.filter(other => other?.avatar && other.avatar !== character.avatar)
         .sort((a, b) => Number(b.date_last_chat || 0) - Number(a.date_last_chat || 0));
@@ -99,7 +113,7 @@ async function askTarget(character, name) {
         }
         asking = true;
         try {
-            if (await askSure(name, picked) === POPUP_RESULT.AFFIRMATIVE) {
+            if (await askSure(names, picked) === POPUP_RESULT.AFFIRMATIVE) {
                 target = picked;
                 popup.complete(POPUP_RESULT.AFFIRMATIVE);
             }
@@ -111,28 +125,43 @@ async function askTarget(character, name) {
     return target;
 }
 
-/** A chat moved to a character picked by the user. True: it is gone from here. */
-export async function askMoveChat(character, name) {
-    if (busyWith(character, [name])) {
-        return false;
+/** The open chat last: ST opens another one in its place, which may be one of the others. */
+const openLast = (character, names) => [...names].sort((a, b) => Number(isOpenChat(character, a)) - Number(isOpenChat(character, b)));
+
+/** Chats moved to a character picked by the user. The names of those gone from here. */
+export async function askMoveChats(character, names) {
+    if (busyWith(character, names)) {
+        return [];
     }
-    const target = await askTarget(character, name);
-    if (!target || busyWith(character, [name])) {
-        return false;
+    const target = await askTarget(character, names);
+    if (!target || busyWith(character, names)) {
+        return [];
     }
-    try {
-        const moved = await whileSaying('채팅을 옮기는 중…', () => moveChat(character, name, target));
-        if (!moved.gone) {
-            toastr.warning(`${target.name}에 복사했지만 원래 채팅을 지우지 못했습니다.`, TITLE);
-            return false;
+    const gone = [];
+    const copied = [];
+    let newName = '';
+    await whileSaying(names.length > 1 ? `채팅 ${names.length}개를 옮기는 중…` : '채팅을 옮기는 중…', async () => {
+        for (const name of openLast(character, names)) {
+            try {
+                const moved = await moveChat(character, name, target);
+                newName = moved.name;
+                (moved.gone ? gone : copied).push(name);
+            } catch (error) {
+                console.error(`[${MODULE}] Moving ${name} failed`, error);
+            }
         }
-        toastr.success(`${target.name}: ${moved.name}`, '채팅을 옮겼습니다');
-        return true;
-    } catch (error) {
-        console.error(`[${MODULE}] Moving a chat failed`, error);
-        toastr.error('채팅을 옮기지 못했습니다. 원래 채팅은 그대로 있습니다.', TITLE);
-        return false;
+    });
+    const failed = names.length - gone.length - copied.length;
+    if (gone.length === names.length) {
+        toastr.success(`${target.name}: ${names.length > 1 ? `${gone.length}개` : newName}`, '채팅을 옮겼습니다');
+    } else if (names.length === 1) {
+        copied.length
+            ? toastr.warning(`${target.name}에 복사했지만 원래 채팅을 지우지 못했습니다.`, TITLE)
+            : toastr.error('채팅을 옮기지 못했습니다. 원래 채팅은 그대로 있습니다.', TITLE);
+    } else {
+        toastr.warning([`${gone.length}개를 옮겼습니다.`, copied.length && `${copied.length}개는 복사했지만 원래 채팅을 지우지 못했습니다.`, failed && `${failed}개는 옮기지 못해 그대로 있습니다.`].filter(Boolean).join(' '), TITLE);
     }
+    return gone;
 }
 
 /* ---------- several chats at once ---------- */
@@ -140,22 +169,17 @@ export async function askMoveChat(character, name) {
 async function askDeleteMany(character, names) {
     const { Popup, POPUP_TYPE, POPUP_RESULT } = SillyTavern.getContext();
     const content = document.createElement('div');
-    content.innerHTML = '<h3></h3><div class="stqa_bulk_names"></div><div>되돌릴 수 없습니다.</div>';
+    content.innerHTML = '<h3></h3><div>되돌릴 수 없습니다.</div>';
     content.querySelector('h3').textContent = `채팅 ${names.length}개 삭제`;
-    content.querySelector('.stqa_bulk_names').append(...names.map((name) => {
-        const line = document.createElement('div');
-        line.textContent = name;
-        return line;
-    }));
+    content.querySelector('h3').after(nameList(names));
     return await new Popup(content, POPUP_TYPE.CONFIRM, '', { okButton: '삭제', cancelButton: '취소' }).show() === POPUP_RESULT.AFFIRMATIVE;
 }
 
-/** The chats deleted (those that could be). The open one last: ST opens another one in its place. */
+/** The chats deleted (those that could be). */
 async function deleteMany(character, names) {
-    const inOrder = [...names].sort((a, b) => Number(isOpenChat(character, a)) - Number(isOpenChat(character, b)));
     const gone = [];
     await whileSaying(`채팅 ${names.length}개를 지우는 중…`, async () => {
-        for (const name of inOrder) {
+        for (const name of openLast(character, names)) {
             try {
                 await deleteChat(character, name);
                 gone.push(name);
@@ -172,7 +196,7 @@ async function deleteMany(character, names) {
 
 /**
  * Picking several rows of a chat list. `rows()`: the rows there now; `nameOf(row)`: its chat;
- * `owner()`: whose chats they are; `onGone(names, openGone)`: chats were deleted.
+ * `owner()`: whose chats they are; `onGone(names, openGone)`: chats were deleted or moved.
  * Gives the button that starts it, the bar shown meanwhile, and `sync` for after the list is redrawn.
  */
 export function createBulk({ list, rows, nameOf, owner, onGone }) {
@@ -181,8 +205,10 @@ export function createBulk({ list, rows, nameOf, owner, onGone }) {
     let working = false;
 
     const button = document.createElement('div');
-    button.className = 'stqa_bulk_button menu_button menu_button_icon fa-solid fa-list-check';
+    button.className = 'stqa_bulk_button menu_button menu_button_icon';
     button.title = '일괄 편집';
+    // (Built like the zip button beside it)
+    button.innerHTML = '<i class="fa-solid fa-list-check"></i>&#8203;';
 
     const bar = document.createElement('div');
     bar.className = 'stqa_vis_many stqa_bulk_bar';
@@ -190,6 +216,7 @@ export function createBulk({ list, rows, nameOf, owner, onGone }) {
     bar.innerHTML = `
         <div class="stqa_vis_whole" data-many="all" title="전체 고르기"><div class="stqa_vis_dot"></div>전체</div>
         <b></b>
+        <div class="stqa_vis_deed" data-many="move" title="다른 캐릭터로 이동"><i class="fa-solid fa-share"></i></div>
         <div class="stqa_vis_deed" data-many="export" title="내보내기"><i class="fa-solid fa-file-export"></i></div>
         <div class="stqa_vis_deed" data-many="delete" title="삭제"><i class="fa-solid fa-trash-can"></i></div>
         <div class="stqa_bulk_close" data-many="close" title="닫기"><i class="fa-solid fa-xmark"></i></div>`;
@@ -250,11 +277,17 @@ export function createBulk({ list, rows, nameOf, owner, onGone }) {
             await (names.length === 1 ? exportChat(whose, names[0], 'jsonl') : exportAllChats(whose, names));
             return;
         }
-        if (busyWith(whose, names) || !await askDeleteMany(whose, names) || busyWith(whose, names)) {
+        const openGone = names.find(name => isOpenChat(whose, name));
+        let gone = [];
+        if (deed === 'move') {
+            gone = await askMoveChats(whose, names);
+        } else if (!busyWith(whose, names) && await askDeleteMany(whose, names) && !busyWith(whose, names)) {
+            gone = await deleteMany(whose, names);
+        }
+        // (Called off, or none could be: still picked)
+        if (!gone.length) {
             return;
         }
-        const openGone = names.find(name => isOpenChat(whose, name));
-        const gone = await deleteMany(whose, names);
         stop();
         await onGone(gone, gone.includes(openGone));
     };
@@ -342,7 +375,8 @@ async function onMoveClick(event) {
     moving = true;
     try {
         const wasOpen = isOpenChat(character, name);
-        (await askMoveChat(character, name)) && await onStGone([name], wasOpen);
+        const gone = await askMoveChats(character, [name]);
+        gone.length && await onStGone(gone, wasOpen);
     } catch (error) {
         console.error(`[${MODULE}] Moving a chat failed`, error);
         toastr.error('처리하지 못했습니다.', TITLE);
@@ -364,8 +398,9 @@ export function initChatManage() {
     if (list && search) {
         bulk = createBulk({ list, rows: () => [...list.querySelectorAll(`:scope > ${ROW}`)], nameOf: stName, owner: openCharacter, onGone: onStGone });
         list.before(bulk.bar);
-        const sort = search.parentElement.querySelector('.stqa_chat_sort');
-        (sort ?? search).after(bulk.button);
+        // Beside the zip button
+        const pair = document.getElementById('stqa_chat_io');
+        pair ? pair.before(bulk.button) : document.getElementById('chat_import_button')?.after(bulk.button);
         list.addEventListener('click', onMoveClick, true);
         // The window opened or closed: nothing left picked from before
         document.addEventListener('click', event => event.target.closest?.('#option_select_chat, #select_chat_cross') && bulk.stop(), true);

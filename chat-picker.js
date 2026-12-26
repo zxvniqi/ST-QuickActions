@@ -8,7 +8,7 @@ import { openBackups } from './backup-view.js';
 import { deleteCharacters } from './character-editor.js';
 import { exportAllChats, importChatFiles } from './chat-export.js';
 import { sortChats, createSortButton } from './chat-sort.js';
-import { askMoveChat, createBulk } from './chat-manage.js';
+import { askMoveChats, createBulk } from './chat-manage.js';
 
 const CHARACTER_LIST_ID = 'rm_print_characters_block';
 // Classes ST puts on the character list while in bulk-edit / multi-select mode
@@ -203,7 +203,8 @@ async function showChatPicker(character, initialChats) {
     searchInput.after(createSortButton(() => {
         ++refreshSeq;
         show();
-    }), bulk.button);
+    }));
+    root.querySelector('.stqa_picker_export').before(bulk.button);
 
     let choice = null;
     const popup = new Popup(root, POPUP_TYPE.TEXT, '', {
@@ -225,7 +226,7 @@ async function showChatPicker(character, initialChats) {
                 const renamed = await askRename(character, name);
                 renamed && await refresh([renamed]);
             } else if (action === 'move') {
-                (await askMoveChat(character, name)) && await refresh();
+                (await askMoveChats(character, [name])).length && await refresh();
             } else if (action === 'delete') {
                 (await askDelete(character, name)) && await refresh();
             } else {

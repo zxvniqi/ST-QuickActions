@@ -173,14 +173,62 @@ async function restoreBackup(file, character = null, { showList = false, groupId
     return result;
 }
 
+// ST reads every backup file whole to list them (minutes, with thousands on a phone), so the list
+// is remembered on this device: shown at once the next time, while it is read again
+const LIST_KEY = 'stqa_backup_list';
+// Deleted here: not in the list, whatever an earlier reading of it says
+const deletedHere = new Set();
+let reading = null;
+
+/** The list as last read, or null. */
+function storedBackups() {
+    try {
+        const stored = JSON.parse(localStorage.getItem(LIST_KEY));
+        return Array.isArray(stored) ? stored.map(([file_name, chat_items, file_size]) => ({ file_name, chat_items, file_size })) : null;
+    } catch {
+        return null;
+    }
+}
+
+function storeBackups(backups) {
+    try {
+        localStorage.setItem(LIST_KEY, JSON.stringify(backups.map(backup => [backup.file_name, backup.chat_items, backup.file_size])));
+    } catch {
+        // Only slower next time
+    }
+}
+
+/** The list read from the server, newest first (one reading at a time, also after its window is closed). */
+function readBackups() {
+    reading ??= (async () => {
+        const response = await fetch('/api/backups/chat/get', { method: 'POST', headers: SillyTavern.getContext().getRequestHeaders() });
+        if (!response.ok) {
+            throw new Error(`HTTP ${response.status}`);
+        }
+        const backups = (await response.json())
+            .filter(backup => !deletedHere.has(backup.file_name))
+            .sort((a, b) => stamp(b.file_name).localeCompare(stamp(a.file_name)));
+        storeBackups(backups);
+        return backups;
+    })().finally(() => (reading = null));
+    return reading;
+}
+
 async function deleteBackup(file) {
     const response = await fetch('/api/backups/chat/delete', {
         method: 'POST',
         headers: SillyTavern.getContext().getRequestHeaders(),
         body: JSON.stringify({ name: file }),
     });
-    response.ok || toastr.error('백업을 지우지 못했습니다.', TITLE);
-    return response.ok;
+    // (Not there any more: gone as asked)
+    if (!response.ok && response.status !== 404) {
+        toastr.error('백업을 지우지 못했습니다.', TITLE);
+        return false;
+    }
+    deletedHere.add(file);
+    const stored = storedBackups();
+    stored && storeBackups(stored.filter(backup => backup.file_name !== file));
+    return true;
 }
 
 function ask(title, text, okButton) {
@@ -486,13 +534,12 @@ async function showBackups(character) {
     const popup = new Popup(content, POPUP_TYPE.TEXT, '', { okButton: '닫기' });
     let closed = false;
     const shown = popup.show().finally(() => (closed = true));
-    let backups;
+    const read = readBackups();
+    // The last list known, shown at once; the first time ever, it is waited for
+    let backups = storedBackups();
+    let checking = Boolean(backups);
     try {
-        const response = await fetch('/api/backups/chat/get', { method: 'POST', headers: context.getRequestHeaders() });
-        if (!response.ok) {
-            throw new Error(`HTTP ${response.status}`);
-        }
-        backups = (await response.json()).sort((a, b) => stamp(b.file_name).localeCompare(stamp(a.file_name)));
+        backups ??= await read;
     } catch (error) {
         console.error(`[${MODULE}] Backups failed`, error);
         if (!closed) {
@@ -539,6 +586,7 @@ async function showBackups(character) {
     const render = () => {
         const shown = showAll ? backups : backups.filter(backup => isOwn(backup.file_name, who.prefix));
         content.querySelectorAll('.stqa_backup_card').forEach(card => (card.dataset.stqaGone = '1'));
+        const top = content.querySelector('.stqa_backup_scroll')?.scrollTop ?? 0;
         content.innerHTML = '<div class="stqa_backup_head"><h3></h3></div><div class="stqa_trash_items stqa_backup_scroll"></div>';
         content.querySelector('h3').textContent = `${showAll ? '전체' : who.name} · 총 ${shown.length}`;
         // The other characters' backups, or back to this one's
@@ -552,7 +600,9 @@ async function showBackups(character) {
         // In the full list each backup says whose it is
         names ??= showAll ? ownerNames() : null;
         const list = content.querySelector('.stqa_trash_items');
-        if (!shown.length) {
+        if (checking) {
+            list.innerHTML = '<div class="stqa_backup_checking"><i class="fa-solid fa-spinner fa-spin"></i>새 백업을 확인하는 중…</div>';
+        } else if (!shown.length) {
             list.innerHTML = '<div class="stqa_hint">백업이 없습니다.</div>';
         }
         // This character's backups say which chat each one is from (filled in as they are read)
@@ -621,12 +671,32 @@ async function showBackups(character) {
             card.addEventListener('click', view);
             list.append(card);
         }
+        list.scrollTop = top;
         if (named.length) {
             fillChatNames(named, character).catch(error => console.error(`[${MODULE}] Backup chat names failed`, error));
         }
     };
 
     render();
+    if (checking) {
+        read.then((fresh) => {
+            const names = list => list.map(backup => backup.file_name).join();
+            const news = names(fresh) !== names(backups);
+            backups = fresh.filter(backup => !deletedHere.has(backup.file_name));
+            return news;
+        }, (error) => {
+            console.error(`[${MODULE}] Backups failed`, error);
+            closed || toastr.warning('새 백업을 확인하지 못했습니다. 지난번 목록입니다.', TITLE);
+            return false;
+        }).then((news) => {
+            checking = false;
+            if (closed) {
+                return;
+            }
+            // (Nothing new: only the line goes, the cards stay as they are)
+            !news && content.querySelector('.stqa_backup_card') ? content.querySelector('.stqa_backup_checking')?.remove() : render();
+        });
+    }
     await shown;
     // Chat names still being read for the closed window: no more downloads for it
     content.querySelectorAll('.stqa_backup_card').forEach(card => (card.dataset.stqaGone = '1'));

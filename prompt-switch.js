@@ -198,6 +198,92 @@ async function switchPresetItem(item) {
     await pm.saveServiceSettings();
 }
 
+// What an item is made of, with what ST takes for a part left out
+const ITEM_PARTS = Object.freeze({ name: '', content: '', role: 'system', injection_position: 0, injection_depth: 4, injection_order: 100, injection_trigger: [], forbid_overrides: false });
+const plain = value => (value === null || value === undefined ? '' : typeof value === 'object' ? JSON.stringify(value) : String(value));
+
+/**
+ * How the prompt in use differs from what is saved under its name: ['켜짐·꺼짐 2개', ...], empty
+ * when it doesn't. What ST itself fills in on loading (its own items missing from a file) is no
+ * difference, nor is the connection (model and so on), which is not the prompt's.
+ */
+function unsavedChanges() {
+    const live = openai?.oai_settings;
+    const name = live?.preset_settings_openai;
+    const saved = openai?.openai_settings?.[openai.openai_setting_names?.[name]];
+    if (!saved || !manager() || name !== presetName()) {
+        return [];
+    }
+    const own = prompt => Boolean(prompt?.marker || prompt?.system_prompt);
+    const itemsOf = preset => new Map((Array.isArray(preset.prompts) ? preset.prompts : []).filter(prompt => prompt?.identifier).map(prompt => [prompt.identifier, prompt]));
+    const [liveItems, savedItems] = [itemsOf(live), itemsOf(saved)];
+    const id = manager().activeCharacter?.id;
+    const orderOf = preset => (Array.isArray(preset.prompt_order) ? preset.prompt_order : []).find(list => list?.character_id === id)?.order;
+    // (No list saved for it: ST made one, nothing to compare it with)
+    const savedOrder = orderOf(saved) ?? orderOf(live) ?? [];
+    const liveOrder = orderOf(live) ?? savedOrder;
+    const [liveOn, savedOn] = [liveOrder, savedOrder].map(order => new Map(order.map(entry => [entry.identifier, Boolean(entry.enabled)])));
+
+    const toggled = [...liveOn].filter(([key, on]) => savedOn.has(key) && savedOn.get(key) !== on).length;
+    const edited = [...liveItems].filter(([key, prompt]) => savedItems.has(key)
+        && Object.entries(ITEM_PARTS).some(([part, usual]) => plain(prompt[part] ?? usual) !== plain(savedItems.get(key)[part] ?? usual))).length;
+    // In one and not in the other: kept at all, or in the list
+    const only = (items, others, on, otherOn) => [...items].filter(([key, prompt]) => !own(prompt) && (!others.has(key) || (on.has(key) && !otherOn.has(key)))).length;
+    const added = only(liveItems, savedItems, liveOn, savedOn);
+    const removed = only(savedItems, liveItems, savedOn, liveOn);
+    const common = (order, other) => order.map(entry => entry.identifier).filter(key => other.has(key)).join();
+    const moved = common(liveOrder, savedOn) !== common(savedOrder, liveOn);
+    const settings = Object.entries(openai.settingsToUpdate ?? {}).filter(([key, [, setting, , isConnection]]) => !isConnection
+        && !['prompts', 'prompt_order', 'extensions'].includes(key)
+        && saved[key] !== undefined && plain(live[setting]) !== plain(saved[key])).length;
+    return [
+        toggled && `켜짐·꺼짐 ${toggled}개`,
+        edited && `내용 ${edited}개`,
+        added && `추가 ${added}개`,
+        removed && `빠짐 ${removed}개`,
+        moved && '순서',
+        settings && `설정 ${settings}개`,
+    ].filter(Boolean);
+}
+
+/** The prompt in use saved under its own name, as ST's save button does. */
+async function saveInUse() {
+    const live = openai.oai_settings;
+    const name = live.preset_settings_openai;
+    const body = openai.getChatCompletionPreset(live);
+    await ctx().getPresetManager('openai').savePreset(name, body, { skipUpdate: true });
+    Object.assign(openai.openai_settings[openai.openai_setting_names[name]], structuredClone(body));
+    toastr.success(`'${name}'을(를) 저장했습니다.`, TITLE);
+}
+
+/** Before another prompt is picked: changes not saved are saved, left, or (false) the prompt stays. */
+async function mayLeave() {
+    const changes = unsavedChanges();
+    if (!changes.length) {
+        return true;
+    }
+    const { Popup, POPUP_TYPE, POPUP_RESULT } = ctx();
+    const name = presetName();
+    const content = document.createElement('div');
+    content.innerHTML = '<h3>바뀐 내용을 저장할까요?</h3><b></b><div></div>';
+    content.querySelector('b').textContent = name;
+    content.querySelector('div').textContent = changes.join(' · ');
+    const popup = new Popup(content, POPUP_TYPE.CONFIRM, '', {
+        okButton: '저장',
+        cancelButton: '취소',
+        customButtons: [{ text: '저장 안 함', result: POPUP_RESULT.CUSTOM1, appendAtEnd: true }],
+    });
+    // (저장 · 저장 안 함 · 취소)
+    popup.okButton?.after(popup.dlg.querySelector(`[data-result="${POPUP_RESULT.CUSTOM1}"]`) ?? '');
+    const answer = await popup.show();
+    // (Another one picked meanwhile, by a chat's link say: nothing is saved as this one's)
+    if (![POPUP_RESULT.AFFIRMATIVE, POPUP_RESULT.CUSTOM1].includes(answer) || presetName() !== name) {
+        return false;
+    }
+    answer === POPUP_RESULT.AFFIRMATIVE && await saveInUse();
+    return true;
+}
+
 // ---------------------------------------------------------------- windows
 
 /**
@@ -775,10 +861,15 @@ export function openShared(from = null) {
             </div>
         </div>`;
     // Another prompt picked: ST's own picker is told, as if it were picked there
-    root.querySelector('.stqa_switch_preset select').addEventListener('change', (event) => {
+    root.querySelector('.stqa_switch_preset select').addEventListener('change', async (event) => {
         const own = document.getElementById('settings_preset_openai');
         const option = [...own?.options ?? []].find(one => one.textContent.trim() === event.target.value);
-        if (!option || isGenerating()) {
+        // (Not saved: ST has said why, and the prompt stays)
+        const leaving = option && !isGenerating() && await mayLeave().catch((error) => {
+            console.error(`[${MODULE}] Saving the prompt failed`, error);
+            return false;
+        });
+        if (!leaving || isGenerating()) {
             draw();
             return;
         }

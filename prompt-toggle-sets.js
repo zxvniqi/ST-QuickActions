@@ -82,10 +82,21 @@ function relink(preset, oldName, newName) {
     }
 }
 
-/** A set matches when every prompt it names is on / off as saved (naming none of them: no match). */
+/**
+ * How a set has an item: as saved; one added to the prompt since is off (but ST's own places, the
+ * chat history and the like, are left as they are).
+ */
+function stateIn(set, entry) {
+    if (entry.identifier in set.states) {
+        return set.states[entry.identifier];
+    }
+    const prompt = manager()?.getPromptById(entry.identifier);
+    return prompt && !prompt.marker ? false : entry.enabled;
+}
+
+/** A set matches when every item is on / off as it has them (naming none of them: no match). */
 function isCurrent(set, order) {
-    return order.some(entry => entry.identifier in set.states)
-        && order.every(entry => !(entry.identifier in set.states) || set.states[entry.identifier] === entry.enabled);
+    return order.some(entry => entry.identifier in set.states) && order.every(entry => stateIn(set, entry) === entry.enabled);
 }
 
 async function applySet(set, quiet = false) {
@@ -93,8 +104,9 @@ async function applySet(set, quiet = false) {
     const counts = pm.tokenHandler?.getCounts?.();
     let changed = false;
     for (const entry of promptOrder()) {
-        if (entry.identifier in set.states && entry.enabled !== set.states[entry.identifier]) {
-            entry.enabled = set.states[entry.identifier];
+        const state = stateIn(set, entry);
+        if (entry.enabled !== state) {
+            entry.enabled = state;
             if (counts) {
                 counts[entry.identifier] = null;
             }

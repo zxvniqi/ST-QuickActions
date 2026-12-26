@@ -9529,6 +9529,17 @@ dialog.popup.stqa_ed_dialog {
 }
 
 /* The backups window while its list is on the way */
+/* (The last list known shown, new ones being looked for: said where they will come) */
+.stqa_backup_checking {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 8px;
+    font-size: .9em;
+    opacity: .7;
+}
+
 .stqa_backup_loading {
     display: flex;
     align-items: center;
@@ -9541,7 +9552,21 @@ dialog.popup.stqa_ed_dialog {
 /* Chat lists: picking several chats */
 .stqa_bulk_button {
     flex: none;
+    justify-content: center;
+    gap: 0 !important;
+    width: auto;
     margin: 0;
+}
+
+/* Our own list: like the icons beside it, which sit close enough to leave the name its room */
+.stqa_picker_head > .stqa_bulk_button {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 10px;
+}
+
+.stqa_picker_head > .menu_button + .menu_button {
+    margin-left: -6px;
 }
 
 .stqa_bulk_button.stqa_active {
@@ -9567,11 +9592,16 @@ dialog.popup.stqa_ed_dialog {
     padding-left: 0;
 }
 
+/* (Four in a row: close together) */
+.stqa_bulk_bar .stqa_vis_deed {
+    width: 34px;
+}
+
 .stqa_bulk_close {
     flex: none;
     display: grid;
     place-items: center;
-    width: 44px;
+    width: 34px;
     height: 100%;
     font-size: 1.05em;
     cursor: pointer;
