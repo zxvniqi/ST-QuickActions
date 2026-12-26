@@ -25,7 +25,7 @@ export const FOOTER_LOOKS = Object.freeze([
     { value: 'bar', label: '막대' },
     { value: 'page', label: '쪽번호' },
     { value: 'wide', label: '양끝' },
-    { value: 'word', label: '말로' },
+    { value: 'word', label: '한글' },
 ]);
 // Dots shown at most: with more versions, those around the one shown
 const DOTS = 7;
@@ -69,8 +69,8 @@ function buildSwipes(look) {
     return swipes;
 }
 
-/** Version `at` of `total` shown in it. `more`: › on the last one makes a new one. */
-function drawCount(swipes, at, total, more = true) {
+/** Version `at` of `total` shown in it. `more`: › on the last one goes on; `makes`: to a new reply. */
+function drawCount(swipes, at, total, more = true, makes = more) {
     const count = swipes.querySelector('.stqa_footer_count');
     if (swipes.classList.contains('stqa_look_dots')) {
         const shown = Math.min(total, DOTS);
@@ -91,7 +91,7 @@ function drawCount(swipes, at, total, more = true) {
     const last = at >= total;
     swipes.classList.toggle('stqa_footer_first', at <= 1);
     swipes.classList.toggle('stqa_footer_end', last && !more);
-    swipes.querySelector('[data-stqa-action="next"] > span').textContent = last && more ? '새 답변' : '다음';
+    swipes.querySelector('[data-stqa-action="next"] > span').textContent = last && makes ? '새 답변' : '다음';
 }
 
 /** A sample of a look, for the settings window. */
@@ -104,7 +104,7 @@ export function footerSample(look) {
 /** The number on a message drawn (its `.mes` element, the version shown and how many there are). */
 export function showFooterCount(element, at, total) {
     const swipes = element?.querySelector(`.${FOOTER_CLASS} > .stqa_footer_swipe`);
-    swipes && drawCount(swipes, at, total, canMakeNew(element));
+    swipes && drawCount(swipes, at, total, canMakeNew(element), canMakeNew(element) && !goesRound(element));
 }
 
 function injectFooter(block) {
@@ -201,6 +201,16 @@ function canMakeNew(element) {
     const onLast = (message?.swipe_id ?? 0) >= (message?.swipes?.length ?? 1) - 1;
     const note = message?.extra?.isSmallSys || ['comment', 'narrator'].includes(message?.extra?.type);
     return !onLast || !(note || message?.extra?.swipeable === false || message?.is_user);
+}
+
+/** Whether › on the last version goes back to the first (ST: a greeting nobody answered yet, a hidden message). */
+function goesRound(element) {
+    const { chat, chatMetadata } = SillyTavern.getContext();
+    const id = Number(element.getAttribute('mesid'));
+    if (chat[id]?.extra?.stqa_qr && isOn('qrSwipe')) {
+        return false;
+    }
+    return Boolean(chat[id]?.is_system) || (id === 0 && !chatMetadata?.tainted);
 }
 
 function onChatClick(event) {

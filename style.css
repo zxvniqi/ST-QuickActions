@@ -1164,7 +1164,7 @@ body:not(.stqa_chat_sort_on) .stqa_chat_sort {
     gap: 6px;
     max-height: 60vh;
     max-height: 60dvh;
-    overflow-y: auto;
+    overflow: hidden auto;
 }
 
 .stqa_chat_item {
@@ -1196,9 +1196,11 @@ body:not(.stqa_chat_sort_on) .stqa_chat_sort {
 }
 
 .stqa_chat_meta {
+    min-width: 0;
     font-size: 0.85em;
     opacity: 0.7;
-    white-space: nowrap;
+    /* (One line where it fits; never wider than its card) */
+    word-break: keep-all;
 }
 
 .stqa_chat_preview {
@@ -3030,7 +3032,7 @@ body.stqa_swipe_at_right .stqa_mes_footer > .stqa_look_page::after {
     justify-content: flex-end;
 }
 
-/* 말로: words in place of the arrows (whatever a theme draws those with) */
+/* 한글: words in place of the arrows (whatever a theme draws those with) */
 .stqa_look_word .stqa_footer_button {
     width: auto;
     padding: 0 9px;
@@ -9734,6 +9736,20 @@ dialog.popup.stqa_ed_dialog {
     position: relative;
     padding-left: 40px;
     cursor: pointer;
+}
+
+/* (Room for the date and size still on one line) */
+.stqa_bulk_on > .stqa_chat_item {
+    padding-left: 35px;
+}
+
+.stqa_bulk_on > .stqa_chat_item > .stqa_bulk_tick {
+    left: 6px;
+}
+
+.stqa_bulk_on .stqa_chat_meta {
+    font-size: 0.8em;
+    letter-spacing: -0.02em;
 }
 
 .stqa_bulk_on > * > .stqa_bulk_tick {
