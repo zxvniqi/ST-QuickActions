@@ -10,7 +10,7 @@
 //    under the same mark when the chat was only being read again. From then on nothing is saved
 //    to that chat until the server has given it (the chat opened again).
 import { MODULE, getSettings } from './settings.js';
-import { backupStart } from './backup-view.js';
+import { backupStart, noteOpenedChat } from './backup-view.js';
 import { noteSaved } from './backup-list.js';
 
 const TITLE = '편의성 모음';
@@ -143,6 +143,13 @@ async function cameWhole(copy) {
 function watchRead(key, request) {
     return request.then(async (response) => {
         const loading = loadingNow(key);
+        if (loading) {
+            try {
+                noteOpenedChat();
+            } catch {
+                // Only the list of backups may lack some
+            }
+        }
         if (!response.ok) {
             loading && note(key);
             return response;
