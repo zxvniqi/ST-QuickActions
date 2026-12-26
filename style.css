@@ -3578,7 +3578,7 @@ body:not(.stqa_chat_export_on) .stqa_chat_io {
 /* Import Chat as its icon only, like the buttons beside it (its words keep it as tall as ✚ New Chat) */
 body.stqa_chat_manage_on #chat_import_button,
 body.stqa_chat_export_on #chat_import_button {
-    gap: 0;
+    gap: 0 !important;
     justify-content: center;
 }
 
