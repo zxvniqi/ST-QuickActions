@@ -8,6 +8,7 @@ import { openBackups } from './backup-view.js';
 import { deleteCharacters } from './character-editor.js';
 import { exportAllChats, importChatFiles } from './chat-export.js';
 import { sortChats, createSortButton } from './chat-sort.js';
+import { askMoveChat, createBulk } from './chat-manage.js';
 
 const CHARACTER_LIST_ID = 'rm_print_characters_block';
 // Classes ST puts on the character list while in bulk-edit / multi-select mode
@@ -19,6 +20,7 @@ const ITEM_ACTIONS = [
     ['rename', 'fa-pen', '이름 바꾸기'],
     ['export-jsonl', 'fa-file-export', '내보내기 (.jsonl)'],
     ['export-txt', 'fa-file-lines', '내보내기 (.txt)'],
+    ['move', 'fa-share', '다른 캐릭터로 이동'],
     ['delete', 'fa-trash-can', '삭제'],
 ];
 
@@ -175,6 +177,7 @@ async function showChatPicker(character, initialChats) {
         const sorted = await sortChats(fetched, character, nameOf);
         if (seq === refreshSeq) {
             renderChatList(listElement, sorted, character.chat, highlight);
+            bulk.sync();
         }
     };
     const refresh = async (highlight = []) => {
@@ -188,11 +191,19 @@ async function showChatPicker(character, initialChats) {
             await show(highlight);
         }
     };
+    const bulk = createBulk({
+        list: listElement,
+        rows: () => [...listElement.querySelectorAll('.stqa_chat_item')],
+        nameOf: row => row.dataset.chat,
+        owner: () => character,
+        onGone: () => refresh(),
+    });
+    listElement.before(bulk.bar);
     await show();
     searchInput.after(createSortButton(() => {
         ++refreshSeq;
         show();
-    }));
+    }), bulk.button);
 
     let choice = null;
     const popup = new Popup(root, POPUP_TYPE.TEXT, '', {
@@ -213,6 +224,8 @@ async function showChatPicker(character, initialChats) {
             if (action === 'rename') {
                 const renamed = await askRename(character, name);
                 renamed && await refresh([renamed]);
+            } else if (action === 'move') {
+                (await askMoveChat(character, name)) && await refresh();
             } else if (action === 'delete') {
                 (await askDelete(character, name)) && await refresh();
             } else {

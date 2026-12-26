@@ -354,6 +354,15 @@ export function forgetLinkedChat(avatar, name) {
     }
 }
 
+/** A chat moved to another character keeps its link. */
+export function moveLinkedChat(avatar, name, toAvatar, newName) {
+    const link = links()[`c:${avatar}:${name}`];
+    if (link) {
+        links()[`c:${toAvatar}:${newName}`] = link;
+        forgetLinkedChat(avatar, name);
+    }
+}
+
 function onChatDeleted(name) {
     // (This extension's own deletions were handled with their character, which may not be the open one)
     if (ownChatDelete()) {

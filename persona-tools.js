@@ -172,19 +172,24 @@ function noteOpenChat() {
 }
 
 /** A chat renamed (`to`) or gone: its note follows. */
-function moveNote(avatar, from, to) {
+function moveNote(avatar, from, to, toAvatar = avatar) {
     const persona = chatLinks()[avatar]?.[stripJsonl(from)];
     if (!persona) {
         return;
     }
     noteChat(avatar, from, null);
-    to && noteChat(avatar, to, persona);
+    to && noteChat(toAvatar, to, persona);
     saveLinks();
 }
 
 /** A chat this extension deleted (its character known, maybe not the open one): its note goes. */
 export function forgetPersonaChat(avatar, name) {
     moveNote(avatar, name, null);
+}
+
+/** A chat moved to another character: its note goes along. */
+export function movePersonaChat(avatar, name, toAvatar, newName) {
+    moveNote(avatar, name, newName, toAvatar);
 }
 
 let scanning = null;

@@ -1,9 +1,11 @@
 // Server calls for one character's chat files (the same endpoints ST's own chat manager uses).
 import { MODULE } from './settings.js';
-import { forgetChat, withOwnChatDeletes } from './message-trash.js';
-import { forgetLinkedChat } from './prompt-toggle-sets.js';
-import { forgetPersonaChat } from './persona-tools.js';
-import { forgetWorldChat } from './world-pick.js';
+import { forgetChat, moveChatTrash, withOwnChatDeletes } from './message-trash.js';
+import { forgetLinkedChat, moveLinkedChat } from './prompt-toggle-sets.js';
+import { forgetPersonaChat, movePersonaChat } from './persona-tools.js';
+import { forgetWorldChat, moveWorldChat } from './world-pick.js';
+// Whole module, not names: one ST renames leaves the rest of this extension loading
+import * as script from '../../../../script.js';
 
 const JSONL = /\.jsonl$/;
 
@@ -96,24 +98,121 @@ export async function renameChat(character, oldName, newName) {
     return finalName;
 }
 
-/** Deletes a chat; if it was the one that opens by default, the newest remaining chat takes over. */
-export async function deleteChat(character, name) {
+/** Whether the chat is the one open now. */
+export function isOpenChat(character, name) {
+    const context = SillyTavern.getContext();
+    return !context.groupId && context.characters[context.characterId]?.avatar === character.avatar && context.getCurrentChatId() === name;
+}
+
+/** A chat's lines (its header first), as its file has them. */
+async function readChat(character, name) {
+    const response = await post('/api/chats/get', { ch_name: character.name, file_name: name, avatar_url: character.avatar });
+    if (!response.ok) {
+        throw new Error(`Reading failed: ${response.status}`);
+    }
+    const lines = await response.json();
+    return Array.isArray(lines) ? lines : [];
+}
+
+/**
+ * Names no chat of the character has yet: `free(name)` gives the name, or it with (2), (3)...;
+ * `take(name)` notes one used since; `none`: it has no chats. Null when they couldn't be read
+ * (nothing may be written then: a name thought free could be a chat that is there).
+ */
+export async function chatNamesOf(character) {
+    const listed = await post('/api/characters/chats', { avatar_url: character.avatar, simple: true }).catch(() => null);
+    const list = listed?.ok ? await listed.json().catch(() => null) : null;
+    if (!list || typeof list !== 'object') {
+        return null;
+    }
+    // ST answers { error } for a character with no chats, but also when reading the list failed:
+    // then each name is asked about before it is written (a chat by that name may be there)
+    const unsure = Boolean(list.error);
+    const names = unsure ? [] : Object.values(list).map(item => String(item?.file_name ?? '').replace(JSONL, ''));
+    // Compared without case: a file system may take two such names as one file
+    const taken = new Set(names.map(name => name.toLowerCase()));
+    return {
+        none: !taken.size,
+        take: name => taken.add(name.toLowerCase()),
+        async free(base) {
+            let name = base;
+            for (let n = 2; taken.has(name.toLowerCase()) || (unsure && (await readChat(character, name)).length > 0); n++) {
+                taken.add(name.toLowerCase());
+                name = `${base} (${n})`;
+            }
+            return name;
+        },
+    };
+}
+
+/**
+ * A chat moved to another character: written there (under a name free there), read back, and only
+ * then deleted here. What this extension noted of it goes along. Throws when it wasn't copied;
+ * `gone`: whether it could be deleted here.
+ */
+export async function moveChat(character, name, target) {
+    // (The open one: what is on the screen, not what was last saved)
+    isOpenChat(character, name) && await SillyTavern.getContext().saveChat();
+    const lines = await readChat(character, name);
+    const names = lines.length ? await chatNamesOf(target) : null;
+    if (!names) {
+        throw new Error(lines.length ? 'The chat names could not be read' : 'Empty chat');
+    }
+    const newName = await names.free(name);
+    if (lines[0].character_name !== undefined) {
+        lines[0].character_name = target.name;
+    }
+    const saved = await post('/api/chats/save', { ch_name: target.name, file_name: newName, chat: lines, avatar_url: target.avatar });
+    if (!saved.ok) {
+        throw new Error(`Saving failed: ${saved.status}`);
+    }
+    const copy = await readChat(target, newName);
+    if (copy.length !== lines.length || JSON.stringify(copy.at(-1)) !== JSON.stringify(lines.at(-1))) {
+        throw new Error('The copy is not the same');
+    }
+    // The first chat of the character: the one it opens with
+    names.none && await setActiveChat(target, newName);
+    try {
+        await deleteChat(character, name, { moved: true });
+    } catch (error) {
+        console.error(`[${MODULE}] The moved chat was not deleted`, error);
+        return { name: newName, gone: false };
+    }
+    moveChatTrash(character.avatar, name, target.avatar, newName);
+    moveLinkedChat(character.avatar, name, target.avatar, newName);
+    movePersonaChat(character.avatar, name, target.avatar, newName);
+    moveWorldChat(character.avatar, name, target.avatar, newName);
+    return { name: newName, gone: true };
+}
+
+/**
+ * Deletes a chat; if it was the one that opens by default, the newest remaining chat takes over
+ * (and is opened, if it was open). `moved`: what was noted of it is kept for its new place.
+ */
+export async function deleteChat(character, name, { moved = false } = {}) {
+    const wasOpen = isOpenChat(character, name);
     const response = await post('/api/chats/delete', { chatfile: `${name}.jsonl`, avatar_url: character.avatar });
     if (!response.ok) {
         throw new Error('Delete failed');
     }
-    if (character.chat === name) {
+    if (wasOpen && typeof script.replaceCurrentChat === 'function') {
+        // (As ST does when the open chat is deleted)
+        SillyTavern.getContext().updateChatMetadata({}, true);
+        await script.replaceCurrentChat();
+    } else if (character.chat === name) {
         const remaining = await listChats(character.avatar);
         const { humanizedDateTime } = SillyTavern.getContext();
         await setActiveChat(character, remaining?.[0]?.name ?? `${character.name} - ${humanizedDateTime()}`);
     }
-    // Its trash goes with it (this character's: ST's notice says only the chat's name)
-    forgetChat('c', character.avatar, name).catch(error => console.error(`[${MODULE}] Trash cleanup failed`, error));
-    forgetLinkedChat(character.avatar, name);
-    // (So do what the persona list and the world list noted of it: their own watchers skip a
-    // deletion made here, which may be of another character's chat than the open one)
-    forgetPersonaChat(character.avatar, name);
-    forgetWorldChat(character.avatar, name);
+    if (!moved) {
+        // Its trash goes with it (this character's: ST's notice says only the chat's name)
+        forgetChat('c', character.avatar, name).catch(error => console.error(`[${MODULE}] Trash cleanup failed`, error));
+        forgetLinkedChat(character.avatar, name);
+        // (So do what the persona list and the world list noted of it: their own watchers skip a
+        // deletion made here, which may be of another character's chat than the open one)
+        forgetPersonaChat(character.avatar, name);
+        forgetWorldChat(character.avatar, name);
+    }
     const { eventSource, eventTypes } = SillyTavern.getContext();
     await withOwnChatDeletes(() => eventSource.emit(eventTypes.CHAT_DELETED, name));
 }

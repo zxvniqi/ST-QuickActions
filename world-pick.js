@@ -398,9 +398,9 @@ function noteChatWorld() {
 }
 
 /** A chat renamed (`to`) or gone: what was noted of it follows. */
-function moveChatNote(avatar, from, to) {
+function moveChatNote(avatar, from, to, toAvatar = avatar) {
     const index = chatIndex();
-    const same = name => entry => entry.avatar === avatar && entry.chat === name;
+    const same = (name, whose = avatar) => entry => entry.avatar === whose && entry.chat === name;
     let changed = false;
     for (const [world, chats] of Object.entries(index)) {
         if (!Array.isArray(chats) || !chats.some(same(from))) {
@@ -408,7 +408,7 @@ function moveChatNote(avatar, from, to) {
         }
         const kept = chats.filter(entry => !same(from)(entry));
         // (The renamed chat may have been noted already, as it was opened again)
-        to && !kept.some(same(to)) && kept.push({ avatar, chat: to });
+        to && !kept.some(same(to, toAvatar)) && kept.push({ avatar: toAvatar, chat: to });
         kept.length ? (index[world] = kept) : delete index[world];
         changed = true;
     }
@@ -418,6 +418,11 @@ function moveChatNote(avatar, from, to) {
 /** A chat this extension deleted (its character known, maybe not the open one): its note goes. */
 export function forgetWorldChat(avatar, name) {
     moveChatNote(avatar, String(name ?? '').replace(/\.jsonl$/, ''), null);
+}
+
+/** A chat moved to another character: its note goes along. */
+export function moveWorldChat(avatar, name, toAvatar, newName) {
+    moveChatNote(avatar, name, newName, toAvatar);
 }
 
 export function applyWorldPicker() {

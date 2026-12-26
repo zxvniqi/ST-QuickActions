@@ -254,7 +254,7 @@ function getLayout(selector) {
  * Chosen, it goes before the theme: the box is flattened into the row, "…" opens the row by a class
  * of this extension's (not ST's or the theme's), and buttons only the theme hides are shown. */
 const UNFOLDED_CLASS = 'stqa_mes_unfolded';
-const HINT_KEY = 'extraMesButtonsHint';
+export const HINT_KEY = 'extraMesButtonsHint';
 
 /** Which way it is, and (folded) the buttons left out in the row: to start with, those ST has there. */
 export function messageFolding() {
@@ -333,12 +333,13 @@ function foldingRules(fold, out, hidden) {
         const stay = [NESTED_BOX, HINT_KEY, ...out.flatMap(spotMembers)].map(key => `.${CSS.escape(key)}`).join(', ');
         const folded = `#chat#chat#chat .mes ${MESSAGE_ROW}:not(.${UNFOLDED_CLASS})`;
         rules.push(`${folded} > :not(${stay}), ${folded} > .${NESTED_BOX} > :not(${stay}) { display: none !important; }`);
-        rules.push(`${row}.${UNFOLDED_CLASS} > .${HINT_KEY} { opacity: 1 !important; }`);
+        // (Open: "…" has done its part; a tap beside the buttons closes the row)
+        rules.push(`${row}.${UNFOLDED_CLASS} > .${HINT_KEY} { display: none !important; }`);
     }
     return rules;
 }
 
-/** "…" tapped: its row opens or closes; a tap elsewhere closes it. (Before ST and the theme hear of it.) */
+/** "…" tapped: its row opens; a tap anywhere but on a button of it closes it. (Before ST and the theme hear of it.) */
 function watchFoldTaps() {
     window.addEventListener('click', (event) => {
         if (!isOn('layoutManager') || messageFolding().fold !== 'fold') {
@@ -346,11 +347,12 @@ function watchFoldTaps() {
         }
         const hint = event.target.closest?.(`#chat .${HINT_KEY}`);
         const row = event.target.closest?.(`#chat ${MESSAGE_ROW}`);
-        document.querySelectorAll(`#chat .${UNFOLDED_CLASS}`).forEach(open => open !== row && open.classList.remove(UNFOLDED_CLASS));
+        const blank = event.target.matches?.(`${MESSAGE_ROW}, .${NESTED_BOX}`);
+        document.querySelectorAll(`#chat .${UNFOLDED_CLASS}`).forEach(open => (open !== row || blank) && open.classList.remove(UNFOLDED_CLASS));
         if (hint && row) {
             event.stopPropagation();
             event.preventDefault();
-            row.classList.toggle(UNFOLDED_CLASS);
+            row.classList.add(UNFOLDED_CLASS);
         }
     }, true);
 }
@@ -1091,6 +1093,14 @@ export function listItems(selector, { natural = false } = {}) {
 }
 
 /**
+ * The items of every container of an area. The own rules are off once for all of it: each time they
+ * go off and on the whole page is styled again, which is slow on a phone.
+ */
+export function listArea(area, options) {
+    return withoutOwnRules(() => new Map(area.containers.map(({ selector }) => [selector, listItems(selector, options)])));
+}
+
+/**
  * Stores and applies a container's arrangement (locked items can never be hidden). An order
  * that matches the page's own isn't stored, so untouched containers stay as the page lays them out.
  */
@@ -1179,10 +1189,12 @@ async function loadLayoutFile() {
 
 /** `fold` and `out`: the message menu's (see messageFolding). */
 export function saveLayout(selector, { order, hidden, listed = order, fold = '', out = [] }) {
-    const natural = listItems(selector, { natural: true }).map(item => item.key);
     // (A side of the input bar: its order is left out only when the markup's and the shown one are
     // the same, as either may be what an order left out comes to)
-    const cross = crossState(findArea(selector), { always: true });
+    const [natural, cross] = withoutOwnRules(() => [
+        listItems(selector, { natural: true }).map(item => item.key),
+        crossState(findArea(selector), { always: true }),
+    ]);
     const side = cross?.selectors.indexOf(selector);
     const plain = !cross || cross.natural[side].join('\n') === cross.shown[side].join('\n');
     const unchanged = plain && order.length === natural.length && order.every((key, index) => key === natural[index]);

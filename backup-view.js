@@ -359,8 +359,8 @@ async function fillChatNames(cards, character = null) {
     await Promise.all(Array.from({ length: 3 }, worker));
 }
 
-/** Shows a backup as a chat, with the name of the chat it is from. */
-async function viewBackup(file, closeList, names, restore) {
+/** Shows a backup as a chat, with the name of the chat it is from. `ready`: its window comes up now. */
+async function viewBackup(file, closeList, names, restore, ready) {
     const context = SillyTavern.getContext();
     const { Popup, POPUP_TYPE } = context;
     const response = await fetch('/api/backups/chat/download', {
@@ -445,6 +445,7 @@ async function viewBackup(file, closeList, names, restore) {
     }));
 
     popup = new Popup(content, POPUP_TYPE.TEXT, '', { okButton: '닫기', wide: true });
+    ready();
     await popup.show();
 }
 
@@ -476,20 +477,38 @@ async function showBackups(character) {
     const { Popup, POPUP_TYPE } = context;
     // The chat list (for the chat names) comes alongside the backups list
     chatNames(false, character);
-    const response = await fetch('/api/backups/chat/get', { method: 'POST', headers: context.getRequestHeaders() });
-    if (!response.ok) {
-        toastr.error('백업 목록을 불러오지 못했습니다.', TITLE);
-        return null;
-    }
-    const backups = (await response.json()).sort((a, b) => stamp(b.file_name).localeCompare(stamp(a.file_name)));
     const who = owner(character);
-    let restored = null;
-    let showAll = !who;
-    let popup = null;
-    // Whose each backup is: worked out once, the first time the full list is shown
-    let names = null;
+    // The window is up at once, saying it is loading: a phone's server may take long over the list
     const content = document.createElement('div');
     content.className = 'stqa_trash stqa_backup_list';
+    content.innerHTML = '<div class="stqa_backup_head"><h3></h3></div><div class="stqa_backup_loading"><i class="fa-solid fa-spinner fa-spin"></i>백업을 불러오는 중…</div>';
+    content.querySelector('h3').textContent = who?.name ?? '전체';
+    const popup = new Popup(content, POPUP_TYPE.TEXT, '', { okButton: '닫기' });
+    let closed = false;
+    const shown = popup.show().finally(() => (closed = true));
+    let backups;
+    try {
+        const response = await fetch('/api/backups/chat/get', { method: 'POST', headers: context.getRequestHeaders() });
+        if (!response.ok) {
+            throw new Error(`HTTP ${response.status}`);
+        }
+        backups = (await response.json()).sort((a, b) => stamp(b.file_name).localeCompare(stamp(a.file_name)));
+    } catch (error) {
+        console.error(`[${MODULE}] Backups failed`, error);
+        if (!closed) {
+            toastr.error('백업 목록을 불러오지 못했습니다.', TITLE);
+            await popup.completeCancelled();
+        }
+        return null;
+    }
+    // (Closed while it was loading)
+    if (closed) {
+        return null;
+    }
+    let restored = null;
+    let showAll = !who;
+    // Whose each backup is: worked out once, the first time the full list is shown
+    let names = null;
     // Where a backup goes back to: one of this character (or group) to the one fixed above; another
     // character's (in the full list) to that character. Another group's can't (ST brings a group's
     // chat only into the group open). One at a time.
@@ -566,7 +585,7 @@ async function showBackups(character) {
             // Restoring brings it in as the chat of the character (or group) fixed above
             const close = (names) => {
                 restored = names ?? restored;
-                popup?.completeCancelled();
+                popup.completeCancelled();
             };
             // (One at a time: a second tap while the backup is read would put up a second window)
             const view = () => {
@@ -574,9 +593,19 @@ async function showBackups(character) {
                     return;
                 }
                 viewing = true;
-                return viewBackup(backup.file_name, close, who && isOwn(backup.file_name, who.prefix) ? chatNames(false, character) : null, () => restoreOne(backup.file_name))
+                const eye = card.querySelector('.fa-eye');
+                eye?.classList.replace('fa-eye', 'fa-spinner');
+                eye?.classList.add('fa-spin');
+                const ready = () => {
+                    eye?.classList.replace('fa-spinner', 'fa-eye');
+                    eye?.classList.remove('fa-spin');
+                };
+                return viewBackup(backup.file_name, close, who && isOwn(backup.file_name, who.prefix) ? chatNames(false, character) : null, () => restoreOne(backup.file_name), ready)
                     .catch(failed)
-                    .finally(() => (viewing = false));
+                    .finally(() => {
+                        ready();
+                        viewing = false;
+                    });
             };
             icon('fa-eye', '보기', view);
             icon('fa-rotate-left', '새 채팅으로 불러오기', async () => {
@@ -598,8 +627,7 @@ async function showBackups(character) {
     };
 
     render();
-    popup = new Popup(content, POPUP_TYPE.TEXT, '', { okButton: '닫기' });
-    await popup.show();
+    await shown;
     // Chat names still being read for the closed window: no more downloads for it
     content.querySelectorAll('.stqa_backup_card').forEach(card => (card.dataset.stqaGone = '1'));
     return restored;

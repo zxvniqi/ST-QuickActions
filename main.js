@@ -34,6 +34,7 @@ import { initChatNewName } from './chat-new-name.js';
 import { initChatReplace, applyChatReplace } from './chat-replace.js';
 import { initChatSearch, applyChatSearch } from './chat-search.js';
 import { initChatSort, applyChatSort } from './chat-sort.js';
+import { initChatManage, applyChatManage } from './chat-manage.js';
 import { initMessageTrash, applyMessageTrash, purge as purgeTrash } from './message-trash.js';
 import { initSwipeList, applySwipeList } from './swipe-list.js';
 import { initBackupView, applyBackupView } from './backup-view.js';
@@ -73,11 +74,12 @@ const FEATURES = Object.freeze({
     emptyReplyDelete: ['빈 답변 자동 삭제·재생성', '오류 등으로 답변이 아무것도 없이 오면 알림을 띄우고 아래에서 고른 대로 합니다. QR이 만든 답변에도 적용됩니다.\n· 지우기만: 그 메시지(스와이프면 그 스와이프만)를 지웁니다.\n· 다시 생성만: 빈 메시지는 두고 새로 생성합니다(일반 답변은 새 스와이프로).\n· 지우고 다시 생성: 지운 뒤 새로 생성합니다.\n· 다시 생성은 정한 횟수(최대 10번)만큼 하고, 그래도 비어 있으면 멈추고 알려 줍니다.\n· 글자, 추론, 사진·파일이 하나도 없을 때만 빈 답변으로 봅니다. 직접 멈춘 생성은 건드리지 않습니다.\n· 오류가 나서 메시지가 아예 안 생겼을 때도, 아래 칩으로 켠 오류면 다시 생성합니다: 빈 답변 오류(Candidate text empty 등), 과부하, 시간 초과, 요청 많음. 요청 많음은 5초 쉬었다가 합니다.'],
     keepStatusPanels: ['정규식 렌더링 픽스', '정규식이 만든 HTML 화면(상태창 등)이 번역이나 다시 불러오기 뒤에 코드로 보이면 다시 그립니다.\n· 태번 헬퍼(Tavern Helper)가 그리는 화면에 적용됩니다.\n· 번역문은 그대로 둡니다.\n· 그래도 안 되면 메시지 다시 그리기 버튼(⟳)으로 그 메시지를 다시 그립니다.'],
     redrawButton: ['메시지 다시 그리기 버튼', '메시지 메뉴(연필과 같은 곳)에 ⟳ 버튼이 생깁니다. 누르면 그 메시지를 다시 그립니다(정규식 화면, 상태창 등).\n· 메시지 글은 바꾸지 않습니다.\n· 답변 생성 중에는 쓸 수 없습니다.'],
-    chatPicker: ['캐릭터 누르면 채팅 목록부터', '캐릭터 목록이나 즐겨찾기 줄에서 캐릭터를 누르면, 마지막 채팅 대신 채팅 목록부터 보여 줍니다.\n· 목록에서 채팅을 고르거나 이름 바꾸기·내보내기·삭제를 할 수 있습니다.\n· 위쪽 아이콘으로 채팅 전체를 zip으로 내보내거나 불러옵니다.\n· 채팅 하나 불러오기(ST의 채팅 가져오기)와 백업 보기도 위쪽 아이콘에 있습니다.\n· 해골 아이콘으로 캐릭터를 삭제합니다. 지금 열린 채팅은 닫힙니다.'],
+    chatPicker: ['캐릭터 누르면 채팅 목록부터', '캐릭터 목록이나 즐겨찾기 줄에서 캐릭터를 누르면, 마지막 채팅 대신 채팅 목록부터 보여 줍니다.\n· 목록에서 채팅을 고르거나 이름 바꾸기·내보내기·다른 캐릭터로 이동·삭제를 할 수 있습니다.\n· 정렬 옆의 목록 아이콘으로 여러 개를 골라 한꺼번에 내보내거나 삭제합니다.\n· 위쪽 아이콘으로 채팅 전체를 zip으로 내보내거나 불러옵니다.\n· 채팅 하나 불러오기(ST의 채팅 가져오기)와 백업 보기도 위쪽 아이콘에 있습니다.\n· 해골 아이콘으로 캐릭터를 삭제합니다. 지금 열린 채팅은 닫힙니다.'],
     chatExportAll: ['채팅 전체 내보내기·불러오기', '채팅 목록 창(Chat History)의 "채팅 가져오기" 옆에 아이콘 두 개가 생깁니다.\n· zip 아이콘: 그 캐릭터의 채팅 전부를 zip 하나로 받습니다.\n· 폴더 아이콘: zip이나 .jsonl 여러 개를 원래 이름 그대로 불러옵니다.\n· 이름이 겹치면 뒤에 (2)를 붙이고, 원래 채팅은 건드리지 않습니다.'],
     chatSort: ['채팅 목록 정렬', 'ST 채팅 목록 창(Chat History)의 검색칸 옆과 편의성 모음 채팅 목록에 정렬 버튼이 생깁니다. 누르면 최근 대화순(ST 기본), 최신순, 오래된 순 중에서 고릅니다.\n· 최신순·오래된 순은 채팅을 만든 날짜로 정렬합니다. 날짜는 채팅 이름에서 읽고, 이름에 날짜가 없는 채팅만 처음 한 번 파일에서 읽어 이 기기에 기억해 둡니다(그 처음 한 번은 채팅이 많으면 조금 걸립니다).\n· 두 목록이 같은 정렬을 씁니다.'],
     newChatName: ['새 채팅 이름 정하기', '새 채팅을 만들 때 이름을 정합니다.\n· "새 채팅 시작"을 누르면 뜨는 확인 창에 이름 칸이 생깁니다. 직접 쓰거나, 아래 줄을 누르면 그 이름이 들어갑니다.\n· 비워 두면 ST 기본 이름(캐릭터 - 날짜)으로 만들고, 취소하면 만들지 않습니다.\n· 같은 이름이 있으면 뒤에 (2)가 붙습니다.\n· 편의성 모음의 채팅 목록 창에서 새 채팅을 만들 때도 묻습니다.\n· 캐릭터를 처음 열 때 저절로 생기는 첫 채팅과 그룹 채팅에는 묻지 않습니다.'],
     branchName: ['분기 이름에 원본 채팅 이름 넣기', '분기를 만들면 이름을 "Branch - 원본 채팅 이름 - 시간"으로 바꿉니다.\n· 원본 이름에 붙은 날짜는 빼고 넣습니다.\n· 분기에서 다시 분기를 만들어도 Branch가 겹쳐 붙지 않습니다.\n· 메시지의 분기 만들기 버튼으로 만든 것만 바꿉니다. 내용과 원본으로 돌아가기는 그대로입니다.\n· 그룹 채팅의 분기는 ST 이름 그대로입니다.'],
+    chatManage: ['채팅 이동·일괄 편집', '채팅 목록 창(Chat History)에서 채팅을 옮기거나 여러 개를 한꺼번에 정리합니다.\n· 삭제 아이콘 왼쪽의 화살표: 그 채팅을 다른 캐릭터로 옮깁니다. 캐릭터를 고르면 확인창이 뜹니다. 같은 이름의 채팅이 있으면 뒤에 (2)를 붙입니다.\n· 검색칸 옆의 목록 아이콘: 채팅을 여러 개 골라 한꺼번에 내보내거나 삭제합니다. 내보내기는 zip 하나로 받습니다.\n· 그룹 채팅에서는 쓸 수 없습니다.'],
     chatQuickRename: ['채팅 이름을 페르소나·캐릭터 이름으로', '채팅 목록 창의 연필 옆에 사람 모양 버튼이 생깁니다.\n· 누르면 그 채팅 이름을 페르소나 이름, 페르소나 + 날짜, 캐릭터 이름, 캐릭터 + 날짜 중 골라 바로 바꿉니다.\n· 페르소나는 그 채팅에 고정한 것입니다. 없으면 그 채팅에서 마지막으로 쓴 것, 캐릭터에 연결한 것, 지금 것 순으로 쓰고, 어느 것인지 이름 옆에 표시합니다.\n· 날짜는 채팅을 만든 날입니다.'],
     rangeDelete: ['메시지 범위 삭제', '옵션 메뉴(입력창 왼쪽 ☰)에 "메시지 범위 삭제"가 생깁니다.\n· 첫 메시지와 끝 메시지를 누르면 그 사이만 체크됩니다(ST 기본은 끝까지).\n· 입력창 자리의 삭제 버튼으로 지우고, 취소로 나옵니다.'],
     rangeHide: ['메시지 범위 숨기기', '옵션 메뉴에 "메시지 범위 숨기기"가 생깁니다.\n· 범위 삭제처럼 첫·끝 메시지를 눌러 고른 뒤 숨깁니다.\n· 숨긴 메시지는 채팅에 남지만 AI에게 보내지 않고, 눈 버튼으로 다시 보이게 합니다.\n· 바로가기 버튼에서는 번호를 적어서 숨깁니다.'],
@@ -103,7 +105,7 @@ const FEATURES = Object.freeze({
     promptTapMove: ['☰ 눌러서 옮기기', '항목 왼쪽 ☰ 를 누른 뒤 넣을 자리의 항목을 누르면 그 자리로 옮깁니다. 끌지 않아도 됩니다.\n· ☰ 를 다시 누르거나 목록 밖을 누르면 취소됩니다.'],
     toggleSetChips: ['빠른 전환 (항목 켜기·끄기 저장)', '프롬프트 항목 목록 위에 빠른 전환 버튼 줄이 생깁니다.\n· "+ 빠른 전환 추가"로 지금 프롬프트에서 어떤 항목을 켜 두었는지 이름 붙여 저장합니다(내용·순서는 저장하지 않습니다).\n· 저장한 버튼을 누르면 그 켜짐·꺼짐 조합을 다시 적용합니다.\n· 버튼의 연결 아이콘을 누르면 지금 채팅과 연결됩니다. 다음에 그 채팅을 열면 그 프롬프트와 조합이 함께 적용되고 알림이 뜹니다(채팅마다 하나).\n· ✎ 로 덮어쓰기·이름 바꾸기·지우기를 하고, 프롬프트마다 따로 저장됩니다.'],
     promptCopy: ['프롬프트 항목 메뉴 (···)', '프롬프트 항목 목록의 연필 옆에 ··· 버튼이 생깁니다. 누르면 복사, 맨 위로, 맨 아래로, 삭제가 뜹니다.\n· 복사: 사본이 바로 아래에 꺼진 채로 들어가고, 이름 뒤에 "(복사)"가 붙습니다. 마커 항목(채팅 기록, 캐릭터 설명 등)은 복사할 수 없습니다.\n· 삭제: 목록에서 빼는 것(연결 끊기)이 아니라 항목을 아예 지웁니다. 지우기 전에 묻고, 되돌릴 수 없습니다. ST 기본 항목은 지울 수 없습니다.'],
-    layoutManager: ['메뉴 정리', '확장 메뉴, 옵션 메뉴, 상단 바, 입력창 버튼, 메시지 메뉴, 확장 설정의 항목을 숨기거나 순서를 바꿉니다. 끄면 원래대로 돌아갑니다.\n· 순서는 ≡ 를 끌어서 바꾸거나, ≡ 를 눌러 고른 뒤 넣을 자리의 항목을 누릅니다.\n· 메시지 메뉴 탭에서는 버튼을 ··· 로 묶을지 모두 펼칠지도 고릅니다. "묶기"에서는 버튼마다 "밖"과 "···" 중 어디에 둘지 정합니다. 여기서 고르면 테마의 모양보다 먼저 적용됩니다.'],
+    layoutManager: ['메뉴 정리', '확장 메뉴, 옵션 메뉴, 상단 바, 입력창 버튼, 메시지 메뉴, 확장 설정의 항목을 숨기거나 순서를 바꿉니다. 끄면 원래대로 돌아갑니다.\n· 순서는 ≡ 를 끌어서 바꾸거나, ≡ 를 눌러 고른 뒤 넣을 자리의 항목을 누릅니다.\n· 메시지 메뉴 탭에서는 버튼을 ··· 로 묶을지 모두 펼칠지도 고릅니다. "묶기"에서는 버튼마다 "밖"과 "···" 중 어디에 둘지 정합니다. 메시지에서 ··· 를 누르면 펼쳐지고, 버튼이 아닌 곳을 누르면 접힙니다. 여기서 고르면 테마의 모양보다 먼저 적용됩니다.'],
     wandGrid: ['확장 메뉴를 아이콘으로', '확장 메뉴(마법봉)를 아이콘만, 한 줄에 2개씩 보여 줍니다.\n· 꾹 누르면 이름이 잠깐 뜨고(그때는 실행되지 않습니다), 컴퓨터는 마우스를 올리면 보입니다.'],
     optionsGrid: ['옵션 메뉴를 아이콘으로', '옵션 메뉴(☰)를 아이콘만, 한 줄에 2개씩 보여 줍니다.\n· 꾹 누르면 이름이 잠깐 뜨고(그때는 실행되지 않습니다), 컴퓨터는 마우스를 올리면 보입니다.'],
     extensionLinks: ['확장 설정 바로가기', '확장 설정(태번 헬퍼, 정규식 등)을 옵션 메뉴·마법봉·메시지 메뉴에 넣습니다. 누르면 그 확장 설정만 창으로 뜹니다.\n· 아래 "항목 고르기"에서 확장마다 넣을 곳을 고릅니다.\n· 이름 앞 아이콘을 누르면 아이콘을 바꿉니다. "기본"은 확장 자체 아이콘(없으면 이름 첫 글자)입니다.\n· 탭이 있는 확장은 처음 열릴 탭을 정할 수 있습니다. 창으로 열 때도, 확장 패널에서 직접 펼칠 때도 그 탭이 뜹니다.\n· 메뉴 정리에서 숨긴 확장도 넣을 수 있습니다.\n· 바로가기 버튼에는 바로가기 탭의 "메뉴 항목 추가"에서 넣습니다. 아이콘은 여기서 고른 것을 씁니다.'],
@@ -138,7 +140,7 @@ const CATEGORIES = Object.freeze([
             'messageTrash',
         ]],
         ['채팅 목록 창', [
-            { id: 'chatHistory', name: '채팅 목록 창 버튼', icon: 'fa-clock-rotate-left', summary: '채팅 목록 창(Chat History)에 버튼이 생깁니다.', parts: [['chatExportAll', '전체 내보내기·불러오기', 'fa-file-zipper'], ['chatSort', '정렬', 'fa-arrow-down-wide-short'], ['chatQuickRename', '이름 바꾸기', 'fa-user-pen'], ['backupView', '백업 보기', 'fa-box-archive']] },
+            { id: 'chatHistory', name: '채팅 목록 창 버튼', icon: 'fa-clock-rotate-left', summary: '채팅 목록 창(Chat History)에 버튼이 생깁니다.', parts: [['chatExportAll', '전체 내보내기·불러오기', 'fa-file-zipper'], ['chatSort', '정렬', 'fa-arrow-down-wide-short'], ['chatQuickRename', '이름 바꾸기', 'fa-user-pen'], ['chatManage', '이동·일괄 편집', 'fa-list-check'], ['backupView', '백업 보기', 'fa-box-archive']] },
         ]],
         ['채팅 이름', [
             { id: 'chatNaming', name: '새 채팅·분기 이름', icon: 'fa-signature', summary: '새 채팅과 분기를 만들 때 이름을 정합니다.', parts: [['newChatName', '새 채팅 이름 정하기', 'fa-pen'], ['branchName', '분기에 원본 이름', 'fa-code-branch']] },
@@ -219,7 +221,7 @@ const APPLIERS = [
     applyDisplayTweaks, applyLayoutSettings, () => Object.keys(FOLDER_AREAS).forEach(applyFolders), applyFolderButtons, applyPresetReplace,
     applyCharacterHome, applyChatPhoto, applyWritingSlots, applyPromptSwitch, applyRunnerReplace,
     applyToggleSets, applyPromptCopy, applyRangeDelete, applyNameSettings, applyCharListTools, applyChatExport,
-    applyChatName, applyChatReplace, applyChatSearch, applyChatSort, applyMessageTrash, applySwipeList,
+    applyChatName, applyChatReplace, applyChatSearch, applyChatSort, applyChatManage, applyMessageTrash, applySwipeList,
     applyBackupView, applyEntryTranslate, applyExtensionLinks, applyWorldPicker, applyPersonaTools, applyKoFill,
 ];
 
@@ -254,6 +256,7 @@ const WHERE = Object.freeze({
     chatExportAll: '채팅 목록 창',
     chatSort: '채팅 목록 창',
     chatQuickRename: '채팅 목록 창',
+    chatManage: '채팅 목록 창',
     newChatName: '새 채팅 시작 창',
     branchName: '자동',
     rangeDelete: '☰ 옵션 메뉴',
@@ -1257,6 +1260,7 @@ function start(name, init) {
     start('initChatReplace', initChatReplace);
     start('initChatSearch', initChatSearch);
     start('initChatSort', initChatSort);
+    start('initChatManage', initChatManage);
     start('initMessageTrash', initMessageTrash);
     start('initEmptyReply', initEmptyReply);
     start('initPromptCopy', initPromptCopy);

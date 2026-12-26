@@ -34,6 +34,7 @@ const defaultSettings = Object.freeze({
     charListTools: true,
     chatExportAll: true,
     chatQuickRename: true,
+    chatManage: true,
     // A new chat's name asked for as it is made; a branch named after the chat it came from
     newChatName: false,
     branchName: false,

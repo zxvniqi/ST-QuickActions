@@ -9522,3 +9522,185 @@ dialog.popup.stqa_ed_dialog {
     min-height: 0 !important;
     padding: 8px 7px;
 }
+
+/* Menu editor: "…" while all the message buttons are shown (no row, but its place is kept) */
+.stqa_layout_row.stqa_layout_row_off {
+    display: none !important;
+}
+
+/* The backups window while its list is on the way */
+.stqa_backup_loading {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    min-height: 140px;
+    opacity: .8;
+}
+
+/* Chat lists: picking several chats */
+.stqa_bulk_button {
+    flex: none;
+    margin: 0;
+}
+
+.stqa_bulk_button.stqa_active {
+    color: var(--SmartThemeQuoteColor);
+}
+
+.stqa_bulk_bar {
+    flex: none;
+    box-sizing: border-box;
+    width: 100%;
+    margin: 6px 0;
+}
+
+.stqa_picker .stqa_bulk_bar {
+    margin: 0;
+}
+
+.stqa_bulk_bar[hidden] {
+    display: none;
+}
+
+.stqa_bulk_bar .stqa_vis_whole {
+    padding-left: 0;
+}
+
+.stqa_bulk_close {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 100%;
+    font-size: 1.05em;
+    cursor: pointer;
+}
+
+.stqa_bulk_tick {
+    display: none;
+}
+
+.stqa_bulk_on > :is(.stqa_chat_item, .select_chat_block_wrapper) {
+    position: relative;
+    padding-left: 40px;
+    cursor: pointer;
+}
+
+.stqa_bulk_on > * > .stqa_bulk_tick {
+    display: block;
+    position: absolute;
+    left: 9px;
+    top: 50%;
+    transform: translateY(-50%);
+}
+
+.stqa_bulk_on > .stqa_vis_ticked {
+    background-color: color-mix(in srgb, var(--SmartThemeQuoteColor) 13%, transparent);
+}
+
+.stqa_bulk_on :is(.stqa_chat_actions, .select_chat_actions, .renameChatButton, .stqa_chat_rename) {
+    display: none !important;
+}
+
+.stqa_chat_move {
+    cursor: pointer;
+}
+
+body:not(.stqa_chat_manage_on) .stqa_chat_move {
+    display: none;
+}
+
+/* A chat moved to another character: whom to */
+.stqa_move {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    text-align: left;
+    outline: none;
+}
+
+.stqa_move h3,
+.stqa_move .text_pole {
+    margin: 0;
+}
+
+.stqa_move_list {
+    max-height: 60vh;
+    max-height: 60dvh;
+    min-height: 120px;
+    overflow-y: auto;
+}
+
+.stqa_move_row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 7px 6px;
+    border-radius: 10px;
+    cursor: pointer;
+}
+
+.stqa_move_row:hover {
+    background: color-mix(in srgb, var(--SmartThemeBodyColor) 8%, transparent);
+}
+
+.stqa_move_row.stqa_move_off {
+    display: none;
+}
+
+.stqa_move_row > img,
+.stqa_move_to > img {
+    flex: none;
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    object-fit: cover;
+}
+
+.stqa_move_row > span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.stqa_move_row small {
+    display: block;
+    opacity: .6;
+}
+
+.stqa_move_sure {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+}
+
+.stqa_move_sure h3 {
+    margin: 0;
+}
+
+.stqa_move_sure > i {
+    opacity: .5;
+}
+
+.stqa_move_chat {
+    overflow-wrap: anywhere;
+}
+
+.stqa_move_to {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.stqa_bulk_names {
+    max-height: 40vh;
+    margin: 8px 0;
+    overflow-y: auto;
+    text-align: left;
+}
+
+.stqa_bulk_names > div {
+    padding: 4px 0;
+    overflow-wrap: anywhere;
+}

@@ -2,6 +2,7 @@
 // character in one zip file, each chat as the .jsonl ST itself saves; and such a zip (or .jsonl
 // files) put back into the character under the chats' own names.
 import { isOn } from './settings.js';
+import { chatNamesOf } from './chat-api.js';
 
 const TITLE = '편의성 모음';
 const BUTTON_ID = 'stqa_export_all_chats';
@@ -88,35 +89,42 @@ function openCharacter() {
 
 let exporting = false;
 
-/** Every chat of the character (the open one by default) in one zip file, downloaded. */
-export async function exportAllChats(character = openCharacter()) {
+/** Every chat of the character (the open one by default), or those named, in one zip file, downloaded. */
+export async function exportAllChats(character = openCharacter(), only = null) {
     // (A second tap while the chats are being read: not gathered and downloaded twice)
     if (exporting) {
         return;
     }
     exporting = true;
     try {
-        await exportEvery(character);
+        await exportEvery(character, only);
     } finally {
         exporting = false;
     }
 }
 
-async function exportEvery(character) {
+/** The names of all the character's chats, or null (said). */
+async function listNames(character, headers) {
+    // (Only the names: each chat is read in full afterwards)
+    const listed = await fetch('/api/characters/chats', { method: 'POST', headers, body: JSON.stringify({ avatar_url: character.avatar, simple: true }) });
+    if (!listed.ok) {
+        toastr.error('채팅 목록을 읽지 못했습니다.', TITLE);
+        return null;
+    }
+    return Object.values(await listed.json()).map(item => item?.file_name).filter(Boolean).map(name => String(name).replace(/\.jsonl$/, ''));
+}
+
+async function exportEvery(character, only) {
     const context = SillyTavern.getContext();
     if (!character) {
         toastr.info('캐릭터 채팅에서만 쓸 수 있습니다.', TITLE);
         return;
     }
     const headers = context.getRequestHeaders();
-    // (Only the names: each chat is read in full below)
-    const listed = await fetch('/api/characters/chats', { method: 'POST', headers, body: JSON.stringify({ avatar_url: character.avatar, simple: true }) });
-    if (!listed.ok) {
-        toastr.error('채팅 목록을 읽지 못했습니다.', TITLE);
+    const names = only ?? await listNames(character, headers);
+    if (!names) {
         return;
     }
-    const list = Object.values(await listed.json());
-    const names = list.map(item => item?.file_name).filter(Boolean).map(name => String(name).replace(/\.jsonl$/, ''));
     if (!names.length) {
         toastr.info('내보낼 채팅이 없습니다.', TITLE);
         return;
@@ -144,7 +152,7 @@ async function exportEvery(character) {
     }
     const link = document.createElement('a');
     link.href = URL.createObjectURL(makeZip(files));
-    link.download = `${safeName(character.name)} 채팅 전체.zip`;
+    link.download = `${safeName(character.name)} 채팅 ${only ? `${files.length}개` : '전체'}.zip`;
     document.body.append(link);
     link.click();
     link.remove();
@@ -223,28 +231,12 @@ export async function importChatFiles(picked, character = openCharacter()) {
         return [];
     }
     const headers = context.getRequestHeaders();
-    // The chats already there (never written to). Not known: nothing is brought in, since a name
-    // thought free could be a chat that is there
-    const listed = await fetch('/api/characters/chats', { method: 'POST', headers, body: JSON.stringify({ avatar_url: character.avatar, simple: true }) }).catch(() => null);
-    const list = listed?.ok ? await listed.json().catch(() => null) : null;
-    if (!list || typeof list !== 'object') {
+    // The chats already there are never written to. Not known: nothing is brought in
+    const names = await chatNamesOf(character);
+    if (!names) {
         toastr.error('지금 있는 채팅 목록을 읽지 못해 불러오지 않았습니다. 잠시 뒤 다시 해 주세요.', TITLE);
         return [];
     }
-    // ST answers { error } for a character with no chats, but also when reading the list failed:
-    // then each name is asked about before it is written (a chat by that name may be there)
-    const unsure = Boolean(list.error);
-    const names = unsure ? [] : Object.values(list).map(item => String(item?.file_name ?? '').replace(/\.jsonl$/, ''));
-    const isThere = async (fileName) => {
-        const response = await fetch('/api/chats/get', { method: 'POST', headers, body: JSON.stringify({ ch_name: character.name, file_name: fileName, avatar_url: character.avatar }) });
-        if (!response.ok) {
-            throw new Error(`Checking failed: ${response.status}`);
-        }
-        const lines = await response.json();
-        return Array.isArray(lines) && lines.length > 0;
-    };
-    // Compared without case: a file system may take two such names as one file
-    const taken = new Set(names.map(name => name.toLowerCase()));
     const saved = [];
     let failed = unread;
     for (const { name, text } of chats) {
@@ -259,11 +251,7 @@ export async function importChatFiles(picked, character = openCharacter()) {
                 throw new Error('Empty chat');
             }
             const base = safeName(name.replace(/\.jsonl$/i, ''));
-            let fileName = base;
-            for (let n = 2; taken.has(fileName.toLowerCase()) || (unsure && await isThere(fileName)); n++) {
-                taken.add(fileName.toLowerCase());
-                fileName = `${base} (${n})`;
-            }
+            const fileName = await names.free(base);
             // Beside a chat of the same name (most likely the one it was exported from): a mark of
             // its own, as ST gives a branch, so the two aren't taken for one chat
             if (fileName !== base && lines[0].chat_metadata?.integrity && typeof context.uuidv4 === 'function') {
@@ -273,7 +261,7 @@ export async function importChatFiles(picked, character = openCharacter()) {
             if (!response.ok) {
                 throw new Error(`Saving failed: ${response.status}`);
             }
-            taken.add(fileName.toLowerCase());
+            names.take(fileName);
             saved.push(fileName);
         } catch (error) {
             console.error(`[${TITLE}] Importing ${name} failed`, error);

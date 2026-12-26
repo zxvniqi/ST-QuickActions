@@ -5,7 +5,7 @@
     "js": "index.js",
     "css": "style.css",
     "author": "zxvniqi",
-    "version": "2.4.89",
+    "version": "2.4.90",
     "homePage": "https://github.com/zxvniqi/ST-QuickActions",
     "auto_update": true,
     "cache_files": [
@@ -99,6 +99,7 @@
         "save-guard.js",
         "char-list-tools.js",
         "chat-export.js",
+        "chat-manage.js",
         "chat-name.js",
         "chat-new-name.js",
         "chat-replace.js",

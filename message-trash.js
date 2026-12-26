@@ -1051,6 +1051,14 @@ function onRenamed({ avatarId, groupId, oldFileName, newFileName } = {}) {
     moveTrash(oldKey, newKey, { kind, owner, chat: stripExtension(newFileName) });
 }
 
+/** A chat moved to another character takes its trash along. */
+export function moveChatTrash(avatar, name, toAvatar, newName) {
+    const oldKey = `c:${avatar}:${name}`;
+    if (isOn('messageTrash') || getSettings().trashIndex?.[oldKey]) {
+        moveTrash(oldKey, `c:${toAvatar}:${newName}`, { kind: 'c', owner: toAvatar, chat: newName });
+    }
+}
+
 /** A chat's trash moved into the file of another key (written first, the old one goes after). */
 function moveTrash(oldKey, newKey, entry) {
     queued(async () => {
