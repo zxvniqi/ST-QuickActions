@@ -4352,6 +4352,8 @@ body.stqa_swipe_list_on #chat .stqa_footer_count {
 }
 
 .stqa_backup_head h3 {
+    flex: 1;
+    min-width: 0;
     margin: 0;
     text-align: left;
     overflow: hidden;
@@ -9941,4 +9943,11 @@ body.stqa_range_mode #dialogue_del_mes .menu_button {
     text-overflow: ellipsis;
     font-weight: normal;
     opacity: 0.6;
+}
+
+/* The icon alone (read all backups anew): no gap beside it, as tall as the one with words */
+.stqa_backup_head .menu_button:has(.fa-rotate) {
+    gap: 0;
+    align-self: stretch;
+    align-items: center;
 }

@@ -4,6 +4,7 @@
 // it is from; restoring makes a new chat (the open one untouched), as ST's own restore does.
 import { MODULE, isOn } from './settings.js';
 import { screenText } from './util.js';
+import { isOwn, storedBackups, readBackups, freshBackups, forgetBackup, isDeletedHere } from './backup-list.js';
 // Whole modules, not names: one ST renames leaves the rest of this extension loading
 import * as script from '../../../../script.js';
 import * as groupChats from '../../../group-chats.js';
@@ -60,27 +61,36 @@ function sha256(text) {
     return h.map(value => (value >>> 0).toString(16).padStart(8, '0')).join('');
 }
 
-/** How ST names the backups of a card (its avatar file without .png) or of a group (its id). */
+/** How ST names the backups of a card (its avatar file without .png) or of a group's chat (that chat's id). */
 function backupKey(name) {
     const sanitized = name.replace(/[/?<>\\:*|"\u0000-\u001f\u0080-\u009f]/g, '').replace(/[. ]+$/, '').replace(/[^a-z0-9]/gi, '_').toLowerCase();
     return /[^\x20-\x7E]/.test(name) ? `${sanitized}_${sha256(name).slice(0, 8)}` : sanitized;
 }
 
+const cardStart = avatar => `chat_${backupKey(avatar.replace(/\.png$/, ''))}_`;
+const groupStarts = group => [...new Set([...(group?.chats ?? []), group?.chat_id].filter(Boolean).map(id => `chat_${backupKey(String(id))}_`))];
+
+/** How the backups of a chat just saved are named ('c|avatar|chat' or 'g|chat id', see save-guard.js). */
+export function backupStart(key) {
+    const [kind, id] = key.split('|');
+    return kind === 'g' ? `chat_${backupKey(id)}_` : cardStart(id);
+}
+
 /**
- * The open character (or group), or the one given: its name, the start of its backup file
- * names, and (given) the character.
+ * The open character (or group), or the one given: its name, the starts of its backup file
+ * names (a group's: one for each of its chats), and when its chats were last written.
  */
 function owner(character = null) {
     const context = SillyTavern.getContext();
     if (character?.avatar) {
-        return { name: character.name, prefix: `chat_${backupKey(character.avatar.replace(/\.png$/, ''))}_`, character };
+        return { name: character.name, prefix: [cardStart(character.avatar)], written: character.date_last_chat };
     }
     if (context.groupId) {
         const group = context.groups?.find(item => String(item.id) === String(context.groupId));
-        return { name: group?.name ?? '그룹', prefix: `chat_${backupKey(String(context.groupId))}_` };
+        return { name: group?.name ?? '그룹', prefix: groupStarts(group), written: group?.date_last_chat };
     }
     const open = context.characters[context.characterId];
-    return open?.avatar ? { name: open.name, prefix: `chat_${backupKey(open.avatar.replace(/\.png$/, ''))}_` } : null;
+    return open?.avatar ? { name: open.name, prefix: [cardStart(open.avatar)], written: open.date_last_chat } : null;
 }
 
 /** Backup file name start -> whose backups they are, for every character and group. */
@@ -88,10 +98,10 @@ function ownerNames() {
     const context = SillyTavern.getContext();
     const names = new Map();
     for (const character of context.characters) {
-        character?.avatar && names.set(`chat_${backupKey(character.avatar.replace(/\.png$/, ''))}_`, character.name);
+        character?.avatar && names.set(cardStart(character.avatar), character.name);
     }
     for (const group of context.groups ?? []) {
-        names.set(`chat_${backupKey(String(group.id))}_`, group.name);
+        groupStarts(group).forEach(start => names.set(start, group.name));
     }
     return names;
 }
@@ -102,8 +112,14 @@ function ownerOf(file, names) {
     return names.get(start) ?? '';
 }
 
-const isOwn = (file, prefix) => Boolean(prefix) && file.startsWith(prefix) && /^\d{8}-\d{6}\.jsonl$/.test(file.slice(prefix.length));
-const stamp = file => file.match(/(\d{8}-\d{6})\.jsonl$/)?.[1] ?? '';
+/** Everyone's chats: how their backups' names start, and when they were last written. */
+function everyone() {
+    const context = SillyTavern.getContext();
+    return [
+        ...context.characters.filter(character => character?.avatar).map(character => [[cardStart(character.avatar)], character.date_last_chat]),
+        ...(context.groups ?? []).map(group => [groupStarts(group), group.date_last_chat]),
+    ];
+}
 
 /** "20261107-102011" in a backup file name, as a readable time. */
 function timeOf(file) {
@@ -173,47 +189,6 @@ async function restoreBackup(file, character = null, { showList = false, groupId
     return result;
 }
 
-// ST reads every backup file whole to list them (minutes, with thousands on a phone), so the list
-// is remembered on this device: shown at once the next time, while it is read again
-const LIST_KEY = 'stqa_backup_list';
-// Deleted here: not in the list, whatever an earlier reading of it says
-const deletedHere = new Set();
-let reading = null;
-
-/** The list as last read, or null. */
-function storedBackups() {
-    try {
-        const stored = JSON.parse(localStorage.getItem(LIST_KEY));
-        return Array.isArray(stored) ? stored.map(([file_name, chat_items, file_size]) => ({ file_name, chat_items, file_size })) : null;
-    } catch {
-        return null;
-    }
-}
-
-function storeBackups(backups) {
-    try {
-        localStorage.setItem(LIST_KEY, JSON.stringify(backups.map(backup => [backup.file_name, backup.chat_items, backup.file_size])));
-    } catch {
-        // Only slower next time
-    }
-}
-
-/** The list read from the server, newest first (one reading at a time, also after its window is closed). */
-function readBackups() {
-    reading ??= (async () => {
-        const response = await fetch('/api/backups/chat/get', { method: 'POST', headers: SillyTavern.getContext().getRequestHeaders() });
-        if (!response.ok) {
-            throw new Error(`HTTP ${response.status}`);
-        }
-        const backups = (await response.json())
-            .filter(backup => !deletedHere.has(backup.file_name))
-            .sort((a, b) => stamp(b.file_name).localeCompare(stamp(a.file_name)));
-        storeBackups(backups);
-        return backups;
-    })().finally(() => (reading = null));
-    return reading;
-}
-
 async function deleteBackup(file) {
     const response = await fetch('/api/backups/chat/delete', {
         method: 'POST',
@@ -225,9 +200,7 @@ async function deleteBackup(file) {
         toastr.error('백업을 지우지 못했습니다.', TITLE);
         return false;
     }
-    deletedHere.add(file);
-    const stored = storedBackups();
-    stored && storeBackups(stored.filter(backup => backup.file_name !== file));
+    forgetBackup(file);
     return true;
 }
 
@@ -534,14 +507,11 @@ async function showBackups(character) {
     const popup = new Popup(content, POPUP_TYPE.TEXT, '', { okButton: '닫기' });
     let closed = false;
     const shown = popup.show().finally(() => (closed = true));
-    // (A reading begun by an earlier window lacks the backups made since: read again after it)
-    const earlier = storedBackups() && reading;
-    const read = earlier ? earlier.catch(() => []).then(list => (closed ? list : readBackups())) : readBackups();
     // The last list known, shown at once; the first time ever, it is waited for
     let backups = storedBackups();
-    let checking = Boolean(backups);
+    let checking = false;
     try {
-        backups ??= await read;
+        backups ??= await readBackups();
     } catch (error) {
         console.error(`[${MODULE}] Backups failed`, error);
         if (!closed) {
@@ -573,9 +543,9 @@ async function showBackups(character) {
                 return { names: await restoreBackup(file, target, restoreOptions), own: true };
             }
             const prefix = file.replace(/\d{8}-\d{6}\.jsonl$/, '');
-            const other = context.characters.find(item => item?.avatar && `chat_${backupKey(item.avatar.replace(/\.png$/, ''))}_` === prefix);
+            const other = context.characters.find(item => item?.avatar && cardStart(item.avatar) === prefix);
             if (!other) {
-                const group = (context.groups ?? []).some(item => `chat_${backupKey(String(item.id))}_` === prefix);
+                const group = (context.groups ?? []).some(item => groupStarts(item).includes(prefix));
                 toastr.warning(group ? '그룹 백업은 그 그룹을 열고 불러와 주세요.' : '어떤 캐릭터의 백업인지 확인할 수 없어 불러오지 않았습니다.', TITLE);
                 return null;
             }
@@ -595,10 +565,14 @@ async function showBackups(character) {
         if (who) {
             const toggle = button(showAll ? 'fa-user' : 'fa-users', showAll ? '현재 캐릭터' : '전체', () => {
                 showAll = !showAll;
-                render();
+                checking ? render() : check();
             });
             content.querySelector('.stqa_backup_head').append(toggle);
         }
+        // Everything read anew from the server (slow: it is only needed when something is missing)
+        const again = button('fa-rotate', '', () => checking || check(true));
+        again.title = '백업 전체 다시 읽기 (오래 걸림)';
+        content.querySelector('.stqa_backup_head').append(again);
         // In the full list each backup says whose it is
         names ??= showAll ? ownerNames() : null;
         const list = content.querySelector('.stqa_trash_items');
@@ -688,14 +662,20 @@ async function showBackups(character) {
         }
     };
 
-    render();
-    if (checking) {
-        read.then((fresh) => {
-            const names = list => list.map(backup => backup.file_name).join();
-            const news = names(fresh) !== names(backups);
-            backups = fresh.filter(backup => !deletedHere.has(backup.file_name));
+    /** The list brought up to date: what was made since (quick), or `whole`, all of it read anew. */
+    const check = (whole = false) => {
+        checking = true;
+        render();
+        const namesOf = list => list.map(backup => backup.file_name).join();
+        const take = (list) => {
+            const fresh = list.filter(backup => !isDeletedHere(backup.file_name));
+            const news = namesOf(fresh) !== namesOf(backups);
+            backups = fresh;
             return news;
-        }, (error) => {
+        };
+        const chats = showAll ? everyone() : [[who.prefix, who.written]];
+        const read = whole ? readBackups() : freshBackups(chats, list => take(list) && !closed && render());
+        read.then(take, (error) => {
             console.error(`[${MODULE}] Backups failed`, error);
             closed || toastr.warning('최신 백업을 확인할 수 없어 이전 목록을 표시합니다.', TITLE);
             return false;
@@ -707,7 +687,8 @@ async function showBackups(character) {
             // (Nothing new: only the line goes, the cards stay as they are)
             !news && content.querySelector('.stqa_backup_card') ? content.querySelector('.stqa_backup_checking')?.remove() : render();
         });
-    }
+    };
+    check();
     await shown;
     // Chat names still being read for the closed window: no more downloads for it
     content.querySelectorAll('.stqa_backup_card').forEach(card => (card.dataset.stqaGone = '1'));
