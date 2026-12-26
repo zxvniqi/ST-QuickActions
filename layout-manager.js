@@ -249,6 +249,112 @@ function getLayout(selector) {
     };
 }
 
+/* ---------- the message menu's "…", as chosen here ----------
+ * '' as the theme has it | 'fold' behind "…", but for the buttons in `out` | 'open' all of them shown.
+ * Chosen, it goes before the theme: the box is flattened into the row, "…" opens the row by a class
+ * of this extension's (not ST's or the theme's), and buttons only the theme hides are shown. */
+const UNFOLDED_CLASS = 'stqa_mes_unfolded';
+const HINT_KEY = 'extraMesButtonsHint';
+
+/** Which way it is, and (folded) the buttons left out in the row: to start with, those ST has there. */
+export function messageFolding() {
+    const saved = getSettings().layout[MESSAGE_ROW];
+    return {
+        fold: ['fold', 'open'].includes(saved?.fold) ? saved.fold : '',
+        out: Array.isArray(saved?.out) ? unique(saved.out.map(sameSpotKey)) : naturalOut(),
+    };
+}
+
+function naturalOut() {
+    const row = recentRows(1)[0] ?? document.querySelector(`#message_template ${MESSAGE_ROW}`);
+    return unique([...row?.children ?? []].map(element => keyOf(element, true)).filter(key => key && key !== NESTED_BOX && key !== HINT_KEY));
+}
+
+// When ST itself shows its buttons (what hides one then is the theme): [the page, the message]
+const SHOWN_WHEN = Object.freeze({
+    mes_translate: ['body.translate', ''],
+    sd_message_gen: ['body.sd', ''],
+    mes_narrate: ['body.tts', ':not([is_system="true"])'],
+    mes_hide: ['', ':not([is_system="true"])'],
+    mes_unhide: ['', '[is_system="true"]'],
+    mes_create_bookmark: ['', '[bookmark_link=""]'],
+    mes_create_branch: ['', ''],
+    mes_embed: ['', ''],
+    mes_copy: ['', ''],
+    mes_edit: ['', ''],
+});
+
+/** Rules showing the buttons only the theme (or a reading mode with a "…" of its own) hides. */
+function shownRules(hidden) {
+    const rules = new Set();
+    const show = (page, message, name) => rules.add([``, `.${NESTED_BOX} > `]
+        .map(box => `${page} #chat#chat .mes:not(.translation-editing)${message} ${MESSAGE_ROW} > ${box}${name}`).join(', ') + ' { display: block !important; }');
+    const buttons = recentRows(RECENT_MESSAGES).flatMap(row => rowButtons(row)).filter((element) => {
+        const key = keyOf(element, true);
+        return key && key !== HINT_KEY && !hidden.includes(key);
+    });
+    withoutOwnRules(() => {
+        const unseen = buttons.filter(element => !isDisplayed(element));
+        const others = [];
+        for (const element of unseen) {
+            const name = buttonClassOf(element);
+            const when = SHOWN_WHEN[name];
+            if (!when) {
+                others.push(element);
+            } else if ((!when[0] || document.body.matches(when[0])) && element.closest(`.mes${when[1]}`)) {
+                show(...when, `.${name}`);
+            }
+        }
+        // Another extension's button: hidden by the menu being folded, or for a reason of its own?
+        const root = document.documentElement;
+        const boxes = unique(others.map(element => element.closest(`.${NESTED_BOX}`))).filter(box => box && !box.classList.contains('visible'));
+        const reading = root.classList.contains('qn-actions-fold');
+        if (others.length && (reading || boxes.length)) {
+            reading && root.classList.remove('qn-actions-fold');
+            boxes.forEach(box => box.classList.add('visible'));
+            others.filter(isDisplayed).forEach(element => show('', '', `.${CSS.escape(buttonClassOf(element))}:not([style*="display: none"])`));
+            boxes.forEach(box => box.classList.remove('visible'));
+            reading && root.classList.add('qn-actions-fold');
+        }
+    });
+    return [...rules];
+}
+
+function foldingRules(fold, out, hidden) {
+    const row = `#chat#chat .mes ${MESSAGE_ROW}`;
+    const rules = [
+        `${row} > .${NESTED_BOX} { display: contents !important; }`,
+        `${row} > .${HINT_KEY} { display: ${fold === 'fold' ? 'block' : 'none'} !important; visibility: visible !important; }`,
+        ...shownRules(hidden),
+    ];
+    // (Many buttons in the row: on to a second line, not out of the message)
+    rules.push(`${row}${fold === 'fold' ? `.${UNFOLDED_CLASS}` : ''} { flex-wrap: wrap !important; height: auto !important; max-height: none !important; overflow: visible !important; }`);
+    if (fold === 'fold') {
+        const stay = [NESTED_BOX, HINT_KEY, ...out.flatMap(spotMembers)].map(key => `.${CSS.escape(key)}`).join(', ');
+        const folded = `#chat#chat#chat .mes ${MESSAGE_ROW}:not(.${UNFOLDED_CLASS})`;
+        rules.push(`${folded} > :not(${stay}), ${folded} > .${NESTED_BOX} > :not(${stay}) { display: none !important; }`);
+        rules.push(`${row}.${UNFOLDED_CLASS} > .${HINT_KEY} { opacity: 1 !important; }`);
+    }
+    return rules;
+}
+
+/** "…" tapped: its row opens or closes; a tap elsewhere closes it. (Before ST and the theme hear of it.) */
+function watchFoldTaps() {
+    window.addEventListener('click', (event) => {
+        if (!isOn('layoutManager') || messageFolding().fold !== 'fold') {
+            return;
+        }
+        const hint = event.target.closest?.(`#chat .${HINT_KEY}`);
+        const row = event.target.closest?.(`#chat ${MESSAGE_ROW}`);
+        document.querySelectorAll(`#chat .${UNFOLDED_CLASS}`).forEach(open => open !== row && open.classList.remove(UNFOLDED_CLASS));
+        if (hint && row) {
+            event.stopPropagation();
+            event.preventDefault();
+            row.classList.toggle(UNFOLDED_CLASS);
+        }
+    }, true);
+}
+
 /**
  * Full arrangement of a container: the saved items fill the slots that saved items naturally
  * occupy, so items that weren't in the list (invisible ones, the "…" box, items added later)
@@ -805,8 +911,12 @@ function detectInlineBox() {
     if (!box) {
         return;
     }
+    if (messageFolding().fold) {
+        nestedBoxInline = true;
+        return;
+    }
     withoutOwnRules(() => {
-        const hint = row.querySelector(':scope > .extraMesButtonsHint');
+        const hint = row.querySelector(`:scope > .${HINT_KEY}`);
         nestedBoxInline = getComputedStyle(box).display !== 'none' && (!hint || getComputedStyle(hint).display === 'none');
     });
 }
@@ -828,8 +938,9 @@ function applyMessageStyles({ force = false } = {}) {
         messageRuleCache.clear();
     }
     const natural = naturalMessageKeys();
+    const { fold, out } = messageFolding();
     // The theme, and ST's "expand message actions", decide whether the "…" box shows inline
-    const signature = JSON.stringify([natural, order, hidden, document.getElementById('themes')?.value, expandedActions()]);
+    const signature = JSON.stringify([natural, order, hidden, fold, fold && out, document.getElementById('themes')?.value, expandedActions()]);
     if (messageRuleCache.has(signature)) {
         const cached = messageRuleCache.get(signature);
         if (cached !== messageRules) {
@@ -862,7 +973,7 @@ function applyMessageStyles({ force = false } = {}) {
         }
         full.forEach((key, index) => rules.push(`${selectorFor(key)} { order: ${early.get(key) ?? index * 2} !important; }`));
         // Folded behind "…": the box stays where "…" is (not after the edit button)
-        const hintAt = full.indexOf('extraMesButtonsHint');
+        const hintAt = full.indexOf(HINT_KEY);
         if (!nestedBoxInline && hintAt !== -1) {
             rules.push(`#chat .mes ${MESSAGE_ROW} > .${NESTED_BOX} { order: ${hintAt * 2} !important; }`);
         }
@@ -872,6 +983,7 @@ function applyMessageStyles({ force = false } = {}) {
             rules.push(`${selectorFor(key)} { display: none !important; }`);
         }
     }
+    fold && rules.push(...foldingRules(fold, out, hidden));
     messageRules = rules.join('\n');
     // A chat opened later may first be drawn without its "…" box: it is measured again then
     if (document.querySelector(`#chat .mes ${MESSAGE_ROW} > .${NESTED_BOX}`)) {
@@ -910,12 +1022,14 @@ function watchRenderedMessages() {
 /**
  * Items of a container for the settings window, in their displayed order, or in the page's
  * own order with `natural` (used for "reset").
- * @returns {{ key: string, label: string, icon: string, hidden: boolean, locked: boolean }[]}
+ * @returns {{ key: string, label: string, icon: string, hidden: boolean, locked: boolean, out?: boolean }[]}
  */
 export function listItems(selector, { natural = false } = {}) {
     const { hidden, order } = getLayout(selector);
+    const perMessage = findContainer(selector)?.perMessage;
+    const out = !perMessage ? null : natural ? naturalOut() : messageFolding().out;
     let entries;
-    if (findContainer(selector)?.perMessage) {
+    if (perMessage) {
         // The same order the stylesheet gives the messages (applyMessageStyles)
         const naturalKeys = naturalMessageKeys();
         const full = arrange(order, naturalKeys);
@@ -971,6 +1085,8 @@ export function listItems(selector, { natural = false } = {}) {
             icon: iconOf(element),
             hidden: !natural && hidden.includes(key),
             locked: lockedKeys.has(key),
+            // (The message menu's: left out in the row when the others are folded behind "…")
+            ...(out && key !== HINT_KEY && { out: out.includes(key) }),
         }));
 }
 
@@ -1061,7 +1177,8 @@ async function loadLayoutFile() {
     }
 }
 
-export function saveLayout(selector, { order, hidden, listed = order }) {
+/** `fold` and `out`: the message menu's (see messageFolding). */
+export function saveLayout(selector, { order, hidden, listed = order, fold = '', out = [] }) {
     const natural = listItems(selector, { natural: true }).map(item => item.key);
     // (A side of the input bar: its order is left out only when the markup's and the shown one are
     // the same, as either may be what an order left out comes to)
@@ -1073,7 +1190,14 @@ export function saveLayout(selector, { order, hidden, listed = order }) {
     // `listed`: every item the window showed (for sides items can move between, both sides'),
     // so one that went to the other side is that side's to hide.
     const kept = getLayout(selector).hidden.filter(key => !listed.includes(key));
+    // (Which stay out is kept with the theme's way chosen too, for when they are folded again)
+    const picked = fold || getSettings().layout[selector]?.out;
+    const outBefore = picked ? messageFolding().out.filter(key => !listed.includes(key)) : [];
     getSettings().layout[selector] = { order: unchanged ? [] : [...order], hidden: unique([...hidden, ...kept]).filter(key => !lockedKeys.has(key)) };
+    if (picked) {
+        // (Buttons not on the page now stay where they were put)
+        Object.assign(getSettings().layout[selector], { fold, out: unique([...out, ...outBefore]) });
+    }
     storeLayoutFile();
     findContainer(selector)?.perMessage ? applyMessageStyles({ force: true }) : applyContainer(selector);
 }
@@ -1122,6 +1246,7 @@ export function initLayoutManager() {
     applyMessageStyles();
     watchRenderedMessages();
     watchFolding();
+    watchFoldTaps();
     // The arrangement another device (or this one, before) saved last
     loadLayoutFile();
     document.addEventListener('visibilitychange', () => {

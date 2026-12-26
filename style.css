@@ -1068,6 +1068,30 @@ body.stqa_prompt_tapmove_on #completion_prompt_manager_list .drag-handle::after 
     cursor: pointer;
 }
 
+/* The message menu's: out in the row, or behind "…" */
+.stqa_layout_fold {
+    margin-bottom: 10px;
+}
+
+.stqa_layout_side {
+    flex: none;
+    min-width: 34px;
+    padding: 4px 6px;
+    box-sizing: border-box;
+    border-radius: 7px;
+    background: color-mix(in srgb, var(--SmartThemeBodyColor) 9%, transparent);
+    font-size: 0.85em;
+    line-height: 1.3;
+    text-align: center;
+    cursor: pointer;
+}
+
+.stqa_layout_side.stqa_active {
+    background: color-mix(in srgb, var(--stqa-accent, var(--SmartThemeQuoteColor)) 24%, transparent);
+    color: var(--stqa-accent, var(--SmartThemeQuoteColor));
+    font-weight: 600;
+}
+
 .stqa_layout_eye.stqa_locked {
     cursor: default;
     opacity: 0.4;
@@ -9458,6 +9482,16 @@ dialog.popup.stqa_ed_dialog {
 .stqa_qk_list .stqa_qk_field {
     flex: 1;
     margin: 4px 0;
+}
+
+/* A kept text open to be changed: ✓ where its bin was */
+.stqa_qk_done,
+.stqa_qk_open > :is(.stqa_qk_icon, .stqa_qk_of):not(.stqa_qk_done) {
+    display: none;
+}
+
+.stqa_qk_open > .stqa_qk_done {
+    display: grid;
 }
 
 .stqa_qk_sure {

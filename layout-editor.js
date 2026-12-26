@@ -1,6 +1,6 @@
 // Settings window for hiding / reordering wand menu items, input bar buttons and extension panels.
 // Changes are kept as a draft and only applied when the user presses 저장 (save).
-import { LAYOUT_AREAS, listItems, saveLayout } from './layout-manager.js';
+import { LAYOUT_AREAS, listItems, messageFolding, saveLayout } from './layout-manager.js';
 import { paintPalette } from './settings.js';
 
 const FALLBACK_ICON = 'fa-solid fa-puzzle-piece';
@@ -8,6 +8,8 @@ const AUTO_SCROLL_EDGE = 40;
 const AUTO_SCROLL_STEP = 10;
 // How far a finger may move on ≡ and it still counts as a tap (picking the row to move)
 const TAP_SLOP = 8;
+// The message menu's buttons: as the theme has them, behind "…" (but for the ones picked), or all shown
+const FOLDINGS = Object.freeze([['', '테마대로'], ['fold', '묶기'], ['open', '모두 펼치기']]);
 
 /** Draft per container selector: items in order, with their hidden flag. */
 function createDrafts() {
@@ -20,7 +22,8 @@ function createDrafts() {
     return drafts;
 }
 
-function renderList(listElement, items) {
+/** `picking`: rows say whether they stay out when the others are folded (the message menu's). */
+function renderList(listElement, items, picking = false) {
     const fragment = document.createDocumentFragment();
     for (const item of items) {
         const row = document.createElement('div');
@@ -35,6 +38,16 @@ function renderList(listElement, items) {
         row.querySelector('.stqa_layout_icon').className = `stqa_layout_icon ${item.icon || FALLBACK_ICON}`;
         row.querySelector('.stqa_layout_label').textContent = item.label;
         const eye = row.querySelector('.stqa_layout_eye');
+        if (picking && !item.hidden && item.out !== undefined) {
+            const side = document.createElement('div');
+            side.className = `stqa_layout_side interactable${item.out ? ' stqa_active' : ''}`;
+            side.tabIndex = 0;
+            side.setAttribute('role', 'button');
+            side.setAttribute('aria-pressed', String(item.out));
+            side.textContent = item.out ? '밖' : '···';
+            side.title = item.out ? '밖에 보임 (눌러서 ··· 안으로)' : '··· 안에 있음 (눌러서 밖으로)';
+            eye.before(side);
+        }
         if (item.locked) {
             eye.className = 'stqa_layout_eye stqa_locked fa-solid fa-lock';
             eye.title = '숨길 수 없는 항목';
@@ -203,16 +216,41 @@ export function enableDragging(listElement, onReorder, lists = () => [listElemen
  * One container's list. `area` given (its items can change sides): rows can be dragged into the
  * other side's list too, and both drafts are read back from the lists after a drag.
  */
-function buildGroup(selector, label, drafts, area = null) {
+function buildGroup(selector, label, drafts, area = null, folding = null) {
     const group = document.createElement('div');
     group.className = 'stqa_layout_group';
     group.dataset.selector = selector;
     group.innerHTML = `${label ? `<div class="stqa_layout_group_title">${label}</div>` : ''}<div class="stqa_layout_list"></div>`;
     const list = group.querySelector('.stqa_layout_list');
-    const render = () => renderList(list, drafts.get(selector));
+    const render = () => renderList(list, drafts.get(selector), folding?.fold === 'fold');
     render();
+    if (folding) {
+        const choice = document.createElement('div');
+        choice.className = 'stqa_tabs stqa_layout_fold';
+        choice.append(...FOLDINGS.map(([fold, name]) => {
+            const tab = document.createElement('div');
+            tab.className = `stqa_tab interactable${fold === folding.fold ? ' stqa_tab_active' : ''}`;
+            tab.tabIndex = 0;
+            tab.setAttribute('role', 'button');
+            tab.textContent = name;
+            tab.addEventListener('click', () => {
+                folding.fold = fold;
+                [...choice.children].forEach(other => other.classList.toggle('stqa_tab_active', other === tab));
+                render();
+            });
+            return tab;
+        }));
+        list.before(choice);
+    }
 
     list.addEventListener('click', (event) => {
+        const side = event.target.closest('.stqa_layout_side');
+        if (side) {
+            const item = drafts.get(selector).find(entry => entry.key === side.closest('.stqa_layout_row').dataset.key);
+            item.out = !item.out;
+            render();
+            return;
+        }
         const eye = event.target.closest('.stqa_layout_eye');
         if (!eye || eye.classList.contains('stqa_locked')) {
             return;
@@ -243,9 +281,11 @@ function buildGroup(selector, label, drafts, area = null) {
 export async function openLayoutEditor() {
     const { Popup, POPUP_TYPE, POPUP_RESULT } = SillyTavern.getContext();
     const drafts = createDrafts();
+    const folding = { fold: messageFolding().fold };
+    const isMessages = selector => LAYOUT_AREAS.some(area => area.containers.some(container => container.selector === selector && container.perMessage));
     // How each list was when the window opened: only areas changed here are saved (the others
     // keep what is saved, which may be newer than what this page knows)
-    const shapeOf = selector => JSON.stringify(drafts.get(selector).map(item => [item.key, Boolean(item.hidden)]));
+    const shapeOf = selector => JSON.stringify([isMessages(selector) && folding.fold, drafts.get(selector).map(item => [item.key, Boolean(item.hidden), item.out])]);
     const opened = new Map([...drafts.keys()].map(selector => [selector, shapeOf(selector)]));
 
     const root = document.createElement('div');
@@ -270,7 +310,7 @@ export async function openLayoutEditor() {
             tab.classList.toggle('stqa_tab_active', tab.dataset.title === area.title);
         }
         const sides = area.crossMove || area.domMove;
-        body.replaceChildren(...area.containers.map(({ selector, label }) => buildGroup(selector, label, drafts, sides ? area : null)));
+        body.replaceChildren(...area.containers.map(({ selector, label }) => buildGroup(selector, label, drafts, sides ? area : null, isMessages(selector) ? folding : null)));
         if (sides) {
             const hint = document.createElement('div');
             hint.className = 'stqa_hint';
@@ -291,6 +331,7 @@ export async function openLayoutEditor() {
     root.querySelector('.stqa_layout_reset').addEventListener('click', () => {
         for (const { selector } of activeArea.containers) {
             drafts.set(selector, listItems(selector, { natural: true }));
+            isMessages(selector) && (folding.fold = '');
         }
         showArea(activeArea);
     });
@@ -315,6 +356,7 @@ export async function openLayoutEditor() {
             order: items.map(item => item.key),
             hidden: items.filter(item => item.hidden).map(item => item.key),
             listed: area.crossMove || area.domMove ? area.containers.flatMap(container => drafts.get(container.selector).map(item => item.key)) : items.map(item => item.key),
+            ...(isMessages(selector) && { fold: folding.fold, out: items.filter(item => item.out).map(item => item.key) }),
         });
     }
     SillyTavern.getContext().saveSettingsDebounced();

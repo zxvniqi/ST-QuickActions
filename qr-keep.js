@@ -74,6 +74,8 @@ export function addKeeper(input, tools = null) {
     // What is written for a new text, kept while the list is drawn anew
     let fresh = '';
     let shown = '';
+    // Closes the kept text open to be changed
+    let closeBox = null;
 
     const written = () => input.value.trim();
     const add = (text, folder) => items.some(item => item.text === text) || items.unshift({ text, folder });
@@ -189,6 +191,7 @@ export function addKeeper(input, tools = null) {
     };
 
     const drawEdit = () => {
+        closeBox = null;
         edit.hidden = mode !== 'edit';
         edit.replaceChildren();
         if (edit.hidden) {
@@ -262,12 +265,26 @@ export function addKeeper(input, tools = null) {
                         saveSettings();
                     }
                 });
-                box.addEventListener('blur', () => {
-                    if (box.isConnected) {
-                        text.firstElementChild.textContent = item.text;
-                        box.replaceWith(text);
+                const close = () => {
+                    if (closeBox !== close) {
+                        return;
+                    }
+                    closeBox = null;
+                    row.classList.remove('stqa_qk_open');
+                    text.firstElementChild.textContent = item.text;
+                    box.replaceWith(text);
+                };
+                closeBox = close;
+                box.addEventListener('blur', close);
+                box.addEventListener('keydown', (event) => {
+                    // (Escape closes the text, not the window)
+                    if (event.key === 'Escape') {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        close();
                     }
                 });
+                row.classList.add('stqa_qk_open');
                 text.replaceWith(box);
                 fit(box);
                 box.focus();
@@ -290,7 +307,9 @@ export function addKeeper(input, tools = null) {
                 moving = null;
                 saveSettings();
                 draw();
-            }, { icon: 'fa-solid fa-trash-can', title: '삭제' }));
+            }, { icon: 'fa-solid fa-trash-can', title: '삭제' }),
+            // In the bin's place while the text is open: done (any tap outside the text closes it, see below)
+            button('stqa_qk_icon stqa_qk_done stqa_active', () => {}, { icon: 'fa-solid fa-check', title: '다 고침' }));
             return row;
         }));
         edit.append(list);
@@ -350,6 +369,8 @@ export function addKeeper(input, tools = null) {
     // A tap on the line leaves the box being typed in as it is (the phone's keyboard neither shuts nor opens)
     root.addEventListener('mousedown', event => event.target.closest('.stqa_qk_field') || event.preventDefault());
     keepButton.addEventListener('mousedown', event => event.preventDefault());
+    // A tap anywhere but in the open text closes it, and then does what it does
+    root.addEventListener('click', event => event.target.closest('.stqa_qk_field') || closeBox?.(), true);
     input.addEventListener('input', () => {
         typed = true;
         mode === 'edit' || draw();
