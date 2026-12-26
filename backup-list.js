@@ -51,7 +51,7 @@ export function storedBackups() {
 
 const storeBackups = backups => write(LIST_KEY, backups.map(backup => [backup.file_name, backup.chat_items, backup.file_size]));
 
-/** The saves noted: { read: when the whole list was last read, owners: { name start: { last, runs: [[from, to, messages]] } } }. */
+/** The saves noted: { read: when the whole list was last read, owners: { name start: { last, runs: [[from, to, [[second, messages]]]] } } }. */
 function notedSaves() {
     const noted = read(SAVES_KEY);
     return noted?.owners ? noted : { read: 0, owners: {} };
@@ -71,9 +71,10 @@ export function noteSaved(start, messages, at) {
     // Saves close together are one stretch of seconds
     if (run && second - 1 <= run[1] + LATE_S) {
         run[1] = Math.max(run[1], second);
-        run[2] = messages;
+        // (Each number of messages from when it was saved)
+        run[2] = [...(Array.isArray(run[2]) ? run[2] : []), [second, messages]].filter((one, index, all) => one[1] !== all[index - 1]?.[1]).slice(-MOST_RUNS);
     } else {
-        own.runs.push([second - 1, second, messages]);
+        own.runs.push([second - 1, second, [[second, messages]]]);
     }
     own.runs = own.runs.slice(-MOST_RUNS);
     const owners = Object.keys(noted.owners);
@@ -131,9 +132,11 @@ async function catchUp(starts) {
         if (!starts.includes(start)) {
             continue;
         }
-        for (const [from, to, messages] of runs) {
+        for (const [from, to, counts] of runs) {
             for (let second = Math.min(to + LATE_S, now); second >= from; second--) {
                 const name = `${start}${nameTime(second)}.jsonl`;
+                // (The chat as last saved by then)
+                const messages = (Array.isArray(counts) ? counts.findLast(one => one[0] <= second) ?? counts[0] : null)?.[1];
                 asked.push({ name, messages, known: known.has(name) || deletedHere.has(name) });
             }
         }
