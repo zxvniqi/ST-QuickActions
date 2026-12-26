@@ -38,10 +38,19 @@ const TOUCH = () => window.matchMedia('(pointer: coarse)').matches;
 const highlights = () => (typeof Highlight === 'function' && CSS.highlights ? CSS.highlights : null);
 const wordOf = () => top?.querySelector('input').value.trim() ?? '';
 
-/** A message's text as read: the translation shown (if any) and the original, tags left out. */
-function searchableText(message) {
+// Marks that only change how words look: a phrase goes on across them
+const INLINE_TAGS = /<\/?(?:a|abbr|b|big|cite|code|del|em|font|i|ins|kbd|mark|q|s|small|span|strike|strong|sub|sup|u)(?:\s[^>]*)?>/gi;
+const MARKDOWN = /[*_~`]+/g;
+
+/**
+ * Whether a message's text as read has the words: the translation shown (if any) and the
+ * original, tags left out; also with the marks of italics, bold and the like left out.
+ */
+function hasWords(message, needle) {
     const shown = typeof message?.extra?.display_text === 'string' ? message.extra.display_text : '';
-    return `${shown}\n${message?.mes ?? ''}`.replace(/<[^>]*>/g, ' ').toLowerCase();
+    const text = `${shown}\n${message?.mes ?? ''}`;
+    const plain = one => one.replace(/<[^>]*>/g, ' ').toLowerCase();
+    return plain(text).includes(needle) || (/[*_~`<]/.test(text) && plain(text.replace(INLINE_TAGS, '').replace(MARKDOWN, '')).includes(needle));
 }
 
 /**
@@ -59,13 +68,19 @@ function shows(element) {
 }
 
 /**
- * Ranges of every place the word is in the message's shown text (within one text piece each).
+ * Ranges of every place the word is in the message's shown text. A place may go on across italics,
+ * bold and the like, but not from one line or paragraph into the next.
  * `once`: only the first one (to tell whether it shows at all).
  */
 function rangesIn(element, word, once = false) {
     const needle = word.toLowerCase();
     const ranges = [];
-    const walker = document.createTreeWalker(element.querySelector('.mes_text') ?? element, NodeFilter.SHOW_TEXT);
+    const root = element.querySelector('.mes_text') ?? element;
+    // (Most messages: not there at all, told without asking for any style)
+    if (!root.textContent.toLowerCase().includes(needle)) {
+        return ranges;
+    }
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
     // The message itself may be left undrawn by a chat virtualizer: its own visibility isn't asked
     const visible = new Map();
     const showsText = (node) => {
@@ -81,21 +96,51 @@ function rangesIn(element, word, once = false) {
         }
         return visible.get(holder);
     };
-    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-        if (!node.nodeValue.toLowerCase().includes(needle) || !showsText(node)) {
-            continue;
+    // The block an element's text runs in
+    const blocks = new Map();
+    const blockOf = (holder) => {
+        if (!blocks.has(holder)) {
+            blocks.set(holder, holder === root || !/^(inline|contents|ruby)/.test(getComputedStyle(holder).display) ? holder : blockOf(holder.parentElement));
         }
-        const text = node.nodeValue.toLowerCase();
+        return blocks.get(holder);
+    };
+    // The pieces of text running on in one line of words: [the text node, where it starts in `text`]
+    let pieces = [];
+    let text = '';
+    let block = null;
+    /** The places in the pieces so far; then on with none. */
+    const look = () => {
+        const placeAt = (at, end) => {
+            const index = pieces.findLastIndex(([, start]) => (end ? start < at : start <= at));
+            return [pieces[index][0], at - pieces[index][1]];
+        };
         for (let at = text.indexOf(needle); at !== -1; at = text.indexOf(needle, at + needle.length)) {
             const range = new Range();
-            range.setStart(node, at);
-            range.setEnd(node, at + needle.length);
+            range.setStart(...placeAt(at, false));
+            range.setEnd(...placeAt(at + needle.length, true));
             ranges.push(range);
             if (once) {
-                return ranges;
+                break;
             }
         }
+        pieces = [];
+        text = '';
+    };
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        if (node.nodeType === Node.ELEMENT_NODE) {
+            /^(BR|HR)$/.test(node.tagName) && look();
+        } else if (node.nodeValue && showsText(node)) {
+            const own = blockOf(node.parentElement);
+            own === block || look();
+            block = own;
+            pieces.push([node, text.length]);
+            text += node.nodeValue.toLowerCase();
+        }
+        if (once && ranges.length) {
+            return ranges;
+        }
     }
+    look();
     return ranges;
 }
 
@@ -113,7 +158,7 @@ function find(word) {
         drawn.has(id) || drawn.set(id, element);
     }
     for (let index = chat.length - 1; index >= 0; index--) {
-        if (!searchableText(chat[index]).includes(needle)) {
+        if (!hasWords(chat[index], needle)) {
             continue;
         }
         const element = drawn.get(String(index));

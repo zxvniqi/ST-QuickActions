@@ -2,7 +2,7 @@
 // messages": check boxes on the messages and the Delete / Cancel bar in place of the input. Tap
 // the first and the last message of a range; only the messages between them are picked (ST's own
 // takes everything below the picked message). ST's own bar is reused, so it looks the way the
-// theme draws it; for hiding, its button says 숨기기 while picking.
+// theme draws it; its button says how many are picked and what is done with them.
 import { MODULE, isOn } from './settings.js';
 import { atStartScreen } from './util.js';
 
@@ -12,7 +12,7 @@ const PICKED_CLASS = 'selected';
 const TITLE = '편의성 모음';
 
 const MODES = Object.freeze({
-    delete: { setting: 'rangeDelete', option: 'stqa_option_range_delete', icon: 'fa-eraser', label: '메시지 범위 삭제', command: 'cut' },
+    delete: { setting: 'rangeDelete', option: 'stqa_option_range_delete', icon: 'fa-eraser', label: '메시지 범위 삭제', command: 'cut', button: '삭제' },
     hide: { setting: 'rangeHide', option: 'stqa_option_range_hide', icon: 'fa-eye-slash', label: '메시지 범위 숨기기', command: 'hide', button: '숨기기' },
 });
 
@@ -20,7 +20,7 @@ let active = null;
 let first = null;
 let range = null;
 let formDisplay = '';
-// The bar button's own label, put back after hiding
+// The bar button's own label, put back afterwards
 let okLabel = null;
 
 function messageIdOf(element) {
@@ -123,6 +123,14 @@ function stop() {
     document.removeEventListener('click', onClick, true);
 }
 
+/** The bar's button says how many are picked. */
+function showCount() {
+    const ok = document.getElementById('dialogue_del_mes_ok');
+    if (ok && active) {
+        ok.textContent = range ? `${range[1] - range[0] + 1}개 ${MODES[active].button}` : MODES[active].button;
+    }
+}
+
 async function apply() {
     const picked = range;
     const { command } = MODES[active];
@@ -170,6 +178,7 @@ function onClick(event) {
         first = null;
     }
     mark(...range);
+    showCount();
 }
 
 function start(mode) {
@@ -196,10 +205,8 @@ function start(mode) {
     form.style.display = 'none';
     bar.style.display = 'block';
     const ok = document.getElementById('dialogue_del_mes_ok');
-    if (ok && MODES[mode].button) {
-        okLabel = ok.innerHTML;
-        ok.textContent = MODES[mode].button;
-    }
+    okLabel = ok ? ok.innerHTML : null;
+    showCount();
     document.body.classList.add(MODE_CLASS);
     // Added after the menu's own click, so the tap that opened this doesn't pick a message
     setTimeout(() => active && document.addEventListener('click', onClick, true));

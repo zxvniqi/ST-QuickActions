@@ -9,7 +9,7 @@
 //    it, the branch is opened under the name ST gave it.
 // Only chats of a character (a group's chats are left as ST names them).
 import { MODULE, isOn } from './settings.js';
-import { isGenerating } from './util.js';
+import { isGenerating, freeName } from './util.js';
 import { deleteChat } from './chat-api.js';
 
 const TITLE = '편의성 모음';
@@ -62,13 +62,10 @@ async function takenNames(character, wanted = '') {
     return taken;
 }
 
-/** The name, or the name with (2), (3)... when another chat has it already. */
-function freeName(name, taken) {
-    let result = name;
-    for (let n = 2; taken.has(result.toLowerCase()); n++) {
-        result = `${name} (${n})`;
-    }
-    return result;
+/** The name, or it with (2), (3)... when another of the character's chats has it already. */
+async function freeChatName(character, name) {
+    const taken = await takenNames(character, name);
+    return freeName(name, one => taken.has(one.toLowerCase()));
 }
 
 /* ---------- a new chat ---------- */
@@ -136,7 +133,7 @@ export async function askNewChatName(character) {
         return null;
     }
     const name = cleanName(box.querySelector('input').value);
-    return name ? freeName(name, await takenNames(character, name)) : '';
+    return name ? await freeChatName(character, name) : '';
 }
 
 let making = false;
@@ -158,7 +155,7 @@ async function makeNamedChat(character, from, wanted, dropOld) {
             return;
         }
         // (The names not read: nothing is opened, nothing deleted)
-        const name = freeName(wanted, await takenNames(character, wanted));
+        const name = await freeChatName(character, wanted);
         // As ST does before it deletes the chat: saved first, so its backup has the latest of it
         if (dropOld) {
             await context.saveChat();

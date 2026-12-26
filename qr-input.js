@@ -111,22 +111,31 @@ function fill(input, value) {
     input.focus();
 }
 
-/** The last answers (any QR): tap one to put it in the input box, or copy it. */
-function renderHistory(list, input) {
+/**
+ * The last answers (any QR): tap one to put it in the input box, or copy it. What was being
+ * written then is not lost: it stands first in the list (`drafts`) while this window is open. It is
+ * kept nowhere else, and goes with the window.
+ */
+function renderHistory(list, input, drafts) {
     const { all, own } = recentInputs();
     list.replaceChildren();
-    if (all.length + own.length === 0) {
+    if (all.length + own.length + drafts.length === 0) {
         list.innerHTML = '<div class="stqa_hint">기록이 없습니다.</div>';
         return;
     }
     // [the answer, the mark in front of it]: any QR's first, then this chat's own
-    const slots = [...all.map(value => [value, 'fa-clock-rotate-left', '최근 입력']), ...own.map(value => [value, 'fa-comment', '이 채팅의 입력 기록'])];
+    const slots = [...drafts.map(value => [value, 'fa-pen', '쓰던 글']), ...all.map(value => [value, 'fa-clock-rotate-left', '최근 입력']), ...own.map(value => [value, 'fa-comment', '이 채팅의 입력 기록'])];
     for (const [value, icon, title] of slots) {
         const slot = document.createElement('div');
-        slot.className = 'stqa_qr_history_slot';
+        slot.className = `stqa_qr_history_slot${icon === 'fa-pen' ? ' stqa_qr_history_draft' : ''}`;
         slot.innerHTML = `<i class="fa-solid ${icon} stqa_qr_history_mark" title="${title}"></i><span class="stqa_qr_history_text" title="입력칸에 넣기"></span><i class="fa-solid fa-copy stqa_qr_history_copy" title="복사"></i>`;
         slot.querySelector('span').textContent = value;
         slot.querySelector('span').addEventListener('click', () => {
+            // (An answer or a kept text put in and left as it was is no writing of the user's)
+            const written = input.value;
+            const known = [...all, ...own, ...getSettings().qrKeepItems.map(item => item.text)].includes(written);
+            const left = [...(written.trim() && !known ? [written] : []), ...drafts].filter(one => one !== value);
+            drafts.splice(0, drafts.length, ...new Set(left));
             fill(input, value);
             list.hidden = true;
         });
@@ -152,6 +161,7 @@ function addTools(input) {
     const list = document.createElement('div');
     list.className = 'stqa_qr_history';
     list.hidden = true;
+    const drafts = [];
     const onTool = (event) => {
         const tool = event.target.closest('[data-tool]')?.dataset.tool;
         if (tool === 'clear') {
@@ -161,7 +171,7 @@ function addTools(input) {
         } else if (tool === 'history') {
             list.hidden = !list.hidden;
             if (!list.hidden) {
-                renderHistory(list, input);
+                renderHistory(list, input, drafts);
             }
         }
         right.querySelector('[data-tool="history"]').classList.toggle('stqa_active', !list.hidden);

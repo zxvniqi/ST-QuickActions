@@ -9890,3 +9890,54 @@ body:not(.stqa_chat_manage_on) .stqa_chat_move {
     padding: 4px 0;
     overflow-wrap: anywhere;
 }
+
+/* Deleting several messages by their numbers: the first and the last of them, a line each */
+.stqa_vis_edge {
+    display: flex;
+    gap: 8px;
+    margin-top: 8px;
+    text-align: left;
+}
+
+.stqa_vis_edge span {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.stqa_vis_between {
+    margin-top: 6px;
+    padding-left: 6px;
+    line-height: 1.2;
+    text-align: left;
+    opacity: 0.5;
+}
+
+/* The bar for picking a range: "12개 삭제" stays on one line (some themes make buttons narrow) */
+body.stqa_range_mode #dialogue_del_mes .menu_button {
+    width: auto;
+    white-space: nowrap;
+}
+
+/* What was being written, first among the last answers */
+.stqa_qr_history_draft {
+    background: color-mix(in srgb, var(--SmartThemeQuoteColor) 16%, transparent);
+}
+
+/* A text put in that is kept already: the kept one lit for a moment */
+.stqa_qk_list > .stqa_qk_row.stqa_qk_lit {
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--SmartThemeQuoteColor) 38%, transparent);
+}
+
+/* The folder of a prompt found by a search */
+.stqa_preset_item small {
+    flex: none;
+    max-width: 45%;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-weight: normal;
+    opacity: 0.6;
+}

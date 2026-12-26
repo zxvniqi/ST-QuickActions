@@ -79,6 +79,15 @@ export function syncShownSwipe(message) {
     message.swipe_info[shown].extra = structuredClone(message.extra ?? {});
 }
 
+/** The name, or the name with (2), (3)... while `taken` says another has it already. */
+export function freeName(name, taken) {
+    let result = name;
+    for (let n = 2; taken(result); n++) {
+        result = `${name} (${n})`;
+    }
+    return result;
+}
+
 /** Text safe to put into HTML. */
 export function escapeHtml(text) {
     return String(text ?? '').replace(/[&<>"']/g, char => `&#${char.charCodeAt(0)};`);

@@ -4,6 +4,7 @@
 // A switch can be linked to the open chat (the link icon on its chip, one per chat): entering
 // that chat picks the switch's prompt and switches its items as saved.
 import { MODULE, getSettings, isOn } from './settings.js';
+import { freeName } from './util.js';
 import { onlyOwnChanges } from './mutations.js';
 import { ownChatDelete } from './message-trash.js';
 
@@ -135,13 +136,21 @@ function samePreset(preset) {
     return false;
 }
 
+/** A name no other switch of the prompt has: a taken one gets (2), and it is told. */
+function ownName(wanted, others) {
+    const name = freeName(wanted, one => others.some(item => item.name === one));
+    name === wanted || toastr.info(`같은 이름이 있어 ‘${name}’ 이름으로 저장했습니다.`, TITLE);
+    return name;
+}
+
 async function saveCurrent(preset) {
     const { Popup } = SillyTavern.getContext();
-    const name = String(await Popup.show.input('빠른 전환 추가', '현재 켜 둔 항목의 조합에 이름을 붙여 주세요.', '') || '').trim();
-    if (!name || !samePreset(preset)) {
+    const wanted = String(await Popup.show.input('빠른 전환 추가', '현재 켜 둔 항목의 조합에 이름을 붙여 주세요.', '') || '').trim();
+    if (!wanted || !samePreset(preset)) {
         return;
     }
-    saveSets(preset, [...setsOf(preset).filter(set => set.name !== name), { name, states: currentStates() }]);
+    const sets = setsOf(preset);
+    saveSets(preset, [...sets, { name: ownName(wanted, sets), states: currentStates() }]);
     drawBar();
 }
 
@@ -173,13 +182,11 @@ async function editSet(preset, set) {
         set.states = currentStates();
         toastr.success(`'${set.name}'을(를) 지금 상태로 덮어썼습니다.`, TITLE);
     } else if (action === 'rename') {
-        const name = String(await Popup.show.input('이름 바꾸기', '', set.name) || '').trim();
-        if (!name || name === set.name) {
+        const wanted = String(await Popup.show.input('이름 바꾸기', '', set.name) || '').trim();
+        if (!wanted || wanted === set.name) {
             return;
         }
-        // A switch already called that is replaced
-        sets.splice(0, sets.length, ...sets.filter(item => item === set || item.name !== name));
-        relink(preset, name, null);
+        const name = ownName(wanted, sets.filter(item => item !== set));
         relink(preset, set.name, name);
         set.name = name;
     } else if (action === 'remove') {
