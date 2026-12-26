@@ -2716,6 +2716,7 @@ body.stqa_preset_list_on #settings_preset_openai {
 .stqa_preset_folder,
 .stqa_preset_edit {
     display: flex;
+    flex: none;
     align-items: center;
     gap: 8px;
     min-height: 34px;
