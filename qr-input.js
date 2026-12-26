@@ -485,7 +485,8 @@ function madeMessage(added) {
 /** After a run started by the user: the message it made remembers it. */
 async function markMadeMessage(started, chatId, finishedRun) {
     const context = SillyTavern.getContext();
-    if (!isOn('qrSwipe') || context.getCurrentChatId() !== chatId || context.chat.length <= started) {
+    // (A reply ST itself wrote in the run: swiped as any reply, by ST)
+    if (!isOn('qrSwipe') || finishedRun.replied || context.getCurrentChatId() !== chatId || context.chat.length <= started) {
         return;
     }
     const made = madeMessage(context.chat.slice(started));
@@ -560,14 +561,18 @@ async function afterRun(started, chatId, finished, attempt) {
     const added = context.chat.slice(started);
     // Stopped by the user: what the run posted stays as it is (no empty-answer handling)
     // Something else added messages meanwhile: which are the run's can't be told, nothing is taken out
-    if (!finished.stopped && !finished.foreign && isOn('emptyReplyDelete') && added.length && cameEmpty(finished, added)) {
+    // (A reply ST itself wrote in the run, by /trigger: an empty one is the empty-reply feature's own to handle)
+    if (!finished.stopped && !finished.foreign && !finished.replied && isOn('emptyReplyDelete') && added.length && cameEmpty(finished, added)) {
         // Extensions told of none of them (all posted after the empty /gen): taken out at once;
         // otherwise once their requests are answered
         const told = added.some(message => !(context.chat.indexOf(message) >= (finished.quietFrom ?? Infinity)));
-        if (deletesEmpty() && !await takeBack(added, told)) {
+        const again = attempt < retryLimit();
+        // Run again: all it posted goes, to be posted anew. Not run again: only the empty answers
+        // go (and what came after an empty /gen); what was said stays
+        const gone = again ? added : added.filter(message => (!message.is_user && hasNothing(message)) || context.chat.indexOf(message) >= (finished.quietFrom ?? Infinity));
+        if (deletesEmpty() && !await takeBack(gone, told)) {
             return false;
         }
-        const again = attempt < retryLimit();
         tellEmpty('QR을 다시 실행', again ? attempt + 1 : 0, attempt);
         return again;
     }
@@ -651,6 +656,9 @@ async function swapWithMotion(messageId, forward, change) {
 
 // While a QR message is made again, the messages its run posts stay out of sight: from this index on
 let hiddenFrom = null;
+// (In this chat only: another one opened meanwhile has none of the run's messages)
+let hiddenChat = null;
+const hiddenNow = () => (hiddenFrom !== null && SillyTavern.getContext().getCurrentChatId() === hiddenChat ? hiddenFrom : null);
 
 /**
  * While a QR message is made again, extensions aren't told of the messages its run posts (a
@@ -669,7 +677,7 @@ function quietRunEvents() {
             run?.waiting > 0 && index >= run.waitFrom && (run.foreign = true);
             // From hiddenFrom (a QR message being made again) or run.quietFrom (after an empty /gen)
             // (not once others' messages may be among the run's: those stay, and are told of)
-            const from = run?.foreign ? null : hiddenFrom ?? run?.quietFrom ?? null;
+            const from = run?.foreign ? null : hiddenNow() ?? run?.quietFrom ?? null;
             if (from !== null && index >= from) {
                 return Promise.resolve();
             }
@@ -680,11 +688,12 @@ function quietRunEvents() {
 
 function hideRunMessages() {
     // (Others' messages may be among the run's: none more is put out of sight)
-    if (hiddenFrom === null || run?.foreign) {
+    const from = hiddenNow();
+    if (from === null || run?.foreign) {
         return;
     }
     document.querySelectorAll('#chat > .mes[mesid]').forEach((element) => {
-        Number(element.getAttribute('mesid')) >= hiddenFrom && element.classList.add('stqa_qr_temp');
+        Number(element.getAttribute('mesid')) >= from && element.classList.add('stqa_qr_temp');
     });
 }
 
@@ -832,6 +841,7 @@ async function regenerateQrMessage(messageId) {
         for (let attempt = 0; ; attempt++) {
             const before = context.chat.length;
             hiddenFrom = before;
+            hiddenChat = context.getCurrentChatId();
             replay = mark.answers.map(answer => ({ ...answer }));
             let failed = false;
             try {
@@ -1104,6 +1114,10 @@ export function initQrInput() {
     // and when a swipe was making it again, the error the cut-off /gen raises isn't shown (a
     // stopped swipe tells nothing either)
     eventSource.on(eventTypes.GENERATION_STOPPED, () => run && (run.stopped = true));
+    // A reply ST itself writes while a QR runs (/trigger): noted on the run
+    eventSource.on(eventTypes.GENERATION_STARTED, (type, _options, dryRun) => {
+        run && !dryRun && ['normal', 'regenerate', 'swipe', 'continue'].includes(type ?? 'normal') && (run.replied = true);
+    });
     const showError = toastr.error;
     toastr.error = function (...args) {
         // (An empty toast in its place, so code clearing "its" toast doesn't clear them all)

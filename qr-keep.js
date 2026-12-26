@@ -222,7 +222,9 @@ export function addKeeper(input, tools = null) {
                 folders[folders.indexOf(open)] = value;
                 items.forEach(item => item.folder === open && (item.folder = value));
                 open = value;
-                line.querySelector('.stqa_active').textContent = value;
+                // (No tab on the line while a folder is being picked for a text)
+                const tab = line.querySelector('.stqa_active');
+                tab && (tab.textContent = value);
                 edit.querySelectorAll('.stqa_qk_of').forEach(of => (of.textContent = value));
                 saveSettings();
             });

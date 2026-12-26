@@ -470,7 +470,9 @@ function build(chat) {
     async function openItem(item, group) {
         const context = ctx();
         if (group) {
-            await context.openGroupChat(item.id);
+            // (As a tap on the group in ST's own list)
+            const groupChats = await import('../../../group-chats.js');
+            await groupChats.openGroupById(item.id);
             return;
         }
         const id = context.characters.findIndex(character => character.avatar === item.avatar);

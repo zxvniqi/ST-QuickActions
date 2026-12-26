@@ -442,8 +442,15 @@ function moveBetweenColumns(area) {
     }
     const layouts = area.containers.map(({ selector }) => getLayout(selector));
     const findChild = key => columns.flatMap(column => [...column.children]).find(child => keyOf(child, false) === key);
+    // (Two panels of one name, one in each column: each column keeps its own, none is passed back and forth)
+    const claimed = new Set();
     columns.forEach((column, index) => {
         for (const key of layouts[index].order) {
+            if (claimed.has(key) || [...column.children].some(child => keyOf(child, false) === key)) {
+                claimed.add(key);
+                continue;
+            }
+            claimed.add(key);
             const element = findChild(key);
             if (element && element.parentElement !== column) {
                 movedFrom.has(key) || movedFrom.set(key, area.containers[columns.indexOf(element.parentElement)].selector);
@@ -524,6 +531,8 @@ function crossState(area, { always = false } = {}) {
     if (!parent?.id || containers.some(container => container?.parentElement !== parent)) {
         return null;
     }
+    // (Measured as the page has it, in one go: each part would switch the rules off and on by itself)
+    return withoutOwnRules(() => {
     const layouts = selectors.map(getLayout);
     const loose = looseItems(parent, containers);
     // Each side's items as the page has them, the loose ones at their places beside it
@@ -546,6 +555,7 @@ function crossState(area, { always = false } = {}) {
     const moved = ownKeys.some((keys, index) => keys.some(key => homeOf(key) !== index))
         || loose.some(item => layouts.some(layout => layout.order.includes(item.key) || layout.hidden.includes(item.key)));
     return moved || always ? { selectors, containers, parent, layouts, natural, shown, homeOf, loose } : null;
+    });
 }
 
 /** A side's items in their arranged order: its saved order first, then the rest as on the page. */

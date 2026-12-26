@@ -98,7 +98,7 @@ function hexOf(color) {
 function tagsChanged() {
     const context = SillyTavern.getContext();
     context.saveSettingsDebounced();
-    context.printCharactersDebounced?.();
+    import('../../../../script.js').then(script => script.printCharactersDebounced?.()).catch(() => {});
 }
 
 export function paintTagChip(chip, tag) {

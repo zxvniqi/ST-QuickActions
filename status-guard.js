@@ -13,8 +13,11 @@ const RETRY_DELAY_MS = 1500;
 // Code the frame renderer would have turned into a panel
 const PANEL_CODE = /<(?:!DOCTYPE|html|body)\b/i;
 
-// Messages redrawn for their current text: { text, tries, at }
-const redrawn = new Map();
+// Messages redrawn for their current text: message → { text, tries, at } (a chat read anew has
+// new messages, so their tries start over)
+const redrawn = new WeakMap();
+// Old messages the renderer may leave alone (it draws only the last ones, as set): tried a few at a time
+const OLD_AT_ONCE = 3;
 let timer = null;
 
 const renderer = () => typeof window.TavernHelper === 'object' || document.querySelector('#chat .TH-render');
@@ -43,7 +46,7 @@ async function redraw(messageId) {
         return;
     }
     const shown = message.extra?.display_text ?? message.mes;
-    const before = redrawn.get(messageId);
+    const before = redrawn.get(message);
     const tries = before?.text === shown ? before.tries : 0;
     if (tries >= MAX_TRIES) {
         return;
@@ -56,7 +59,7 @@ async function redraw(messageId) {
     if (message.extra?.display_text && remembered && remembered !== context.substituteParams(message.mes, context.name1, message.name)) {
         return;
     }
-    redrawn.set(messageId, { text: shown, tries: tries + 1, at: Date.now() });
+    redrawn.set(message, { text: shown, tries: tries + 1, at: Date.now() });
     context.updateMessageBlock(messageId, message);
     await announceUpdated(messageId);
     // Looked at again a little later, in case the renderer wasn't ready this time
@@ -76,9 +79,22 @@ function check() {
         scheduleCheck();
         return;
     }
-    for (const messageId of brokenMessages()) {
-        redraw(messageId).catch(error => console.error(`[${MODULE}] Status panel redraw failed`, error));
+    const broken = brokenMessages();
+    if (!broken.length) {
+        return;
     }
+    // The renderer draws panels from some message on: those after it are its to draw. Of the
+    // older ones only the newest few are tried (drawn, the next few follow; not drawn, they end
+    // after their tries, and a long chat is not gone through redrawing every message)
+    const drawn = [...document.querySelectorAll('#chat .TH-render')].map(element => Number(element.closest('.mes')?.getAttribute('mesid'))).filter(Number.isInteger);
+    const from = drawn.length ? Math.min(...drawn) : Infinity;
+    const old = broken.filter(id => id < from).sort((a, b) => b - a).slice(0, OLD_AT_ONCE);
+    // One after another: all at once is one long halt of the page
+    (async () => {
+        for (const messageId of [...broken.filter(id => id >= from), ...old]) {
+            await redraw(messageId);
+        }
+    })().catch(error => console.error(`[${MODULE}] Status panel redraw failed`, error));
 }
 
 function scheduleCheck() {
@@ -88,36 +104,22 @@ function scheduleCheck() {
 
 export function initStatusGuard() {
     const { eventSource, eventTypes } = SillyTavern.getContext();
-    eventSource.on(eventTypes.CHAT_CHANGED, () => {
-        redrawn.clear();
-        scheduleCheck();
-    });
+    eventSource.on(eventTypes.CHAT_CHANGED, scheduleCheck);
     // A reply swiped away and back (or edited) is drawn anew: it may need redrawing again
     for (const event of [eventTypes.MESSAGE_SWIPED, eventTypes.MESSAGE_EDITED, eventTypes.MESSAGE_DELETED]) {
         eventSource.on(event, (messageId) => {
-            // (A deletion tells the chat's new length, and moves the numbers of the messages after)
-            event === eventTypes.MESSAGE_DELETED ? redrawn.clear() : redrawn.delete(Number(messageId));
+            // (A deletion tells the chat's new length: no message of that number)
+            const message = event === eventTypes.MESSAGE_DELETED ? null : SillyTavern.getContext().chat[Number(messageId)];
+            message && redrawn.delete(message);
             scheduleCheck();
         });
     }
     const chat = document.getElementById('chat');
     if (chat) {
-        // Any redraw of messages (translation shown or hidden, more messages loaded, ...). A
-        // message drawn anew as a whole (the chat reloaded) gets its tries back.
-        new MutationObserver((records) => {
+        // Any redraw of messages (translation shown or hidden, more messages loaded, ...)
+        new MutationObserver(() => {
             // (Switched off: nothing to look for)
-            if (!isOn('keepStatusPanels')) {
-                return;
-            }
-            for (const record of records) {
-                if (record.target !== chat) {
-                    continue;
-                }
-                for (const node of record.addedNodes) {
-                    node.classList?.contains('mes') && redrawn.delete(Number(node.getAttribute('mesid')));
-                }
-            }
-            scheduleCheck();
+            isOn('keepStatusPanels') && scheduleCheck();
         }).observe(chat, { childList: true, subtree: true });
     }
 }

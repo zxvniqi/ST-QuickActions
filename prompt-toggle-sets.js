@@ -120,7 +120,8 @@ async function applySet(set, quiet = false) {
     }
     // The same as switching them by hand: one redraw, saved alongside
     pm.render();
-    await pm.saveServiceSettings();
+    // (Saved as ST saves a switch flipped by hand: a moment later, not waited for)
+    Promise.resolve(pm.saveServiceSettings()).catch(() => {});
     quiet || toastr.success(`‘${set.name}’ 조합을 적용했습니다.`, TITLE);
     return true;
 }
@@ -427,11 +428,17 @@ export function initToggleSets() {
     const { eventSource, eventTypes } = SillyTavern.getContext();
     // After the chat is in place (the prompt manager follows the chat's character)
     let entered = null;
+    // The chat last entered: the same one drawn anew (reloaded) is not entered again, so what was
+    // switched by hand since stays
+    let enteredKey = null;
     eventSource.on(eventTypes.CHAT_CHANGED, () => {
         clearTimeout(entered);
         entered = setTimeout(() => {
             drawBar();
-            followLink().catch(error => console.error(`[${MODULE}] Linked switch failed`, error));
+            const key = chatKey();
+            const same = key !== null && key === enteredKey;
+            enteredKey = key;
+            same || followLink().catch(error => console.error(`[${MODULE}] Linked switch failed`, error));
         }, 300);
     });
     eventTypes.CHAT_RENAMED && eventSource.on(eventTypes.CHAT_RENAMED, onChatRenamed);

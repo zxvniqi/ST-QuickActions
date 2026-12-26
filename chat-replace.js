@@ -229,6 +229,11 @@ async function undo(record) {
         toastr.info('답변 생성 중에는 되돌릴 수 없습니다.', TITLE);
         return;
     }
+    // (The chat is drawn anew afterwards, which would throw away what is being written)
+    if (document.querySelector('#chat .edit_textarea')) {
+        toastr.info('메시지 편집을 마친 뒤 다시 시도해 주세요.', TITLE);
+        return;
+    }
     let restored = 0;
     let kept = 0;
     const marked = markedCurrent(context.chat);
@@ -305,6 +310,10 @@ async function openReplace() {
     }
     if (isGenerating()) {
         toastr.info('답변을 만드는 중에는 쓸 수 없습니다.', TITLE);
+        return;
+    }
+    if (document.querySelector('#chat .edit_textarea')) {
+        toastr.info('메시지 편집을 마친 뒤 다시 시도해 주세요.', TITLE);
         return;
     }
     // The chat this window is about
@@ -420,6 +429,10 @@ async function openReplace() {
     }
     if (isGenerating()) {
         toastr.warning('답변을 만드는 중에는 바꿀 수 없습니다.', TITLE);
+        return;
+    }
+    if (document.querySelector('#chat .edit_textarea')) {
+        toastr.info('메시지 편집을 마친 뒤 다시 시도해 주세요.', TITLE);
         return;
     }
     const word = field('find').value;
