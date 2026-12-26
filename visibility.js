@@ -198,9 +198,12 @@ export async function openVisibility() {
     const setHidden = (start, end, hidden) => run(hidden ? 'hide' : 'unhide', start, end);
     /** Deleted after being asked about, with what it is: nothing goes by a slip of the finger. */
     async function remove(start, end) {
-        const asked = start === end ? `#${start} 삭제` : `#${start} ~ #${end} 삭제`;
-        const what = start === end ? screenText(chat[start]?.extra?.display_text ?? chat[start]?.mes ?? '', chat[start]?.is_user, true).replace(/\s+/g, ' ').slice(0, 80) : `메시지 ${end - start + 1}개`;
-        if (!await Popup.show.confirm(asked, escapeHtml(what)) || !await run('cut', start, end)) {
+        const words = id => escapeHtml(screenText(chat[id]?.extra?.display_text ?? chat[id]?.mes ?? '', chat[id]?.is_user, true).replace(/\s+/g, ' ').slice(0, 80));
+        // (Several: the first and the last of them)
+        const edge = id => `<div class="stqa_vis_edge"><b>#${id}</b><span>${words(id)}</span></div>`;
+        const asked = start === end ? `#${start} 삭제` : `메시지 ${end - start + 1}개 삭제`;
+        const what = start === end ? words(start) : edge(start) + (end - start > 1 ? '<div class="stqa_vis_between">⋮</div>' : '') + edge(end);
+        if (!await Popup.show.confirm(asked, what) || !await run('cut', start, end)) {
             return false;
         }
         toastr.info(start === end ? `#${start} 메시지를 지웠습니다.` : `#${start} ~ #${end} 메시지를 지웠습니다.`, TITLE);

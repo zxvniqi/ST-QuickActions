@@ -180,6 +180,26 @@ async function rereadServer() {
 /** Mostly Korean already: nothing to translate. */
 const isKorean = text => (text.match(/[가-힣]/g)?.length ?? 0) > (text.match(/\p{L}/gu)?.length ?? 1) * 0.3;
 
+/** A text's sentences and lines, as they are (put together they are the text again). */
+const sentences = text => text.match(/[^\n]*?(?:[.!?。！？]["'”’)*]*[ \t]+|\n|$)/g) ?? [];
+
+// Macros ({{char}}, and the opening of one written over several lines: {{setvar::name::) and tags
+const MARKS = /\{\{[^{}\n]*\}\}|\{\{[^\s{}]*::|<\/?[a-z][^<>]*>/gi;
+
+/** A text's sentences: [as it is, whether it is in another language (macros and tags left out of account)]. */
+function sentencesOf(text) {
+    // (The marks blanked, not taken out: each sentence keeps its place)
+    const words = text.replace(MARKS, mark => ' '.repeat(mark.length));
+    let at = 0;
+    return sentences(text).map((sentence) => {
+        const own = words.slice(at, at += sentence.length);
+        return [sentence, /\p{L}{2}/u.test(own) && !isKorean(own)];
+    });
+}
+
+/** Something in it to translate: also in a mostly Korean text, sentences in another language. */
+const hasForeign = text => !isKorean(text) || sentencesOf(text).some(([, foreign]) => foreign);
+
 function chunks(text) {
     const parts = [];
     let current = '';
@@ -248,11 +268,48 @@ function translationFrom(answer, part) {
     return part.length > 60 && text.length < 300 && NOTHING_TO_TRANSLATE.test(text) ? null : text;
 }
 
-async function translatePiece(part) {
+/**
+ * A mostly Korean text through Google, which takes it for Korean and gives it back as it was: only
+ * its sentences in another language are sent (in one request, a line each), the rest stays.
+ */
+async function translateForeign(text, google, stopped) {
+    const found = sentencesOf(text);
+    const parts = found.map(([part]) => part);
+    const places = found.flatMap(([, foreign], index) => (foreign ? [index] : []));
+    if (!places.length) {
+        return text;
+    }
+    const wanted = places.map(index => parts[index].trim());
+    // (Nothing given back: the request failed, which ST has told of. No more are sent)
+    const ask = async (words) => {
+        const result = stopped() ? '' : await google(words);
+        if (typeof result !== 'string' || !result.trim()) {
+            throw new Error('No translation');
+        }
+        return result.trim();
+    };
+    let results = (await ask(wanted.join('\n'))).split('\n');
+    if (results.length !== wanted.length || results.some(one => !one.trim())) {
+        results = [];
+        for (const one of wanted) {
+            results.push(await ask(one));
+        }
+    }
+    places.forEach((index, at) => {
+        const result = results[at].trim();
+        // (With the spaces and the line break it had around it)
+        const [, before, after] = parts[index].match(/^(\s*)[\s\S]*?(\s*)$/);
+        parts[index] = before + result + after;
+    });
+    return parts.join('');
+}
+
+async function translatePiece(part, stopped) {
     const settings = getSettings();
     if (settings.translateEngine !== 'ai') {
         translator ??= await import('../../translate/index.js');
-        return translator.translate(part, LANG, 'google');
+        const google = text => translator.translate(text, LANG, 'google');
+        return isKorean(part) ? translateForeign(part, google, stopped) : google(part);
     }
     const template = settings.translatePrompt?.trim() || DEFAULT_TRANSLATE_PROMPT;
     const tagged = `<${TEXT_TAG}>\n${part}\n</${TEXT_TAG}>`;
@@ -285,16 +342,17 @@ async function translateText(text, state) {
     }
     if (!inFlight.has(text)) {
         const states = new Set([state]);
+        const stopped = () => [...states].every(waiting => waiting.stop);
         const running = (async () => {
             const parts = [];
             for (const part of chunks(text)) {
                 const results = [];
                 for (const piece of pieces(part)) {
                     // A long text stops between its pieces too
-                    if ([...states].every(waiting => waiting.stop)) {
+                    if (stopped()) {
                         throw new Error('Stopped');
                     }
-                    const result = piece.trim() ? await translatePiece(piece) : piece;
+                    const result = piece.trim() ? await translatePiece(piece, stopped) : piece;
                     if (typeof result !== 'string' || (piece.trim() && !result.trim())) {
                         throw new Error('No translation');
                     }
@@ -339,11 +397,12 @@ const atOnce = () => (getSettings().translateEngine !== 'ai' ? 8 : getSettings()
 /**
  * Translates the texts not translated yet, a few at a time, with a running count; returns how
  * many failed. `state.stop`: set by tapping the job's spinning button (no new text is started).
+ * `picked`: one item asked for by itself, so a mostly Korean text is not passed over.
  */
-async function translateAll(texts, state = { stop: false }) {
+async function translateAll(texts, state = { stop: false }, picked = false) {
     // (With the server's: what another browser translated is not translated again)
     await loadWithServer();
-    const todo = [...new Set(texts)].filter(text => text?.trim() && !isKorean(text) && !cache.has(text));
+    const todo = [...new Set(texts)].filter(text => text?.trim() && (picked || !isKorean(text)) && !cache.has(text));
     if (!todo.length) {
         toastr.info('새로 번역할 것이 없습니다. 이미 번역했거나 한국어입니다.', TITLE);
         return 0;
@@ -753,10 +812,10 @@ async function toggleOne(texts, state) {
     await loadWithServer();
     // Only when all of it is shown translated does a tap go back to the original (what is Korean
     // already is never translated, so it doesn't count)
-    const foreign = present.filter(text => !isKorean(text));
+    const foreign = present.filter(hasForeign);
     const showing = foreign.length > 0 && foreign.every(text => cache.has(text) && showsTranslation(text));
     if (!showing) {
-        await translateAll(present, state);
+        await translateAll(foreign, state, true);
         if (state?.stop) {
             return;
         }

@@ -30,6 +30,9 @@ const EDITORS = Object.freeze(['rm_button_create', 'rm_button_group_chats']);
 let cleanup;
 // The home drawn anew by us while its list of recent chats is open: open on it again
 let reopenRecent = false;
+// How the cards were left for a chat (what was searched for, the filter, how far down): the home
+// made anew is put back there. Only while this page is open
+let left = null;
 
 function readView() {
     try {
@@ -423,7 +426,7 @@ function build(chat) {
     let filter = 'all';
     let entries = [];
     let drawn = 0;
-    const ranks = new Map();
+    const ranks = new Map(left?.ranks);
     let sieveDrawn = '';
     sieve.onclick = () => foldTags(!tagList.hidden);
     const outside = event => tagList.contains(event.target) || sieve.contains(event.target) || foldTags(true);
@@ -634,8 +637,10 @@ function build(chat) {
     }
 
     let cardsShowing = '';
+    let returning = null;
     /** The cards drawn anew. `keep`: as far down as they were, the list staying where it is. */
     function update(keep = false) {
+        keep === true || (returning = null);
         const top = root.scrollTop;
         const shown = keep === true ? Math.max(drawn, STEP) : STEP;
         const { characters, groups = [], tagMap = {}, tags = [] } = ctx();
@@ -800,6 +805,7 @@ function build(chat) {
     function drawRecent() {
         const list = [...chat.querySelectorAll('.welcomePanel .recentChat')].map(readRow);
         drawGo(list);
+        comeBack();
         if (shownPane !== 'recent') {
             return;
         }
@@ -820,14 +826,37 @@ function build(chat) {
     }
 
     showLayout();
-    update();
+    if (left) {
+        search.value = left.query;
+        filter = left.filter;
+        drawn = left.drawn;
+    }
+    update(Boolean(left));
     showPane(reopenRecent ? 'recent' : 'chars');
+    // Being put back where it was left, until the page is touched or moved on: what comes in above
+    // the cards meanwhile (the recent chats) doesn't push them away
+    returning = reopenRecent ? null : left;
+    /** As far down as it was left (told from the cards on, once they had been reached). */
+    function comeBack() {
+        if (returning) {
+            root.scrollTop = returning.below > 0 ? cards.offsetTop + returning.below : returning.top;
+        }
+    }
+    const settled = () => (returning = null);
+    const settling = setTimeout(settled, 2000);
+    ['pointerdown', 'wheel', 'keydown'].forEach(type => root.addEventListener(type, settled, { passive: true }));
+    /** How it is left. */
+    function leave() {
+        const top = shownPane === 'chars' ? root.scrollTop : 0;
+        left = returning ?? { query: search.value, filter, ranks, drawn, top, below: top && top - cards.offsetTop };
+    }
     const stop = () => {
         pager.disconnect();
         clearTimeout(goTimer);
+        clearTimeout(settling);
         document.removeEventListener('pointerdown', onTouchElsewhere, true);
     };
-    return { root, update, drawRecent, stop };
+    return { root, update, drawRecent, comeBack, leave, stop };
 }
 
 export function applyCharacterHome() {
@@ -849,6 +878,7 @@ export function applyCharacterHome() {
     });
     const drop = () => {
         recents.disconnect();
+        home?.leave();
         home?.stop();
         home?.root.remove();
         home = welcome = null;
@@ -866,6 +896,7 @@ export function applyCharacterHome() {
         welcome = panel;
         home = build(chat);
         chat.before(home.root);
+        home.comeBack();
         recents.observe(panel, { childList: true, subtree: true });
     };
     const refresh = () => home?.update(true);

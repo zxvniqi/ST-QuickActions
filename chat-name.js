@@ -2,7 +2,7 @@
 // chat after the persona or the character, with or without the date, picked from a short list
 // that shows each resulting name.
 import { MODULE, getSettings, isOn } from './settings.js';
-import { isGenerating } from './util.js';
+import { isGenerating, freeName } from './util.js';
 import { onlyOwnChanges } from './mutations.js';
 import { parseStTime } from './chat-sort.js';
 
@@ -73,15 +73,6 @@ async function chatFacts(context, character, fileName) {
     return { persona, why: found.why, date: fromName ?? stDate(Number.isFinite(time) ? time : Date.now()), branch };
 }
 
-/** The name, or the name with (2), (3)... when another chat has it already. */
-function freeName(name, taken, current) {
-    let result = name;
-    for (let n = 2; taken.has(result.toLowerCase()) && result.toLowerCase() !== current.toLowerCase(); n++) {
-        result = `${name} (${n})`;
-    }
-    return result;
-}
-
 // The window is being made or is up (a second tap while the chat is read would put up another)
 let renaming = false;
 
@@ -123,7 +114,7 @@ async function askAndRename(fileName) {
         ['캐릭터 이름', charName],
         ['캐릭터 이름 + 날짜', charName && `${charName} - ${date}`],
     // (A branch keeps saying so in front, as its name did)
-    ].filter(([, name]) => name).map(([label, name]) => [label, freeName(branch ? `Branch - ${name}` : name, taken, fileName)]);
+    ].filter(([, name]) => name).map(([label, name]) => [label, freeName(branch ? `Branch - ${name}` : name, one => one.toLowerCase() !== fileName.toLowerCase() && taken.has(one.toLowerCase()))]);
 
     const content = document.createElement('div');
     content.className = 'stqa_rename_pick';

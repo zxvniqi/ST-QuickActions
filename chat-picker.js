@@ -1,7 +1,7 @@
 // Selecting a character shows its chat list (with rename / export / delete / import)
 // instead of opening the latest chat.
 import { MODULE, isOn } from './settings.js';
-import { isGenerating, escapeHtml } from './util.js';
+import { isGenerating, escapeHtml, freeName } from './util.js';
 import { listChats, setActiveChat, renameChat, deleteChat, exportChat, importChats } from './chat-api.js';
 import { askNewChatName } from './chat-new-name.js';
 import { openBackups } from './backup-view.js';
@@ -101,12 +101,16 @@ async function askRename(character, name) {
     if (!newName || newName === name) {
         return null;
     }
-    const existing = await listChats(character.avatar);
-    if (existing?.some(chat => chat.name.toLowerCase() === newName.toLowerCase())) {
-        toastr.warning('같은 이름의 채팅이 이미 있습니다.', TITLE);
+    // (Its own name is free to it)
+    const others = new Set((await listChats(character.avatar) ?? []).filter(chat => chat.name !== name).map(chat => chat.name.toLowerCase()));
+    const free = freeName(newName, one => others.has(one.toLowerCase()));
+    if (free === name) {
+        toastr.info(`같은 이름이 있어 지금 이름 ‘${name}’ 그대로 둡니다.`, TITLE);
         return null;
     }
-    return renameChat(character, name, newName);
+    const renamed = await renameChat(character, name, free);
+    free === newName || toastr.info(`같은 이름이 있어 ‘${renamed}’ 이름으로 바꿨습니다.`, TITLE);
+    return renamed;
 }
 
 async function askDelete(character, name) {

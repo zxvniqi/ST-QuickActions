@@ -82,10 +82,16 @@ function pick(select, name) {
     closeList();
 }
 
-function itemRow(select, name, current, nested) {
+/** A prompt on the list. `folder`: the name of the one it is in, said beside it (found by a search). */
+function itemRow(select, name, current, nested, folder = '') {
     const row = document.createElement('div');
     row.className = `stqa_preset_item${name === current ? ' stqa_active' : ''}${nested ? ' stqa_nested' : ''}`;
     row.textContent = name;
+    if (folder) {
+        const where = document.createElement('small');
+        where.textContent = folder;
+        row.append(where);
+    }
     row.addEventListener('click', () => pick(select, name));
     return row;
 }
@@ -96,9 +102,9 @@ function renderList(select) {
     // Searching: every prompt whose name has the words, folders or not, in the list's order
     const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean).map(searchable);
     if (words.length) {
-        const names = presetEntries().flatMap(({ name, folder, members }) => (folder ? members : [name]));
-        const found = names.filter(name => words.every(word => searchable(name).includes(word)));
-        rows.push(...found.map(name => itemRow(select, name, current, false)));
+        const names = presetEntries().flatMap(({ name, folder, members }) => (folder ? members.map(member => [member, folder.name]) : [[name, '']]));
+        const found = names.filter(([name]) => words.every(word => searchable(name).includes(word)));
+        rows.push(...found.map(([name, folder]) => itemRow(select, name, current, false, folder)));
         if (!found.length) {
             const none = document.createElement('div');
             none.className = 'stqa_preset_none';

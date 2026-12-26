@@ -78,7 +78,12 @@ export function addKeeper(input, tools = null) {
     let closeBox = null;
 
     const written = () => input.value.trim();
-    const add = (text, folder) => items.some(item => item.text === text) || items.unshift({ text, folder });
+    /** A text put in; one that is there already is given back instead. */
+    const add = (text, folder) => {
+        const same = items.find(item => item.text === text);
+        same || items.unshift({ text, folder });
+        return same;
+    };
 
     const found = () => {
         const whole = written();
@@ -190,6 +195,14 @@ export function addKeeper(input, tools = null) {
         }
     };
 
+    /** A kept text on the list being edited, brought into sight and lit for a moment. */
+    const pointAt = (item) => {
+        const row = edit.querySelector('.stqa_qk_list')?.children[items.filter(one => !open || one.folder === open).indexOf(item)];
+        row?.scrollIntoView({ block: 'nearest' });
+        row?.classList.add('stqa_qk_lit');
+        setTimeout(() => row?.classList.remove('stqa_qk_lit'), 1800);
+    };
+
     const drawEdit = () => {
         closeBox = null;
         edit.hidden = mode !== 'edit';
@@ -241,11 +254,14 @@ export function addKeeper(input, tools = null) {
                 text.focus();
                 return;
             }
-            add(fresh.trim(), open);
+            const same = add(fresh.trim(), open);
             fresh = '';
+            // (There already, maybe in another folder: that one is opened, the text shown in it)
+            same && open && (open = same.folder);
             saveSettings();
             draw();
             edit.querySelector('.stqa_qk_fresh textarea').focus();
+            same && pointAt(same);
         }, { icon: 'fa-solid fa-plus', title: '보관함에 추가' }));
         edit.append(row);
         fit(text);
@@ -337,7 +353,7 @@ export function addKeeper(input, tools = null) {
     const editButton = button('stqa_qk_icon', () => {
         // (Done with a new text written but not put in yet: it goes in)
         if (mode === 'edit' && fresh.trim()) {
-            add(fresh.trim(), open);
+            add(fresh.trim(), open) && toastr.info('이미 보관한 글입니다.', '편의성 모음');
             fresh = '';
             saveSettings();
         }
