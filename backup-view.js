@@ -4,7 +4,7 @@
 // it is from; restoring makes a new chat (the open one untouched), as ST's own restore does.
 import { MODULE, isOn } from './settings.js';
 import { screenText } from './util.js';
-import { isOwn, storedBackups, readBackups, freshBackups, forgetBackup, isDeletedHere } from './backup-list.js';
+import { isOwn, storedBackups, readBackups, freshBackups, forgetBackup, isDeletedHere, noteOpened } from './backup-list.js';
 // Whole modules, not names: one ST renames leaves the rest of this extension loading
 import * as script from '../../../../script.js';
 import * as groupChats from '../../../group-chats.js';
@@ -74,6 +74,12 @@ const groupStarts = group => [...new Set([...(group?.chats ?? []), group?.chat_i
 export function backupStart(key) {
     const [kind, id] = key.split('|');
     return kind === 'g' ? `chat_${backupKey(id)}_` : cardStart(id);
+}
+
+/** The open character's (or group's) chat is being read by ST: whether its chats were written on another device meanwhile is noted. */
+export function noteOpenedChat() {
+    const who = owner();
+    who && noteOpened(who.prefix, who.written);
 }
 
 /**

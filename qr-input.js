@@ -676,8 +676,9 @@ function quietRunEvents() {
             // one the run posted: someone else's
             run?.waiting > 0 && index >= run.waitFrom && (run.foreign = true);
             // From hiddenFrom (a QR message being made again) or run.quietFrom (after an empty /gen)
-            // (not once others' messages may be among the run's: those stay, and are told of)
-            const from = run?.foreign ? null : hiddenNow() ?? run?.quietFrom ?? null;
+            // (not once others' messages, or a reply ST itself wrote, may be among the run's: those
+            // stay, and are told of)
+            const from = run?.foreign ? null : hiddenNow() ?? (run?.replied ? null : run?.quietFrom) ?? null;
             if (from !== null && index >= from) {
                 return Promise.resolve();
             }
