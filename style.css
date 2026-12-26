@@ -9740,7 +9740,8 @@ dialog.popup.stqa_ed_dialog {
 
 /* (Room for the date and size still on one line) */
 .stqa_bulk_on > .stqa_chat_item {
-    padding-left: 35px;
+    padding-right: 4px;
+    padding-left: 34px;
 }
 
 .stqa_bulk_on > .stqa_chat_item > .stqa_bulk_tick {
@@ -9749,7 +9750,7 @@ dialog.popup.stqa_ed_dialog {
 
 .stqa_bulk_on .stqa_chat_meta {
     font-size: 0.8em;
-    letter-spacing: -0.02em;
+    letter-spacing: -0.03em;
 }
 
 .stqa_bulk_on > * > .stqa_bulk_tick {

@@ -68,7 +68,8 @@ function renderChatList(listElement, chats, activeChat, highlight = []) {
         title.textContent = chat.name;
         const meta = document.createElement('span');
         meta.className = 'stqa_chat_meta';
-        meta.textContent = [chat.moment.isValid() ? chat.moment.format('lll') : '', chat.size, `${chat.count}💬`].filter(Boolean).join(' · ');
+        // (The joiner keeps the bubble on the number's line)
+        meta.textContent = [chat.moment.isValid() ? chat.moment.format('lll') : '', chat.size, `${chat.count}\u2060💬`].filter(Boolean).join(' · ');
         header.append(title, meta);
 
         const preview = document.createElement('div');
