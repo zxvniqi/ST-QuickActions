@@ -6127,7 +6127,7 @@ body:not(.stqa_chat_sort_on) .stqa_chat_sort.stqa_world_sort {
 /* Chat list window: with the buttons added to its top row, a narrow screen left ST's search box a
    sliver. It keeps a width worth typing in, and goes to the next line when there is no room */
 #shadow_select_chat_popup .flex-container:has(> .stqa_chat_sort) > #select_chat_search {
-    min-width: 110px;
+    min-width: 88px;
 }
 
 /* ---- Character home: stands in the chat's place on ST's start screen */
@@ -9596,6 +9596,7 @@ dialog.popup.stqa_ed_dialog {
 }
 
 .stqa_bulk_on > .stqa_vis_ticked {
+    border-radius: 10px;
     background-color: color-mix(in srgb, var(--SmartThemeQuoteColor) 13%, transparent);
 }
 
