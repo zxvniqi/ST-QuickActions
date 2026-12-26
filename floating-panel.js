@@ -457,9 +457,9 @@ async function askAndDeleteLast() {
         : null;
     let choice;
     if (swipe === null) {
-        choice = await context.Popup.show.confirm('최근 메시지 삭제', '되돌릴 수 없습니다.') ? 'message' : null;
+        choice = await context.Popup.show.confirm('마지막 메시지 삭제', '되돌릴 수 없습니다.') ? 'message' : null;
     } else {
-        const result = await new context.Popup(`<h3>최근 메시지 삭제</h3><div>스와이프 ${swipe + 1}/${last.swipes.length}</div>`, context.POPUP_TYPE.CONFIRM, '', {
+        const result = await new context.Popup(`<h3>마지막 메시지 삭제</h3><div>스와이프 ${swipe + 1}/${last.swipes.length}</div>`, context.POPUP_TYPE.CONFIRM, '', {
             okButton: '현재 답변만 삭제',
             cancelButton: '취소',
             customButtons: ['메시지 전체 삭제'],

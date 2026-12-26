@@ -837,7 +837,7 @@ async function compare(name, fileName, now, file, newName = name) {
         const itemRow = (row) => {
             const kind = kinds.get(row.key);
             const tags = [];
-            kind === 'changed' && tags.push(row.src === 'old' ? tag('kept', '기존 내용 유지') : only ? '' : tag('changed', '바뀜'));
+            kind === 'changed' && tags.push(row.src === 'old' ? tag('kept', '기존 내용 유지') : only ? '' : tag('changed', '변경'));
             !only && kind === 'added' && tags.push(tag('added', '추가'));
             kind === 'mine' && tags.push(tag('mine', '기존 항목'));
             !only && moved.has(row.key) && tags.push(tag('moved', '자리 바뀜'));

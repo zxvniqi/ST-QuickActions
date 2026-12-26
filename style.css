@@ -5959,7 +5959,8 @@ body:not(.stqa_chat_sort_on) .stqa_chat_sort.stqa_world_sort {
     font-weight: 700;
 }
 
-/* The line under the name opens the help: ⌄ at its end, turned over when open */
+/* Both the name and the summary open help. The star still toggles favorites. */
+.stqa_set_name,
 .stqa_set_sum.stqa_set_helpbtn {
     cursor: pointer;
 }
@@ -5975,7 +5976,8 @@ body:not(.stqa_chat_sort_on) .stqa_chat_sort.stqa_world_sort {
     transition: transform 0.18s ease;
 }
 
-.stqa_set_helpbtn[aria-expanded="true"] .stqa_set_chev {
+.stqa_set_helpbtn[aria-expanded="true"] .stqa_set_chev,
+.stqa_set_part[open] > .stqa_set_part_title .stqa_set_chev {
     transform: translateY(1px) rotate(-135deg);
 }
 
@@ -6167,8 +6169,8 @@ body:not(.stqa_chat_sort_on) .stqa_chat_sort.stqa_world_sort {
 }
 
 .stqa_set_part + .stqa_set_part {
-    margin-top: 10px;
-    padding-top: 10px;
+    margin-top: 4px;
+    padding-top: 4px;
     border-top: 1px dashed var(--stqa-line);
 }
 
@@ -6176,7 +6178,18 @@ body:not(.stqa_chat_sort_on) .stqa_chat_sort.stqa_world_sort {
     display: flex;
     align-items: center;
     gap: 6px;
+    min-height: 36px;
+    cursor: pointer;
     font-weight: 700;
+}
+
+.stqa_set_part_title::-webkit-details-marker {
+    display: none;
+}
+
+.stqa_set_part_title .stqa_set_chev {
+    flex: none;
+    margin-left: auto;
 }
 
 .stqa_set_part_title i {
@@ -6188,9 +6201,13 @@ body:not(.stqa_chat_sort_on) .stqa_chat_sort.stqa_world_sort {
     display: flex;
     align-items: center;
     gap: 5px;
-    margin-top: 6px;
+    margin-bottom: 6px;
     font-size: 0.92em;
     color: var(--stqa-sub);
+}
+
+.stqa_set_where:only-child {
+    margin-bottom: 0;
 }
 
 .stqa_set_where i {
