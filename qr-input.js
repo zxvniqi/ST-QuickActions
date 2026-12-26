@@ -136,7 +136,7 @@ function renderHistory(list, input) {
 
 /**
  * 삭제 / 복사 at the left end of the OK / Cancel row and 기록 at its right end; OK / Cancel stay
- * where ST puts them. Each icon is followed by an invisible character, so the button has a
+ * where ST puts them. Returns the right end (보관 goes there too). Each icon is followed by an invisible character, so the button has a
  * line of text like OK / Cancel and comes out as tall as they are in any theme.
  */
 function addTools(input) {
@@ -176,14 +176,38 @@ function addTools(input) {
     } else {
         input.after(left, right, list);
     }
+    return right;
 }
 
-/** An input popup opened during a QR run: show the history, record the answer, or answer it by itself when replaying. */
-function onInputPopup(dialog) {
-    const input = dialog.querySelector('.popup-input');
-    if (!run || !input || input.style.display === 'none' || dialog.dataset.stqaQrInput) {
+// Windows /input is about to open (each { }): only those are a QR's. Any other input window opened while
+// a QR runs (번호로 이동, a rename, ...) is left as it is
+let asks = [];
+
+function watchInputs() {
+    const command = SillyTavern.getContext().SlashCommandParser?.commands?.input;
+    if (!command || typeof command.callback !== 'function' || command.stqaWatched) {
         return;
     }
+    const callback = command.callback;
+    command.callback = async function (...args) {
+        const ask = {};
+        asks.push(ask);
+        try {
+            return await callback.apply(this, args);
+        } finally {
+            asks = asks.filter(other => other !== ask);
+        }
+    };
+    command.stqaWatched = true;
+}
+
+/** An input popup a QR's /input opened: show the history, record the answer, or answer it by itself when replaying. */
+function onInputPopup(dialog) {
+    const input = dialog.querySelector('.popup-input');
+    if (!run || !asks.length || !input || input.style.display === 'none' || dialog.dataset.stqaQrInput) {
+        return;
+    }
+    asks.shift();
     const step = run.answers.length;
     const key = `${run.set.name}.${run.qr.label}#${step}`;
     dialog.dataset.stqaQrInput = key;
@@ -195,11 +219,9 @@ function onInputPopup(dialog) {
         dialog.querySelector(confirmed ? '.popup-button-ok' : '.popup-button-cancel')?.click();
         return;
     }
-    if (isOn('qrHistory')) {
-        addTools(input);
-    }
+    const right = isOn('qrHistory') ? addTools(input) : null;
     if (isOn('qrKeep')) {
-        addKeeper(input);
+        addKeeper(input, right);
     }
     const chatId = SillyTavern.getContext().getCurrentChatId();
     const answered = waitOf(run);
@@ -1029,6 +1051,7 @@ export function initQrInput() {
             if (replaying) {
                 replay = answers.map(answer => ({ ...answer }));
             }
+            watchInputs();
             watchPopups(true);
             let result;
             try {

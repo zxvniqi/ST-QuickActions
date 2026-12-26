@@ -2557,25 +2557,6 @@ body.stqa_options_grid #options .options-content > #stqa_option_trash[data-stqa-
     border-radius: 6px;
 }
 
-/* Hiding a range from the shortcuts: [ ] 부터 [ ] 까지 */
-.stqa_hide_range_row {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    margin: 8px 0 4px;
-}
-
-.stqa_hide_range_row input {
-    width: 5em;
-    margin: 0;
-    text-align: center;
-}
-
-.stqa_hide_range_row span {
-    flex: none;
-}
-
 /* Picking menu items for the shortcuts */
 .stqa_menu_pick_group {
     display: flex;
@@ -8161,6 +8142,10 @@ dialog.popup.stqa_ed_dialog {
 
 .popup-controls .stqa_qr_tools .stqa_qr_btn.stqa_active {
     opacity: 1;
+}
+
+.popup-controls .stqa_qr_tools .stqa_qr_btn.stqa_qk_off {
+    opacity: .3;
 }
 
 /* (Its three icons are of an icon font, each drawn to its own size: set so they look alike) */

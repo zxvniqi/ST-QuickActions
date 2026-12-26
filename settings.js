@@ -4,7 +4,6 @@ const defaultSettings = Object.freeze({
     // The whole extension on / off
     enabled: true,
     characterHome: false,
-    visibilityEditor: false,
     chatPhoto: false,
     sharedPrompts: false,
     noteSlots: false,

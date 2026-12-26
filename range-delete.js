@@ -5,7 +5,6 @@
 // theme draws it; for hiding, its button says 숨기기 while picking.
 import { MODULE, isOn } from './settings.js';
 import { atStartScreen } from './util.js';
-import { openVisibility } from './visibility.js';
 
 const MODE_CLASS = 'stqa_range_mode';
 // ST's own mark for messages picked to be deleted
@@ -204,52 +203,6 @@ function start(mode) {
     document.body.classList.add(MODE_CLASS);
     // Added after the menu's own click, so the tap that opened this doesn't pick a message
     setTimeout(() => active && document.addEventListener('click', onClick, true));
-}
-
-/**
- * Hides the messages from one number to another, for the shortcut button: "[ ] 부터 [ ] 까지".
- * Hidden messages stay in the chat (ST leaves them out of the prompt); the eye on a message shows it again.
- */
-export async function askAndHideRange() {
-    // (숨기기·보이기 창 on: its window, with showing again and the list)
-    if (isOn('visibilityEditor')) {
-        await openVisibility();
-        return;
-    }
-    const { chat, Popup, POPUP_TYPE, POPUP_RESULT, executeSlashCommandsWithOptions, getCurrentChatId } = SillyTavern.getContext();
-    const chatId = getCurrentChatId();
-    const last = chat.length - 1;
-    if (last < 0 || atStartScreen()) {
-        toastr.info('메시지가 없습니다.', TITLE);
-        return;
-    }
-    const content = document.createElement('div');
-    content.className = 'stqa_hide_range';
-    content.innerHTML = `
-        <h3>메시지 범위 숨기기</h3>
-        <div class="stqa_hide_range_row">
-            <input class="text_pole" type="number" inputmode="numeric" min="0" max="${last}" data-end="from"><span>부터</span>
-            <input class="text_pole" type="number" inputmode="numeric" min="0" max="${last}" data-end="to"><span>까지</span>
-        </div>
-        <div class="stqa_hint">메시지 번호: 0 ~ ${last}</div>`;
-    const from = content.querySelector('[data-end="from"]');
-    const to = content.querySelector('[data-end="to"]');
-    const popup = new Popup(content, POPUP_TYPE.CONFIRM, '', { okButton: '숨기기', cancelButton: '취소' });
-    const shown = popup.show();
-    from.focus();
-    // Enter in the first box goes on to the second; in the second it hides
-    from.addEventListener('keydown', event => event.key === 'Enter' && (event.preventDefault(), to.focus()));
-    // (Another chat opened meanwhile: its messages aren't the ones numbered here)
-    if (await shown !== POPUP_RESULT.AFFIRMATIVE || SillyTavern.getContext().getCurrentChatId() !== chatId) {
-        return;
-    }
-    const values = [from.value, to.value].map(value => value.trim());
-    const numbers = values.map(Number);
-    if (values.includes('') || !numbers.every(number => Number.isInteger(number) && number >= 0 && number <= last)) {
-        await Popup.show.text('없는 번호', `두 칸 모두 0 ~ ${last} 사이 번호로 적어 주세요.`);
-        return;
-    }
-    await executeSlashCommandsWithOptions(`/hide ${Math.min(...numbers)}-${Math.max(...numbers)}`);
 }
 
 export function applyRangeDelete() {

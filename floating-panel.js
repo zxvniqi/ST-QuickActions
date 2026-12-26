@@ -5,7 +5,7 @@
 import { MODULE, getSettings, isOn, paintPalette } from './settings.js';
 import { isGenerating, atStartScreen } from './util.js';
 import { getStoredName, setOverride, setOverrideEnabled, setStatusRealName, setNameSwap } from './name-override.js';
-import { askAndHideRange } from './range-delete.js';
+import { openVisibility } from './visibility.js';
 import { openShared, switchInShortcuts } from './prompt-switch.js';
 import { findMenuItem, listItems } from './layout-manager.js';
 import { dressIcon, matchPaper } from './shortcut-icons.js';
@@ -31,7 +31,7 @@ const FLOATING_BUTTONS = Object.freeze([
     { key: 'jump', icon: 'fa-hashtag', label: '번호로 이동' },
     { key: 'down', icon: 'fa-angle-down', label: '한 메시지 아래로' },
     { key: 'bottom', icon: 'fa-angles-down', label: '맨 아래로' },
-    { key: 'hideRange', icon: 'fa-eye-slash', label: '메시지 범위 숨기기' },
+    { key: 'hideRange', icon: 'fa-comment-slash', label: '메시지 숨기기·삭제' },
     { key: 'names', icon: 'fa-id-badge', label: '이름 바꾸기' },
     { key: 'sharedPrompts', icon: 'stqa_icon_cards', label: '프롬프트 스위치' },
 ]);
@@ -45,9 +45,7 @@ const FEATURE_BUTTONS = Object.freeze({ sharedPrompts: switchInShortcuts });
  * in the default order.
  */
 export function orderedFloatingButtons() {
-    // (With the window that hides, shows and deletes, that button is named and drawn for all of it)
-    const whole = isOn('visibilityEditor');
-    const buttons = [...FLOATING_BUTTONS.map(button => (whole && button.key === 'hideRange' ? { ...button, icon: 'fa-comment-slash', label: '메시지 숨기기·삭제' } : button)), ...extraButtons()];
+    const buttons = [...FLOATING_BUTTONS, ...extraButtons()];
     const keys = buttons.map(button => button.key);
     const order = (getSettings().floatingOrder ?? []).filter(key => keys.includes(key));
     keys.forEach((key, index) => {
@@ -579,7 +577,7 @@ const ACTIONS = {
     jump: askAndJump,
     down: () => stepMessage(1),
     bottom: scrollToBottom,
-    hideRange: askAndHideRange,
+    hideRange: openVisibility,
     sharedPrompts: () => openShared(document.querySelector('[data-key="sharedPrompts"]')),
 };
 

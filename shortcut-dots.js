@@ -265,8 +265,6 @@ angelcore: {
     names: ['cf97ae fef4f7 fdedf3 dfa9be fce7ee f9dfe8 f6d4e0 86abc6 f3cad9 fcfeff fafdfe f7fcfe f5fbfe f2fafd fdf1f6 a9cde2 eef7fc fce8ef e8f4fb f9dde7 e2f1f9 f4cedc dbeef7 d5eaf6', `
 
 
-
-
 ......000.....000
 .....01110...01110
 .....0223200023220
@@ -285,6 +283,8 @@ angelcore: {
 .7mmmm0mmmmmmmmmmmmmm7
 .7nfnfnfnfnfnfnfnfnfn7
 ..7777777777777777777
+
+
 `],
     swap: ['86abc6 dceff8 ffffff a9d3ea', `
 
@@ -331,7 +331,7 @@ angelcore: {
 `],
 },
 devilcore: {
-    trash: ['665a87 d7cce8 cabde0 bbacd6 aa9bc9 423e59 a5a2c0 9d99b8 9a97b8 9591b4 8f8cb0 8a86ac 8581a7 807ca2 7b779d 767198 716c93', `
+    trash: ['665a87 d7cce8 cabde0 bbacd6 aa9bc9 423e59 a5a2c0 9d99b8 9a97b8 9591b4 8f8cb0 8a86ac 8581a7 807ca2 7b779d 767198 716c93 4a4468', `
 
 
 .........00.00
@@ -345,12 +345,12 @@ devilcore: {
 ....555555555555555
 .....5787878787875
 .....5999999999995
-.....5aa7aa7aa7aa5
-.....5bb7bb7bb7bb5
-.....5cc7cc7cc7cc5
-.....5dd7dd7dd7dd5
-.....5ee7ee7ee7ee5
-......5f7ff7ff7f5
+.....5aahaahaahaa5
+.....5bbhbbhbbhbb5
+.....5cchcchcchcc5
+.....5ddhddhddhdd5
+.....5eeheeheehee5
+......5fhffhffhf5
 ......5ggggggggg5
 .......555555555
 
@@ -507,9 +507,7 @@ devilcore: {
 
 
 `],
-    names: ['665a87 dbd1ea d1c6e5 8172a6 c8bbdf bdafd8 b1a3cf 423e59 a696c6 a4a1c0 9e9bbb 9995b7 938fb3 8d89ae d7cce8 9d99b8 8783a9 cabde0 827ea4 bbacd6 7c789e aa9bc9 777299 716d93', `
-
-
+    names: ['665a87 dbd1ea d1c6e5 8172a6 c8bbdf bdafd8 b1a3cf 423e59 a696c6 a4a1c0 9e9bbb 9995b7 938fb3 8d89ae d7cce8 9d99b8 8783a9 cabde0 827ea4 bbacd6 7c789e aa9bc9 777299 716d93 4a4468', `
 
 
 ......000.....000
@@ -523,13 +521,15 @@ devilcore: {
 .7aaaaaaaaaaaaaaaaaaa7
 .7bbbbbbbbbbbbbbbbbbb7
 .7cc00c00cccccccccccc7
-.7d0ee0ee0ddfffffffdd7
+.7d0ee0ee0ddooooooodd7
 .7g0hhhhh0ggggggggggg7
-.7ii0jjj0iiifffffiiii7
+.7ii0jjj0iiioooooiiii7
 .7kkk0l0kkkkkkkkkkkkk7
 .7mmmm0mmmmmmmmmmmmmm7
 .7nfnfnfnfnfnfnfnfnfn7
 ..7777777777777777777
+
+
 `],
     swap: ['4c263e b44257 ce5466 97344c e47581 f49fa3 7a2b44 fccaca 5e2e48 ffecea', `
 

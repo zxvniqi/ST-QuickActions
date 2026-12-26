@@ -53,8 +53,8 @@ function field(tag, value, label) {
     return element;
 }
 
-/** Puts the line under an input window's box. */
-export function addKeeper(input) {
+/** Puts the line under an input window's box; its 보관 button among the window's tools (`tools`), if it has them. */
+export function addKeeper(input, tools = null) {
     const settings = getSettings();
     const folders = settings.qrKeepFolders;
     const items = settings.qrKeepItems;
@@ -296,7 +296,7 @@ export function addKeeper(input) {
         edit.append(list);
     };
 
-    const keepButton = button('stqa_qk_icon', async () => {
+    const keepButton = button(tools ? 'stqa_qr_btn' : 'stqa_qk_icon', async () => {
         const text = written();
         const at = items.findIndex(item => item.text === text);
         if (!text) {
@@ -327,14 +327,15 @@ export function addKeeper(input) {
         typed = false;
         draw();
     }, { icon: 'fa-solid fa-pen', title: '보관한 글 정리' });
-    bar.append(keepButton, editButton);
+    tools ? tools.append(keepButton) : bar.append(keepButton);
+    bar.append(editButton);
 
     const draw = () => {
         const at = edit.querySelector('.stqa_qk_list')?.scrollTop ?? 0;
         folders.includes(open) || (open = '');
         const text = written();
         const kept = items.some(item => item.text === text);
-        keepButton.hidden = mode === 'edit';
+        keepButton.hidden = !tools && mode === 'edit';
         keepButton.classList.toggle('stqa_qk_off', !text);
         keepButton.classList.toggle('stqa_active', kept);
         keepButton.firstElementChild.className = `${kept ? 'fa-solid' : 'fa-regular'} fa-bookmark`;
@@ -348,6 +349,7 @@ export function addKeeper(input) {
 
     // A tap on the line leaves the box being typed in as it is (the phone's keyboard neither shuts nor opens)
     root.addEventListener('mousedown', event => event.target.closest('.stqa_qk_field') || event.preventDefault());
+    keepButton.addEventListener('mousedown', event => event.preventDefault());
     input.addEventListener('input', () => {
         typed = true;
         mode === 'edit' || draw();

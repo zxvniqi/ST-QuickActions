@@ -1,6 +1,6 @@
 // The shortcuts' icon sets (바로가기 · 프롬프트 스위치): every button drawn anew in one manner, 32 × 32.
 // The first three and the paws take the bar's own text colour (what is "paper" in them comes from
-// --stqa_icon_paper); the others bring their colours. 은색 is drawn as solid things and kept as pictures.
+// --stqa_icon_paper); the others bring their colours. 은색 and the seasons are drawn as solid things and kept as pictures.
 import { getSettings } from './settings.js';
 import { dotted } from './shortcut-dots.js';
 
@@ -15,6 +15,10 @@ export const ICON_SETS = Object.freeze([
     { value: 'silver', label: '실버' },
     { value: 'angelcore', label: '엔젤' },
     { value: 'devilcore', label: '데빌' },
+    { value: 'spring', label: '봄' },
+    { value: 'summer', label: '여름' },
+    { value: 'autumn', label: '가을' },
+    { value: 'winter', label: '겨울' },
 ]);
 
 // Sets in the text's colour: dimmed like the icons beside them
@@ -146,8 +150,10 @@ const jelly = {
 };
 
 const DRAWN = Object.freeze({ thin, cut, pixel, paw, cats, jelly });
-const SILVER = Object.freeze(['top', 'up', 'down', 'bottom', 'jump', 'hide', 'names', 'trash', 'swap', 'more']);
-const silverAt = key => new URL(`./icons/silver-${key}.png`, import.meta.url).href;
+// Sets kept as pictures (icons/<set>-<key>.png)
+const PICTURED = Object.freeze(['silver', 'spring', 'summer', 'autumn', 'winter']);
+const PICTURED_KEYS = Object.freeze(['top', 'up', 'down', 'bottom', 'jump', 'hide', 'names', 'trash', 'swap', 'more']);
+const pictureAt = (set, key) => new URL(`./icons/${set}-${key}.png`, import.meta.url).href;
 
 const DEFS = `<svg id="stqa_icon_defs" width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
     <pattern id="stqa_i_dot" width="2.6" height="2.6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><circle cx="1.3" cy="1.3" r=".75" fill="currentColor"/></pattern>
@@ -191,8 +197,8 @@ export function matchPaper(colour) {
 
 /** The picture of a button in a set, or null (the plain set, a button none was drawn for). */
 function shortcutIcon(set, key) {
-    if (set === 'silver' && SILVER.includes(key)) {
-        return `<img class="stqa_drawn_picture${key === 'hide' || key === 'swap' ? ' stqa_drawn_black' : ''}" src="${silverAt(key)}" alt="" draggable="false">`;
+    if (PICTURED.includes(set) && PICTURED_KEYS.includes(key)) {
+        return `<img class="stqa_drawn_picture${set === 'silver' && (key === 'hide' || key === 'swap') ? ' stqa_drawn_black' : ''}" src="${pictureAt(set, key)}" alt="" draggable="false">`;
     }
     const drawing = Object.hasOwn(DRAWN, set) ? DRAWN[set][key] : dotted(set, key);
     if (!drawing) {
