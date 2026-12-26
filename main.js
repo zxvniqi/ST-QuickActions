@@ -62,26 +62,26 @@ const CHIP_TOLERANCE = 8;
 const FEATURES = Object.freeze({
     characterHome: ['캐릭터 홈', '시작 화면에서 최근 채팅과 캐릭터를 한눈에 봅니다.\n· 캐릭터 홈을 켜면 기본 시작 화면의 ‘최근 채팅 펼치기’는 보이지 않습니다.\n· 맨 위 카드를 누르면 대화를 이어갑니다. 옆으로 밀면 다른 채팅이 보입니다. 검색창 옆 시계 버튼에서 최근 채팅 수를 정합니다.\n· 동그란 사진은 즐겨찾기한 캐릭터입니다. ‘전체’에서 이름 앞의 별을 누르면 즐겨찾기에서 빠집니다.\n· 태그 아이콘으로 목록을 걸러 보고 옆 버튼으로 카드 보기와 목록 보기를 전환합니다.\n· 캐릭터 사진을 누르면 채팅이 열립니다. ‘채팅 목록 먼저 열기’를 켜면 대화를 직접 고를 수 있습니다.\n· 이름 옆 ⋮에서 즐겨찾기, 태그, 캐릭터 정보를 편집합니다. 목록 보기에서는 세 버튼이 항상 보입니다. 수정한 내용은 자동으로 저장됩니다.\n· 편집 창의 사진 아래에서 로어북과 페르소나를 연결합니다. ‘더 보기’에서 카드를 교체하거나 복제·삭제합니다.\n· ···에서 파일이나 URL로 캐릭터를 불러오고 캐릭터·그룹을 만듭니다. ‘태그 관리’에서 태그 이름과 색을 바꾸거나 태그를 삭제합니다.\n· 카드를 길게 누르면 여러 캐릭터의 즐겨찾기와 태그를 바꾸거나 한꺼번에 복제·삭제할 수 있습니다.'],
     chatPhoto: ['채팅별 프로필 사진', '같은 캐릭터도 채팅마다 다른 사진을 쓸 수 있습니다.\n· 메시지 옆 캐릭터 사진을 누른 뒤 큰 사진 아래에서 ＋로 사진을 추가합니다. 캐릭터마다 최대 20장까지 등록할 수 있습니다.\n· 작은 사진을 누르면 이 채팅에 적용됩니다. 맨 앞 사진을 누르면 원래 사진으로 돌아갑니다.\n· 추가한 사진은 같은 캐릭터의 다른 채팅에서도 쓸 수 있습니다. 사진을 삭제하면 그 사진을 쓰던 채팅은 모두 원래 사진으로 돌아갑니다.\n· 그룹 채팅과 내 프로필 사진에는 적용되지 않습니다.'],
-    sharedPrompts: ['프롬프트 스위치', '채팅 중에 프롬프트 항목을 바로 켜고 끕니다.\n· 버튼을 누르면 입력창 위에 목록이 열립니다. 버튼을 한 번 더 누르거나 목록 밖을 누르면 닫힙니다. 버튼 위치는 바로가기, 입력창, 마법봉 메뉴 중에서 고릅니다.\n· ‘공통’에 추가한 글은 어떤 프롬프트를 사용하든 함께 보냅니다. ＋로 직접 쓰거나 ‘가져오기’로 저장한 항목을 가져옵니다. 같은 글이 이미 켜져 있으면 ‘중복’으로 표시하고 한 번만 보냅니다.\n· ‘지금 프롬프트’에서 ‘고르기’를 눌러 자주 바꾸는 항목을 등록합니다. 선택한 항목은 프롬프트별로 기억합니다.\n· 프롬프트 이름을 눌러 다른 프롬프트로 전환합니다. 저장하지 않은 변경 사항이 있으면 저장할지 묻습니다. ‘빠른 전환’을 켜 두면 저장한 조합도 적용할 수 있습니다.\n· 항목을 길게 누르면 공통 글을 수정·삭제하거나 현재 프롬프트의 항목을 스위치 목록에서 뺄 수 있습니다.\n· ‘묶기’를 누르고 항목을 고른 뒤 다시 ‘묶기’를 눌러 이름을 입력합니다. 묶음을 누르면 접히고, 길게 누르면 이름을 바꾸거나 묶음을 해제할 수 있습니다.'],
-    noteSlots: ['작가 노트 저장·전환', '작가 노트를 여러 개 저장해 두고 바꿔 씁니다.\n· ‘새 슬롯’으로 현재 노트에 이름을 붙여 저장합니다. ‘저장’을 누르면 선택한 슬롯에 덮어씁니다.\n· 노트 위에서 슬롯을 고르면 내용과 위치, 깊이, 주기가 현재 채팅에 적용됩니다.\n· ‘다른 채팅에서’를 눌러 같은 캐릭터의 노트를 확인하고 ‘이 노트 넣기’로 가져옵니다.\n· 기본 작가 노트 위의 버튼으로 현재 노트를 기본값으로 저장하거나 기본 노트를 가져옵니다.\n· 노트를 적용하거나 슬롯을 삭제한 직후 알림을 누르면 되돌릴 수 있습니다.'],
+    sharedPrompts: ['프롬프트 스위치', '채팅 중에 프롬프트 항목을 바로 켜고 끕니다.\n· 버튼을 누르면 입력창 위에 목록이 열립니다. 버튼을 한 번 더 누르거나 목록 밖을 누르면 닫힙니다. 버튼 위치는 바로가기, 입력창, 마법봉 메뉴 중에서 고릅니다.\n· ‘공통’에 추가한 글은 어떤 프롬프트를 사용하든 함께 보냅니다. ＋로 직접 쓰거나 ‘가져오기’로 저장한 항목을 가져옵니다. 같은 글이 이미 켜져 있으면 ‘중복’으로 표시하고 한 번만 보냅니다.\n· 프롬프트 이름 옆의 ‘고르기’를 눌러 자주 바꾸는 항목을 등록합니다. 선택한 항목은 프롬프트별로 기억합니다.\n· 프롬프트 이름을 눌러 다른 프롬프트로 전환합니다. 저장하지 않은 변경 사항이 있으면 저장할지 묻습니다. ‘빠른 전환’을 켜 두면 저장한 조합도 적용할 수 있습니다.\n· 항목을 길게 누르면 공통 글을 수정·삭제하거나 현재 프롬프트의 항목을 스위치 목록에서 뺄 수 있습니다.\n· ‘묶기’를 누르고 항목을 고른 뒤 다시 ‘묶기’를 눌러 이름을 입력합니다. 묶음을 누르면 접히고, 길게 누르면 이름을 바꾸거나 묶음을 해제할 수 있습니다.'],
+    noteSlots: ['작가 노트 저장·전환', '작가 노트를 여러 개 저장해 두고 바꿔 씁니다.\n· ‘새 슬롯’으로 현재 노트에 이름을 붙여 저장합니다. ‘저장’을 누르면 선택한 슬롯에 덮어씁니다.\n· 노트 위에서 슬롯을 고르면 내용과 위치, 깊이, 주기가 현재 채팅에 적용됩니다.\n· ‘다른 채팅에서 가져오기’를 눌러 같은 캐릭터의 노트를 확인하고 ‘이 노트 넣기’로 가져옵니다.\n· 기본 작가 노트 위의 버튼으로 현재 노트를 기본값으로 저장하거나 기본 노트를 가져옵니다.\n· 노트를 적용하거나 슬롯을 삭제한 직후 알림을 누르면 되돌릴 수 있습니다.'],
     runnerReplace: ['태번 헬퍼 코드 교체', '스크립트의 이름과 설정을 유지하고 코드만 바꿉니다.\n· 스크립트 옆 ···에서 내보내기 옆 교체 버튼을 누르고 .json 또는 .js 파일을 선택합니다.\n· 목록 순서, 켜짐 상태, 저장된 값도 유지됩니다. 교체 직후 알림을 누르면 되돌릴 수 있습니다.'],
     deleteButton: ['삭제', '메시지의 연필 옆에 삭제 버튼을 표시합니다.\n· 편집 화면을 열지 않고 메시지를 지울 수 있습니다. 실리태번의 삭제 확인 설정을 따릅니다.\n· 삭제 확인이 켜져 있고 마지막 답변이 여러 개라면, 지금 보고 있는 답변만 지울지 선택할 수 있습니다.'],
     footerSwipe: ['답변 넘기기 버튼', '마지막 답변 아래에 이전·다음 버튼이 생깁니다.\n· 기본 화살표 대신 ‹ 1/3 ›처럼 답변 번호와 버튼이 표시됩니다. 모양과 위치를 바꿀 수 있습니다.\n· 일반 채팅에서 마지막 답변까지 본 뒤 ›를 누르면 새 답변이 생성됩니다.\n· 아직 대화를 시작하지 않은 첫 인사말이나 숨긴 메시지는 마지막에서 처음으로 돌아갑니다.'],
-    swipeList: ['답변 목록 보기', '답변 번호를 누르면 다른 답변도 한눈에 볼 수 있습니다.\n· 같은 메시지의 여러 답변을 스와이프라고 합니다. 카드마다 번호, 글자 수와 첫 부분이 보입니다. 현재 답변에는 ‘지금’이 표시됩니다.\n· 카드를 누르면 그 답변으로 바뀝니다. 오른쪽 위 버튼으로 전문을 읽을 수 있습니다.\n· 번역문을 보고 있다면 카드에도 번역문이 표시됩니다. 크게 보기에서 원문과 번역문을 전환합니다.\n· ‘여러 개 고르기’로 답변을 한꺼번에 삭제할 수 있습니다. 하나는 남겨야 합니다. 메시지 휴지통을 켜 두면 삭제한 답변도 보관됩니다.'],
+    swipeList: ['답변 목록 보기', '답변 번호를 누르면 다른 답변도 한눈에 볼 수 있습니다.\n· 같은 메시지의 여러 답변을 스와이프라고 합니다. 카드마다 번호, 글자 수와 첫 부분이 보입니다. 보고 있는 답변에는 ‘현재 답변’이 표시됩니다.\n· 카드를 누르면 그 답변으로 바뀝니다. 오른쪽 위 버튼으로 전문을 읽을 수 있습니다.\n· 번역문을 보고 있다면 카드에도 번역문이 표시됩니다. 크게 보기에서 원문과 번역문을 전환합니다.\n· ‘여러 개 고르기’로 답변을 한꺼번에 삭제할 수 있습니다. 하나는 남겨야 합니다. 메시지 휴지통을 켜 두면 삭제한 답변도 보관됩니다.'],
     selectionTools: ['선택한 부분 수정·삭제', '메시지에서 원하는 부분만 골라 고치거나 지웁니다.\n· ‘수정’을 누르면 선택한 부분만 편집합니다. 번역문을 보고 있다면 번역문이 열립니다. 원문을 고치려면 ‘원문 전환’을 누르고 선택 범위를 확인하세요.\n· ‘삭제’를 누르면 선택한 부분만 지웁니다. 번역된 메시지라면 원문과 번역문 중 어디에서 지울지 고릅니다. 삭제 직후 알림을 누르면 되돌릴 수 있습니다.\n· 버튼은 화면 아래나 선택한 글 위·아래에 표시할 수 있습니다.'],
-    emptyReplyDelete: ['빈 답변 자동 처리', '빈 답변을 지울지, 다시 생성할지 선택합니다.\n· 글과 추론 내용, 사진, 파일이 모두 없을 때만 빈 답변으로 봅니다. QR로 만든 답변에도 적용됩니다. 직접 생성을 중단한 경우에는 작동하지 않습니다.\n· ‘지우기만’을 선택하면 여러 답변 중 비어 있는 답변만 삭제합니다. 자동으로 지운 빈 답변은 휴지통에 남지 않습니다.\n· ‘다시 생성만’은 빈 답변을 남겨 두고 새 답변을 만듭니다. ‘지우고 다시 생성’은 빈 답변을 먼저 삭제합니다.\n· 다시 생성은 설정한 횟수만큼만 시도합니다. 최대 10번까지 설정할 수 있습니다.\n· 답변이 아예 생성되지 않아도 선택한 오류가 발생하면 다시 시도합니다. ‘요청 많음’ 오류는 5초 뒤에 다시 시도합니다.'],
+    emptyReplyDelete: ['빈 답변 자동 처리', '빈 답변을 지울지, 다시 생성할지 선택합니다.\n· 글과 추론 내용, 사진, 파일이 모두 없을 때만 빈 답변으로 봅니다. QR로 만든 답변에도 적용됩니다. 직접 생성을 중단한 경우에는 작동하지 않습니다.\n· ‘지우기만’을 선택하면 여러 답변 중 비어 있는 답변만 삭제합니다. 자동으로 지운 빈 답변은 휴지통에 남지 않습니다.\n· ‘다시 생성만’은 빈 답변을 남겨 두고 새 답변을 만듭니다. ‘지우고 다시 생성’은 빈 답변을 먼저 삭제합니다.\n· 다시 생성은 설정한 횟수만큼만 시도합니다. 최대 10번까지 설정할 수 있습니다.\n· 답변이 아예 생성되지 않아도 선택한 오류가 발생하면 다시 시도합니다. ‘요청 많음 (429)’ 오류는 5초 뒤에 다시 시도합니다.'],
     keepStatusPanels: ['상태창 자동 복구', '상태창이 코드로 보이면 자동으로 다시 그립니다.\n· 번역하거나 채팅을 다시 연 뒤 태번 헬퍼의 HTML 화면이 깨질 때 작동합니다. 번역문은 바뀌지 않습니다.\n· 계속 코드가 보이면 ‘다시 그리기’를 켜고 해당 메시지에서 ⟳를 누르세요.'],
     redrawButton: ['다시 그리기', '메시지 메뉴에 화면을 다시 그리는 ⟳ 버튼을 추가합니다.\n· 상태창이 코드로 보일 때 사용합니다. 메시지 내용은 바뀌지 않습니다.\n· 답변 생성 중에는 사용할 수 없습니다.'],
     chatPicker: ['채팅 목록 먼저 열기', '캐릭터를 누르면 이어갈 채팅을 고를 수 있습니다.\n· 캐릭터 목록과 즐겨찾기, 캐릭터 홈에서 사용할 수 있습니다. 아직 채팅이 없으면 새 채팅이 열립니다.\n· 목록에서 채팅 이름을 바꾸거나 채팅을 내보내고, 옮기고, 삭제할 수 있습니다. ZIP 아이콘 옆 목록 버튼으로 여러 채팅을 선택합니다.\n· 위쪽에서 전체 채팅을 ZIP 파일로 내보내거나 불러옵니다. 채팅 하나만 가져오거나 백업을 볼 수도 있습니다.\n· 해골 버튼을 누르면 캐릭터 자체를 삭제하는 확인 창이 열립니다.'],
     chatExportAll: ['전체 내보내기·불러오기', '한 캐릭터의 채팅 전체를 ZIP 파일 하나로 받습니다.\n· 기본 채팅 목록의 ‘채팅 가져오기’ 옆에서 ZIP 아이콘을 누릅니다.\n· 폴더 아이콘으로 ZIP 파일이나 여러 .jsonl 파일을 불러옵니다. 기존 채팅과 이름이 겹치면 새 이름 뒤에 (2)를 붙입니다.'],
-    chatSort: ['정렬', '마지막 대화 시각이나 채팅을 만든 날짜로 정렬합니다.\n· ‘최근 대화순’은 마지막 메시지가 최신인 채팅부터 보여 줍니다.\n· ‘최신순’과 ‘오래된 순’은 채팅을 만든 날짜를 기준으로 합니다. 이름에 날짜가 없으면 처음 한 번 파일에서 확인하므로 시간이 걸릴 수 있습니다.\n· 기본 채팅 목록과 편의성 모음의 채팅 목록에 같은 순서를 적용합니다.'],
+    chatSort: ['정렬', '마지막 대화 시각이나 채팅을 만든 날짜로 정렬합니다.\n· ‘마지막 대화순’은 마지막 메시지가 최신인 채팅부터 보여 줍니다.\n· ‘최근에 만든 순’과 ‘먼저 만든 순’은 채팅을 만든 날짜를 기준으로 합니다. 이름에 날짜가 없으면 처음 한 번 파일에서 확인하므로 시간이 걸릴 수 있습니다.\n· 기본 채팅 목록과 편의성 모음의 채팅 목록에 같은 순서를 적용합니다.'],
     newChatName: ['새 채팅 이름 입력', '새 채팅을 시작할 때 이름을 직접 정할 수 있습니다.\n· 이름을 입력하거나 추천 이름을 고릅니다. 비워 두면 캐릭터 이름과 날짜를 사용합니다. 이름이 겹치면 뒤에 (2)를 붙입니다.\n· 취소하면 채팅을 만들지 않습니다. 편의성 모음의 채팅 목록에서도 이름을 정할 수 있습니다.\n· 캐릭터를 처음 열 때 자동으로 생기는 채팅과 그룹 채팅에서는 이름을 묻지 않습니다.'],
     branchName: ['분기에 원본 이름 넣기', '분기 이름에 원본 채팅 이름을 자동으로 넣습니다.\n· 메시지에서 분기를 만들면 ‘Branch - 원본 채팅 이름 - 시간’ 형식으로 저장합니다.\n· 원본 이름에 붙은 날짜는 뺍니다. 분기에서 다시 분기를 만들어도 Branch는 한 번만 붙습니다.\n· 그룹 채팅에는 적용되지 않습니다. 원본으로 돌아가는 방법은 그대로입니다.'],
     chatManage: ['이동·일괄 편집', '채팅을 다른 캐릭터로 옮기거나 여러 채팅을 한꺼번에 정리합니다.\n· 삭제 버튼 왼쪽 화살표를 누르고 옮길 캐릭터를 고릅니다. 같은 이름이 있으면 뒤에 (2)를 붙입니다.\n· 목록 버튼으로 여러 채팅을 골라 이동하거나 삭제할 수 있습니다. 내보낼 때는 ZIP 파일 하나로 받습니다.\n· 그룹 채팅에서는 사용할 수 없습니다.'],
     chatQuickRename: ['이름 바꾸기', '페르소나나 캐릭터 이름을 채팅 이름으로 씁니다.\n· 연필 옆 사람 모양 버튼을 누르고 원하는 이름을 선택합니다. 채팅을 만든 날짜도 붙일 수 있습니다.\n· 채팅에 고정한 페르소나를 먼저 사용합니다. 없으면 마지막으로 쓴 페르소나, 캐릭터에 연결한 페르소나, 기본 페르소나, 현재 페르소나 순으로 선택합니다.'],
     rangeDelete: ['범위 삭제', '처음과 끝 메시지를 눌러 그 구간만 삭제합니다.\n· 입력창 왼쪽 ☰에서 ‘메시지 범위 삭제’를 선택합니다. 처음과 끝에 누른 메시지도 포함됩니다.\n· 선택한 범위를 확인하고 입력창 자리에 있는 ‘삭제’를 누릅니다. ‘취소’를 누르면 삭제하지 않고 닫습니다.'],
     rangeHide: ['범위 숨기기', '선택한 메시지를 채팅에 남겨 두고 AI에게 보내지 않습니다.\n· 입력창 왼쪽 ☰에서 ‘메시지 범위 숨기기’를 선택하고 처음과 끝 메시지를 누른 뒤 ‘숨기기’를 누릅니다.\n· 눈 모양 버튼으로 숨기기를 해제할 수 있습니다.\n· 바로가기의 ‘메시지 숨기기·삭제’에서는 메시지 번호를 입력하거나 목록에서 고릅니다. 이 설정과 별도로 작동합니다.'],
-    messageTrash: ['메시지 휴지통', '삭제한 메시지와 답변을 채팅별로 보관합니다.\n· ☰에서 ‘휴지통’을 열고 ‘되살리기’를 누르면 메시지가 원래 자리로 돌아갑니다.\n· 같은 메시지에서 삭제한 답변 후보는 한데 모입니다. 되살리면 후보 목록 끝에 추가됩니다. 메시지 자체가 없으면 원래 자리에 새로 만듭니다.\n· 자동으로 삭제한 빈 답변은 보관하지 않습니다.\n· 보관 기간이 지나면 실리태번을 시작할 때 삭제합니다. 최대 개수를 넘으면 채팅별로 오래된 항목부터 삭제합니다.\n· 채팅을 삭제하면 해당 휴지통도 사라집니다. 휴지통은 백업과 별도로 서버 공간을 사용합니다.'],
+    messageTrash: ['메시지 휴지통', '삭제한 메시지와 답변을 채팅별로 보관합니다.\n· ☰에서 ‘휴지통’을 열고 ‘복원’을 누르면 메시지가 원래 자리로 돌아갑니다.\n· 같은 메시지에서 삭제한 답변 후보는 한데 모입니다. 복원하면 후보 목록 끝에 추가됩니다. 메시지 자체가 없으면 원래 자리에 새로 만듭니다.\n· 자동으로 삭제한 빈 답변은 보관하지 않습니다.\n· 보관 기간이 지나면 실리태번을 시작할 때 삭제합니다. 최대 개수를 넘으면 채팅별로 오래된 항목부터 삭제합니다.\n· 채팅을 삭제하면 해당 휴지통도 사라집니다. 휴지통은 백업과 별도로 서버 공간을 사용합니다.'],
     backupView: ['백업 보기', '백업을 미리 보고 새 채팅으로 불러옵니다.\n· 채팅 목록에서 ‘Backups’를 누르면 현재 캐릭터나 그룹의 백업이 최신순으로 보입니다. ‘전체’를 누르면 다른 백업도 볼 수 있습니다.\n· 저장 시각과 메시지 수로 백업을 찾습니다. 이전 목록을 먼저 보여 주고 새 백업을 확인해 추가합니다.\n· ‘보기’에서 긴 메시지를 누르면 전체 내용이 펼쳐집니다. 불러와도 현재 채팅은 그대로 남습니다.'],
     chatReplace: ['단어 바꾸기', '현재 채팅에서 단어나 문구를 한꺼번에 바꿉니다.\n· ☰에서 ‘채팅 단어 바꾸기’를 엽니다. 번역문도 함께 바뀝니다. 다른 답변을 제외하려면 ‘다른 답변(스와이프)에서도 바꾸기’를 끕니다.\n· 메시지 번호로 범위를 정합니다. 두 칸을 모두 비우면 채팅 전체가 대상입니다. 검색 결과 수를 누르고 바꾸지 않을 곳의 체크를 해제합니다.\n· ‘단어 단위로만’을 켜고 20을 찾으면 ‘20년’과 ‘(20)’은 포함되고 ‘2025’는 제외됩니다.\n· 새로고침 전까지 알림이나 창의 ‘되돌리기’로 취소할 수 있습니다. 답변 생성 중에는 사용할 수 없습니다.'],
     chatSearch: ['찾기', '이전 메시지까지 검색해 가장 최근 결과부터 보여 줍니다.\n· ☰에서 ‘채팅에서 찾기’를 누르고 위쪽 검색창에 단어를 입력합니다. 아직 화면에 불러오지 않은 메시지도 검색합니다.\n· ▲를 누르면 더 오래된 메시지로, ▼를 누르면 더 최근 메시지로 이동합니다. 현재 결과는 진한 주황색으로 표시됩니다.\n· 아래에는 메시지 번호와 그 안에서 몇 번째로 나온 단어인지 표시됩니다. ✕를 누르면 검색이 끝납니다.\n· 휴대폰에서는 엔터로 검색합니다. 컴퓨터에서는 엔터를 누를 때마다 다음 결과로 이동합니다.'],
@@ -94,26 +94,26 @@ const FEATURES = Object.freeze({
     qrKeep: ['QR 입력 보관함', '자주 쓰는 글을 저장해 두고 QR 입력창에 넣습니다.\n· 책갈피를 누르면 입력한 글이 저장됩니다. 다시 누르면 보관함에서 빠집니다.\n· 입력칸 아래 목록을 옆으로 밀어 글을 고릅니다. 입력 중에는 일치하는 글만 보입니다. 쉼표가 있으면 마지막 쉼표 뒤의 글로 찾습니다.\n· 연필 버튼으로 글을 추가하거나 수정·삭제합니다. 줄바꿈도 그대로 저장됩니다.\n· 폴더 없이도 저장할 수 있습니다. 폴더 이름이나 ‘폴더 없음’을 누르면 글을 다른 폴더로 옮길 수 있습니다.'],
     qrSwipe: ['QR 답변 다시 생성', '마지막 답변을 넘기면 같은 입력으로 QR을 다시 실행합니다.\n· 새 결과는 같은 메시지의 답변 후보로 추가됩니다.\n· 기능을 켠 뒤 QR로 만든 메시지부터 적용됩니다.'],
     hideInputPlaceholder: ['입력창 안내 문구', '빈 입력창에 보이는 문구를 숨기거나 바꿉니다.\n· ‘숨기기’를 선택하면 문구가 사라집니다. ‘바꾸기’를 선택하고 원하는 문구를 입력합니다. 입력란을 비우면 기본 문구가 보입니다.'],
-    floatingPanel: ['바로가기 버튼', '메시지 이동·삭제 등 자주 쓰는 기능을 한곳에 모읍니다.\n· 표시할 버튼을 선택합니다. 버튼을 길게 눌러 끌면 순서가 바뀝니다.\n· 입력창 위에 항상 표시하거나 ⋯로 열고 닫을 수 있습니다. 화면에 띄운 버튼은 길게 눌러 옮기고 가로나 세로로 펼칠 수 있습니다.\n· ‘아이콘’에서 전체 모양을 바꾸거나 버튼 하나만 바꿉니다. 전체를 바꾸면 ⋯와 프롬프트 스위치도 바뀝니다. 직접 추가한 메뉴 항목은 원래 아이콘을 유지합니다.\n· ‘메뉴 항목 추가’에서 마법봉, 옵션 메뉴, 입력창의 버튼이나 확장 설정을 추가합니다.\n· 한 메시지씩 이동할 때는 화면 맨 위 메시지가 기준입니다. 버튼을 길게 누르면 천천히 스크롤됩니다.\n· ‘메시지 숨기기·삭제’에서 위쪽은 숨기기·해제, 아래쪽은 삭제입니다. 시작 번호를 비우면 처음부터, 끝 번호를 비우면 마지막까지 적용됩니다. ‘메시지’를 누르면 목록에서도 고를 수 있습니다.\n· ‘최근 메시지 삭제’를 누르면 마지막 답변이 여러 개일 때 현재 답변만 지울지 선택할 수 있습니다.'],
+    floatingPanel: ['바로가기 버튼', '메시지 이동·삭제 등 자주 쓰는 기능을 한곳에 모읍니다.\n· 표시할 버튼을 선택합니다. 버튼을 길게 눌러 끌면 순서가 바뀝니다.\n· 입력창 위에 항상 표시하거나 ⋯로 열고 닫을 수 있습니다. 화면에 띄운 버튼은 길게 눌러 옮기고 가로나 세로로 펼칠 수 있습니다.\n· ‘아이콘’에서 전체 모양을 바꾸거나 버튼 하나만 바꿉니다. 전체를 바꾸면 ⋯와 프롬프트 스위치도 바뀝니다. 직접 추가한 메뉴 항목은 원래 아이콘을 유지합니다.\n· ‘메뉴 항목 추가’에서 마법봉, 옵션 메뉴, 입력창의 버튼이나 확장 설정을 추가합니다.\n· 한 메시지씩 이동할 때는 화면 맨 위 메시지가 기준입니다. 버튼을 길게 누르면 천천히 스크롤됩니다.\n· ‘메시지 숨기기·삭제’에서 위쪽은 숨기기·해제, 아래쪽은 삭제입니다. 시작 번호를 비우면 처음부터, 끝 번호를 비우면 마지막까지 적용됩니다. ‘목록 보기’를 누르면 목록에서도 고를 수 있습니다.\n· ‘마지막 메시지 삭제’를 누르면 마지막 답변이 여러 개일 때 현재 답변만 지울지 선택할 수 있습니다.'],
     rangeStepButtons: ['범위 선택 중 이동 버튼', '삭제하거나 숨길 범위를 고를 때 위아래로 이동합니다.\n· 한 메시지씩 이동하거나 채팅의 처음과 끝으로 바로 갈 수 있습니다.\n· 바로가기를 꺼도 사용할 수 있습니다.'],
-    presetReplace: ['프롬프트 파일로 덮어쓰기', '새 파일과 기존 프롬프트를 비교하고 바꿀 내용을 고릅니다.\n· ‘프롬프트 관리’에서 바꿀 프롬프트 옆의 교체 버튼을 누릅니다. 선택 칸 옆 버튼은 현재 프롬프트를 교체합니다.\n· ‘바뀜’, ‘추가’, ‘빠짐’을 눌러 변경 사항을 확인합니다. 항목 이름을 누르면 기존 내용과 새 내용 중 하나를 선택하거나 항목을 뺄 수 있습니다.\n· 새 파일에 없거나 직접 뺀 항목은 ‘빠짐’에 모입니다. ＋를 누르면 원래 위치 근처로 돌아갑니다.\n· 〓를 누른 뒤 옮길 위치를 누릅니다. ⇈와 ⇊로 맨 위나 맨 아래로 옮길 수 있습니다.\n· ‘설정’ 탭에서 값이 달라진 항목을 선택합니다. 프록시와 주소 등 연결 설정은 기존 값을 유지합니다.\n· 이름은 새 파일 이름으로 바뀝니다. 이름이 겹치면 기존 이름을 유지합니다. 폴더와 빠른 전환, 채팅 연결은 유지됩니다.\n· 교체 직후 알림을 누르면 되돌릴 수 있습니다.'],
+    presetReplace: ['프롬프트 파일로 덮어쓰기', '새 파일과 기존 프롬프트를 비교하고 바꿀 내용을 고릅니다.\n· ‘프롬프트 관리’에서 바꿀 프롬프트 옆의 교체 버튼을 누릅니다. 선택 칸 옆 버튼은 현재 프롬프트를 교체합니다.\n· ‘변경’, ‘추가’, ‘제외’를 눌러 변경 사항을 확인합니다. 항목 이름을 누르면 기존 내용과 새 내용 중 하나를 선택하거나 항목을 뺄 수 있습니다.\n· 새 파일에 없거나 직접 뺀 항목은 ‘제외’에 모입니다. ＋를 누르면 원래 위치 근처로 돌아갑니다.\n· 〓를 누른 뒤 옮길 위치를 누릅니다. ⇈와 ⇊로 맨 위나 맨 아래로 옮길 수 있습니다.\n· ‘설정’ 탭에서 값이 달라진 항목을 선택합니다. 프록시와 주소 등 연결 설정은 기존 값을 유지합니다.\n· 이름은 새 파일 이름으로 바뀝니다. 이름이 겹치면 기존 이름을 유지합니다. 폴더와 빠른 전환, 채팅 연결은 유지됩니다.\n· 교체 직후 알림을 누르면 되돌릴 수 있습니다.'],
     presetFolders: ['프롬프트 폴더 관리', '프롬프트를 폴더로 정리하고 이름으로 찾습니다.\n· 프롬프트 선택 칸을 누르면 목록이 열립니다. 검색하면 폴더 안의 항목도 보입니다. 새 프롬프트는 맨 위에 표시됩니다.\n· ‘프롬프트 관리’에서 폴더를 만들고 여러 프롬프트를 옮기거나 삭제합니다. ≡를 끌거나 ≡를 누른 뒤 원하는 위치를 눌러 순서를 바꿉니다.\n· ‘전체’에서 폴더를 누르면 바로 펼쳐집니다. 목록을 닫으면 폴더가 다시 접힙니다.'],
     promptImport: ['항목 가져오기', '다른 프롬프트의 항목을 복사해 현재 목록에 추가합니다.\n· 목록 아래 ✚ 옆 버튼을 누릅니다. 폴더나 이름으로 프롬프트를 찾고 가져올 항목을 고릅니다. 켜짐 상태도 함께 복사됩니다.\n· 기본 위치는 맨 아래입니다. ‘넣을 위치’에서 항목을 고르면 그 아래에 추가됩니다. 맨 위도 선택할 수 있습니다.\n· ‘넣기’를 누른 뒤 다른 항목을 계속 가져올 수 있습니다. 방금 추가한 항목에는 ‘가져옴’이 표시됩니다. ↩를 누르면 해당 항목만 뺍니다.'],
     promptReplace: ['항목 교체', '기존 항목 하나를 다른 프롬프트의 항목으로 바꿉니다.\n· ···에서 ‘다른 프롬프트 항목으로 교체’를 누릅니다. 선택한 항목의 이름, 내용, 역할과 삽입 위치 설정을 가져옵니다.\n· 현재 목록에서의 순서와 켜짐 상태는 유지됩니다. 교체 직후 알림을 누르면 되돌릴 수 있습니다.'],
     promptTapMove: ['눌러서 이동', '원하는 위치를 눌러 항목 순서를 바꿉니다.\n· 옮길 항목 왼쪽의 ☰를 누른 다음 원하는 위치의 항목을 누릅니다.\n· ☰를 다시 누르거나 목록 바깥을 누르면 취소됩니다.'],
     toggleSetChips: ['빠른 전환', '켜 둔 항목의 조합을 저장하고 한 번에 다시 적용합니다.\n· ‘＋ 빠른 전환 추가’를 눌러 조합에 이름을 붙입니다. 항목 내용과 순서는 저장하지 않습니다.\n· 저장한 조합을 적용하면 저장 이후에 추가한 항목은 꺼집니다.\n· 연결 아이콘을 누르면 현재 채팅을 열 때 이 프롬프트와 조합이 함께 적용됩니다. 채팅마다 하나만 연결할 수 있습니다.\n· 조합은 프롬프트별로 저장됩니다. ✎로 덮어쓰거나 이름을 바꾸고 삭제할 수 있습니다.'],
     promptCopy: ['복사·이동·삭제', '항목 옆 ···에서 복사하거나 맨 위·아래로 옮기고 삭제할 수 있습니다.\n· ‘삭제’를 누르고 확인하면 항목이 영구 삭제됩니다. 되돌릴 수 없습니다. 실리태번 기본 항목은 삭제할 수 없습니다.\n· ‘복사’를 누르면 이름 끝에 ‘(복사)’가 붙은 사본이 바로 아래에 꺼진 상태로 추가됩니다. 채팅 기록이나 캐릭터 설명 같은 마커는 복사할 수 없습니다.'],
-    layoutManager: ['메뉴 배치 바꾸기', '메뉴와 버튼의 순서를 바꾸거나 필요 없는 항목을 숨깁니다.\n· 확장 메뉴, 옵션 메뉴, 상단 바, 입력창 버튼, 메시지 메뉴와 확장 설정을 정리할 수 있습니다. 이 기능을 끄면 원래 배치로 돌아갑니다.\n· ≡를 끌거나 ≡를 누른 뒤 옮길 위치를 누릅니다.\n· 메시지 메뉴는 버튼을 모두 펼치거나 일부를 ··· 안에 넣을 수 있습니다. ‘묶기’에서 버튼마다 위치를 정합니다. 이 설정이 테마보다 우선합니다.'],
+    layoutManager: ['메뉴 정리', '메뉴와 버튼의 순서를 바꾸거나 필요 없는 항목을 숨깁니다.\n· 확장 메뉴, 옵션 메뉴, 상단 바, 입력창 버튼, 메시지 메뉴와 확장 설정을 정리할 수 있습니다. 이 기능을 끄면 원래 배치로 돌아갑니다.\n· ≡를 끌거나 ≡를 누른 뒤 옮길 위치를 누릅니다.\n· 메시지 메뉴는 버튼을 모두 펼치거나 일부를 ··· 안에 넣을 수 있습니다. ‘묶기’에서 버튼마다 위치를 정합니다. 이 설정이 테마보다 우선합니다.'],
     wandGrid: ['확장 메뉴', '마법봉 메뉴에 아이콘만 한 줄에 두 개씩 표시합니다.\n· 아이콘을 길게 누르면 실행하지 않고 이름만 확인할 수 있습니다. 컴퓨터에서는 마우스를 올리면 이름이 보입니다.'],
     optionsGrid: ['옵션 메뉴', '☰ 메뉴에 아이콘만 한 줄에 두 개씩 표시합니다.\n· 아이콘을 길게 누르면 실행하지 않고 이름만 확인할 수 있습니다. 컴퓨터에서는 마우스를 올리면 이름이 보입니다.'],
     extensionLinks: ['확장 설정 바로가기', '자주 쓰는 확장 설정을 메뉴에서 바로 엽니다.\n· ‘항목 고르기’에서 확장마다 옵션 메뉴, 마법봉, 메시지 메뉴 중 어디에 표시할지 정합니다. 숨겨 둔 확장도 추가할 수 있습니다.\n· 이름 앞 아이콘을 눌러 모양을 바꿉니다. ‘기본’은 확장의 아이콘이나 이름 첫 글자를 사용합니다.\n· 처음 열릴 탭을 정하면 바로가기와 확장 패널 양쪽에 적용됩니다.\n· 바로가기 버튼에 추가하려면 ‘바로가기’ 탭에서 ‘메뉴 항목 추가’를 누릅니다.'],
     regexFolders: ['정규식 폴더', '정규식을 폴더로 묶으면 실행 순서도 바뀔 수 있습니다.\n· 정규식은 목록 순서대로 실행됩니다. 떨어져 있던 항목을 한 폴더에 모은 뒤에는 순서를 확인하세요.\n· 정규식 창에서 ‘폴더’를 눌러 폴더를 만듭니다. 정규식을 폴더 이름 위로 끌어 넣고, 꺼낼 때는 폴더 밖으로 끕니다.'],
     koFill: ['화면 한국어 번역 보완', '영어로 남은 메뉴를 번역하고 어색한 한국어 표현을 고칩니다.\n· 실리태번을 한국어로 쓸 때 버튼과 메뉴, 설정, 알림에 적용됩니다. 예를 들어 ‘스포일러 무료 모드’를 ‘스포일러 방지 모드’로 바꿉니다.\n· 샘플러 용어와 서비스·모델 이름 등은 영어로 유지합니다. 기능을 끈 뒤 새로고침하면 원래 문구로 돌아갑니다.'],
     hideSettingHints: ['설정 안내 문구 숨기기', '실리태번 설정 항목 아래의 흐린 설명을 숨깁니다.'],
-    errorLog: ['오류 자세히 보기', '빨간 오류 알림의 돋보기를 누르면 오류 내용을 확인하고 복사할 수 있습니다.\n· 이전 오류를 접어 두면 현재 오류만 복사합니다. 펼치면 이전 오류도 함께 복사합니다.\n· 서버 응답과 화면 스크립트 오류, 오류 알림을 최근 30개까지 보관합니다. 새로고침하면 기록이 사라집니다.\n· 선택 사항인 서버 플러그인(server-plugin)을 설치하면 ‘서버 화면’에서 최근 서버 기록도 볼 수 있습니다.'],
+    errorLog: ['오류 자세히 보기', '빨간 오류 알림의 돋보기를 누르면 오류 내용을 확인하고 복사할 수 있습니다.\n· 이전 오류를 접어 두면 현재 오류만 복사합니다. 펼치면 이전 오류도 함께 복사합니다.\n· 서버 응답과 화면 스크립트 오류, 오류 알림을 최근 30개까지 보관합니다. 새로고침하면 기록이 사라집니다.\n· 선택 사항인 서버 플러그인(server-plugin)을 설치하면 오류 아래에서 최근 서버 기록도 볼 수 있습니다.'],
     vertexProfileFix: ['Vertex AI 연결 오류 수정', '연결 프로필에서 빠진 Vertex AI 서비스 계정 정보를 보완합니다.\n· 번역이나 요약을 요청할 때 현재 Vertex AI 설정의 로그인 방식, 프로젝트와 지역 정보를 사용합니다.\n· 같은 방식으로 연결 프로필을 쓰는 다른 확장에도 적용됩니다.'],
     worldPicker: ['월드인포 검색·즐겨찾기', '월드인포를 이름으로 찾고 자주 쓰는 항목에 별을 표시합니다.\n· 월드인포 선택 칸을 누르면 목록 창이 열립니다. ★를 누른 항목은 ‘즐겨찾기’에 모입니다. 검색창 옆에서 기본 순이나 최근 본 순으로 정렬합니다.\n· 현재 캐릭터와 채팅, 페르소나에 연결된 항목과 모든 채팅에 적용되는 항목이 먼저 나옵니다.\n· 사진을 눌러 이름을 확인하고 ‘이동’을 누르면 해당 캐릭터로 이동합니다. 말풍선이 붙은 사진은 연결된 채팅으로 이동합니다.\n· 채팅 연결 정보는 이 기능을 켠 뒤 열어 본 채팅에만 표시됩니다. ‘연결된 캐릭터·채팅 보기’로 사진을 숨길 수 있습니다.'],
-    entryTranslate: ['프롬프트·월드인포 번역', '프롬프트, 월드인포, 캐릭터·페르소나 설명을 한국어로 봅니다.\n· 답변을 생성할 때는 원문을 사용합니다. 번역할 글은 선택한 서비스로 전송되며 번역문은 서버에 저장됩니다. 같은 서버에 접속하면 다른 브라우저에서도 볼 수 있습니다.\n· 기본 번역은 구글 번역입니다. AI 번역은 연결할 API와 번역 프롬프트를 따로 지정할 수 있습니다.\n· 프롬프트 목록의 ✚ 옆이나 월드인포를 선택한 뒤 페이지 버튼 옆의 文A로 목록 전체를 번역합니다.\n· 항목이나 설명의 文A를 누르면 하나씩 번역합니다. 프롬프트 편집 창과 월드인포에서는 이름만, 내용만 또는 둘 다 선택할 수 있습니다.\n· 번역 중인 버튼을 다시 누르면 멈춥니다. 여러 곳을 동시에 번역할 수 있습니다.\n· ⇄로 원문과 번역문을 전환합니다. 수정할 때는 원문으로 돌아갑니다. ⤢로 번역문을 크게 볼 수 있습니다.\n· 번역문만 보거나 줄마다 원문을 함께 표시할 수 있습니다. 설정이나 목록의 文A 메뉴에서 바꿉니다.\n· 다른 방식으로 번역하려면 지우개로 기존 번역을 삭제합니다. ‘안 쓰는 번역 정리’는 원문이 바뀌거나 사라진 번역을 지웁니다.'],
+    entryTranslate: ['프롬프트·월드인포 번역', '프롬프트, 월드인포, 캐릭터·페르소나 설명을 한국어로 봅니다.\n· 답변을 생성할 때는 원문을 사용합니다. 번역할 글은 선택한 서비스로 전송되며 번역문은 서버에 저장됩니다. 같은 서버에 접속하면 다른 브라우저에서도 볼 수 있습니다.\n· 기본 번역은 구글 번역입니다. AI 번역은 연결할 API와 번역 프롬프트를 따로 지정할 수 있습니다.\n· 프롬프트 목록의 ✚ 옆이나 월드인포를 선택한 뒤 페이지 버튼 옆의 文A로 목록 전체를 번역합니다.\n· 항목이나 설명의 文A를 누르면 하나씩 번역합니다. 프롬프트 편집 창과 월드인포에서는 이름만, 내용만 또는 둘 다 선택할 수 있습니다.\n· 번역 중인 버튼을 다시 누르면 멈춥니다. 여러 곳을 동시에 번역할 수 있습니다.\n· ⇄로 원문과 번역문을 전환합니다. 수정할 때는 원문으로 돌아갑니다. ⤢로 번역문을 크게 볼 수 있습니다.\n· 번역문만 보거나 줄마다 원문을 함께 표시할 수 있습니다. 설정이나 목록의 文A 메뉴에서 바꿉니다.\n· 다른 방식으로 번역하려면 지우개로 기존 번역을 삭제합니다. ‘사용하지 않는 번역 정리’는 원문이 바뀌거나 사라진 번역을 지웁니다.'],
 });
 
 /**
@@ -124,50 +124,60 @@ const FEATURES = Object.freeze({
  */
 const CATEGORIES = Object.freeze([
     { title: '메시지', icon: 'fa-message', groups: [
-        ['버튼', [
+        ['답변 선택', ['footerSwipe', 'swipeList']],
+        ['편집·표시', [
             { id: 'messageMenu', name: '메시지 메뉴 버튼', icon: 'fa-ellipsis', summary: '메시지를 편집하지 않고 바로 삭제하거나 다시 그립니다.', parts: [['deleteButton', '삭제', 'fa-trash-can'], ['redrawButton', '다시 그리기', 'fa-arrows-rotate']] },
-            'footerSwipe',
+            'selectionTools',
         ]],
-        ['편집', ['selectionTools', 'swipeList']],
         ['자동 처리', ['emptyReplyDelete', 'keepStatusPanels']],
     ] },
     { title: '채팅', icon: 'fa-comments', groups: [
         ['☰ 옵션 메뉴', [
-            { id: 'optionMenu', name: '채팅에서 찾기·편집', icon: 'fa-bars', summary: '입력창 왼쪽 ☰에 검색과 편집 도구를 추가합니다.', parts: [['rangeDelete', '범위 삭제', 'fa-eraser'], ['rangeHide', '범위 숨기기', 'fa-eye-slash'], ['chatReplace', '단어 바꾸기', 'fa-right-left'], ['chatSearch', '찾기', 'fa-magnifying-glass']] },
+            { id: 'optionMenu', name: '채팅에서 찾기·편집', icon: 'fa-bars', summary: '입력창 왼쪽 ☰에 검색과 편집 도구를 추가합니다.', parts: [['chatSearch', '찾기', 'fa-magnifying-glass'], ['chatReplace', '단어 바꾸기', 'fa-right-left'], ['rangeHide', '범위 숨기기', 'fa-eye-slash'], ['rangeDelete', '범위 삭제', 'fa-eraser']] },
             'rangeStepButtons',
             'messageTrash',
         ]],
         ['채팅 목록', [
-            { id: 'chatHistory', name: '채팅 목록 도구', icon: 'fa-clock-rotate-left', summary: '채팅을 정렬하거나 여러 개를 한꺼번에 관리합니다.', parts: [['chatExportAll', '전체 내보내기·불러오기', 'fa-file-zipper'], ['chatSort', '정렬', 'fa-arrow-down-wide-short'], ['chatQuickRename', '이름 바꾸기', 'fa-user-pen'], ['chatManage', '이동·일괄 편집', 'fa-list-check'], ['backupView', '백업 보기', 'fa-box-archive']] },
-        ]],
-        ['채팅 이름', [
+            { id: 'chatHistory', name: '채팅 목록 도구', icon: 'fa-clock-rotate-left', summary: '채팅을 정렬하거나 여러 개를 한꺼번에 관리합니다.', parts: [['chatSort', '정렬', 'fa-arrow-down-wide-short'], ['chatQuickRename', '이름 바꾸기', 'fa-user-pen'], ['chatManage', '이동·일괄 편집', 'fa-list-check'], ['chatExportAll', '전체 내보내기·불러오기', 'fa-file-zipper'], ['backupView', '백업 보기', 'fa-box-archive']] },
             { id: 'chatNaming', name: '새 채팅·분기 이름', icon: 'fa-signature', summary: '새 채팅의 이름은 직접 정하고 분기 이름은 자동으로 붙입니다.', parts: [['newChatName', '새 채팅 이름 입력', 'fa-pen'], ['branchName', '분기에 원본 이름 넣기', 'fa-code-branch']] },
         ]],
-        ['채팅 열기', ['characterHome', 'chatPicker', 'welcomeRecent']],
     ] },
-    { title: '캐릭터', icon: 'fa-user', groups: [
-        ['목록', ['charListTools', 'chatPhoto', 'hdAvatars']],
+    { title: '시작·캐릭터', icon: 'fa-user', groups: [
+        ['시작 화면', ['characterHome', 'welcomeRecent']],
+        ['캐릭터 목록', ['chatPicker', 'charListTools']],
+        ['프로필 사진', ['chatPhoto', 'hdAvatars']],
         ['페르소나', ['personaTools']],
     ] },
     { title: '입력창·QR', icon: 'fa-keyboard', groups: [
-        ['QR', ['qrBar', 'qrHistory', 'qrKeep', 'qrSwipe']],
         ['입력창', ['hideInputPlaceholder']],
+        ['빠른 답장(QR)', ['qrBar', 'qrSwipe']],
+        ['QR 입력창', ['qrHistory', 'qrKeep']],
     ] },
     { title: '바로가기', icon: 'fa-bolt', groups: [
         ['', ['floatingPanel']],
     ] },
     { title: '프롬프트', icon: 'fa-file-lines', groups: [
-        ['', ['sharedPrompts', 'noteSlots', 'presetFolders', 'presetReplace', { id: 'promptList', name: '프롬프트 항목 관리', icon: 'fa-list-check', summary: '항목을 추가하거나 교체하고, 켜 둔 조합을 저장합니다.', parts: [['toggleSetChips', '빠른 전환', 'fa-toggle-on'], ['promptCopy', '복사·이동·삭제', 'fa-ellipsis'], ['promptImport', '항목 가져오기', 'fa-file-import'], ['promptReplace', '항목 교체', 'fa-right-left'], ['promptTapMove', '눌러서 이동', 'fa-hand-pointer']] }]],
+        ['채팅 중 사용', ['sharedPrompts', 'noteSlots']],
+        ['프롬프트 관리', ['presetFolders', 'presetReplace']],
+        ['항목별 도구', [
+            { id: 'promptList', name: '프롬프트 항목 관리', icon: 'fa-list-check', summary: '항목을 추가하거나 교체하고, 켜 둔 조합을 저장합니다.', parts: [['toggleSetChips', '빠른 전환', 'fa-toggle-on'], ['promptImport', '항목 가져오기', 'fa-file-import'], ['promptReplace', '항목 교체', 'fa-right-left'], ['promptCopy', '복사·이동·삭제', 'fa-ellipsis'], ['promptTapMove', '눌러서 이동', 'fa-hand-pointer']] },
+        ]],
     ] },
-    { title: '메뉴 정리', icon: 'fa-table-columns', groups: [
-        ['정리', ['layoutManager', { id: 'menuGrids', name: '메뉴를 아이콘으로 보기', icon: 'fa-table-cells', summary: '메뉴 이름을 숨기고 한 줄에 아이콘 두 개씩 표시합니다.', parts: [['wandGrid', '확장 메뉴', 'fa-wand-magic-sparkles'], ['optionsGrid', '옵션 메뉴', 'fa-bars']] }]],
-        ['넣기', ['extensionLinks', 'regexFolders']],
+    { title: '메뉴·화면', icon: 'fa-table-columns', groups: [
+        ['메뉴 표시 방식', [
+            'layoutManager',
+            { id: 'menuGrids', name: '메뉴를 아이콘으로 보기', icon: 'fa-table-cells', summary: '메뉴 이름을 숨기고 한 줄에 아이콘 두 개씩 표시합니다.', parts: [['wandGrid', '확장 메뉴', 'fa-wand-magic-sparkles'], ['optionsGrid', '옵션 메뉴', 'fa-bars']] },
+            'extensionLinks',
+        ]],
+        ['화면 표시', ['hideSettingHints', 'koFill']],
     ] },
-    { title: '화면·기타', icon: 'fa-display', groups: [
-        ['번역', ['koFill', 'entryTranslate']],
-        ['화면', ['hideSettingHints']],
-        ['도구', ['worldPicker', 'runnerReplace']],
-        ['오류', [{ id: 'errors', name: '오류 확인·수정', icon: 'fa-triangle-exclamation', summary: '오류 기록을 보거나 Vertex AI 연결 설정을 보완합니다.', parts: [['errorLog', '오류 자세히 보기', 'fa-magnifying-glass'], ['vertexProfileFix', 'Vertex AI 연결 오류 수정', 'fa-cloud']] }]],
+    { title: '도구·번역', icon: 'fa-display', groups: [
+        ['콘텐츠 번역', ['entryTranslate']],
+        ['월드인포·정규식', ['worldPicker', 'regexFolders']],
+        ['태번 헬퍼', ['runnerReplace']],
+        ['오류', [
+            { id: 'errors', name: '오류 확인·수정', icon: 'fa-triangle-exclamation', summary: '오류 기록을 보거나 Vertex AI 연결 설정을 보완합니다.', parts: [['errorLog', '오류 자세히 보기', 'fa-magnifying-glass'], ['vertexProfileFix', 'Vertex AI 연결 오류 수정', 'fa-cloud']] },
+        ]],
     ] },
 ]);
 
@@ -198,7 +208,7 @@ const ICONS = Object.freeze({
     koFill: 'fa-language', entryTranslate: 'fa-language', hideSettingHints: 'fa-text-slash', worldPicker: 'fa-book-atlas',
 });
 
-/** More words a feature is found by. */
+/** Include previous feature and row names so existing searches still work. */
 const TERMS = Object.freeze({
     characterHome: '홈 봇 불러오기 캐릭터 관리',
     chatPhoto: '프사 이미지 아바타',
@@ -208,7 +218,7 @@ const TERMS = Object.freeze({
     messageTrash: '복원 복구 되살리기',
     swipeList: '답변 후보 이전 답변 스와이프 목록',
     qrBar: '퀵리플라이 접기 QR바 정리',
-    layoutManager: '메뉴 배치 순서 숨기기 메뉴 정리',
+    layoutManager: '메뉴 배치 순서 숨기기 메뉴 배치 바꾸기',
     chatSearch: '검색 대화 채팅에서 찾기',
     entryTranslate: '로어북 프롬프트·월드인포·설명 번역해서 보기',
     personaTools: '고정 페르소나 메모·연결 캐릭터·폴더',
@@ -248,6 +258,11 @@ const TERMS = Object.freeze({
     errorLog: '오류 알림 자세히 보기',
     vertexProfileFix: '연결 프로필 버텍스(서비스 계정) 오류 픽스 버텍스 프로필 픽스 버텍스 AI',
     worldPicker: '월드인포 목록 창 로어북',
+    optionMenu: '옵션 메뉴 항목',
+    chatHistory: '채팅 목록 창 버튼',
+    promptList: '프롬프트 항목 목록 버튼',
+    menuGrids: '메뉴를 아이콘으로',
+    errors: '오류 도구',
     qrHistory: '퀵리플라이 빠른 답장',
     qrKeep: '퀵리플라이 빠른 답장',
 });
@@ -385,7 +400,7 @@ function placeOf(keys) {
  * One row of the settings window: a feature with its switch, or features of one kind (parts)
  * with a chip each. Its settings show under it while it is on; its help folds under 도움말.
  */
-function featureRow(item, category) {
+function featureRow(item, category, group) {
     const settings = getSettings();
     const single = typeof item === 'string';
     const keys = single ? [item] : item.parts.map(([key]) => key);
@@ -412,7 +427,8 @@ function featureRow(item, category) {
     row.querySelector('.stqa_set_name > b').textContent = words.length ? `${words.join(' ')} ` : '';
     row.querySelector('.stqa_set_name_end > b').textContent = last;
     // (Its ⌄ stays with the last word too)
-    const sumWords = (single ? firstSentence(FEATURES[item][1]) : item.summary).split(' ');
+    const summary = single ? firstSentence(FEATURES[item][1]) : item.summary;
+    const sumWords = summary.split(' ');
     const sumLast = sumWords.pop();
     row.querySelector('.stqa_set_sum > span').textContent = sumWords.length ? `${sumWords.join(' ')} ` : '';
     row.querySelector('.stqa_set_sum .stqa_set_name_end > span').textContent = sumLast;
@@ -460,21 +476,20 @@ function featureRow(item, category) {
         box.append(extra);
         options.append(box);
     }
-    // Help: the descriptions as they are, with where each shows up (a row of several: each
-    // under its own name)
+    // The summary stays visible. For grouped controls, keep help separate from the switches.
     const help = row.querySelector('.stqa_set_help');
     if (single) {
-        help.append(helpText(FEATURES[item][1]), whereLine(item));
+        help.append(whereLine(item), helpText(FEATURES[item][1].slice(summary.length)));
     } else {
         for (const [key, label, icon] of item.parts) {
-            const part = document.createElement('div');
+            const part = document.createElement('details');
             part.className = 'stqa_set_part';
             part.dataset.key = key;
-            const title = document.createElement('div');
+            const title = document.createElement('summary');
             title.className = 'stqa_set_part_title';
-            title.innerHTML = `<i class="fa-solid ${icon}"></i><span></span>`;
+            title.innerHTML = `<i class="fa-solid ${icon}"></i><span></span><span class="stqa_set_chev"></span>`;
             title.querySelector('span').textContent = label;
-            part.append(title, helpText(FEATURES[key][1]), whereLine(key));
+            part.append(title, whereLine(key), helpText(FEATURES[key][1]));
             help.append(part);
         }
     }
@@ -485,15 +500,20 @@ function featureRow(item, category) {
         delete row.dataset.autoHelp;
     };
     helpButton.addEventListener('click', toggleHelp);
+    row.querySelector('.stqa_set_name').addEventListener('click', event => {
+        if (!event.target.closest('.stqa_set_fav')) {
+            toggleHelp();
+        }
+    });
     helpButton.addEventListener('keydown', event => (event.key === 'Enter' || event.key === ' ') && (event.preventDefault(), toggleHelp()));
-    row.dataset.search = searchable([name, row.querySelector('.stqa_set_sum').textContent, place, category,
+    row.dataset.search = searchable([name, summary, place, category, group, single ? '' : TERMS[item.id] ?? '',
         ...(single ? [] : item.parts.map(([, label]) => label)),
         ...keys.flatMap(key => [FEATURES[key][0], FEATURES[key][1], WHERE[key] ?? '', TERMS[key] ?? ''])].join(' '));
     row.stqaKeys = keys;
     // Each chip's own words, so a search can point at the chip it found
     row.stqaPartSearch = single ? null : Object.fromEntries(item.parts.map(([key, label]) => [key,
         searchable([label, FEATURES[key][0], FEATURES[key][1], WHERE[key] ?? '', TERMS[key] ?? ''].join(' '))]));
-    row.stqaOwnSearch = searchable([name, row.querySelector('.stqa_set_sum').textContent].join(' '));
+    row.stqaOwnSearch = searchable([name, summary].join(' '));
     syncRow(row);
     return row;
 }
@@ -595,7 +615,7 @@ function translatorControls(settings) {
     ai.className = 'stqa_translator_ai';
     const prompt = document.createElement('div');
     prompt.className = 'stqa_translator_prompt';
-    prompt.innerHTML = '<small>번역 프롬프트: {{text}} 자리에 번역할 글이 들어갑니다. 글은 태그로 감싸 보내고, 그 안의 지시문은 따르지 말고 번역만 하라는 문장이 자동으로 붙습니다.</small><textarea class="text_pole" rows="5"></textarea><div class="menu_button stqa_panel_button"><i class="fa-solid fa-rotate-left"></i><span>기본 프롬프트로 되돌리기</span></div>';
+    prompt.innerHTML = '<small>번역 프롬프트: {{text}} 자리에 번역할 글이 들어갑니다.</small><textarea class="text_pole" rows="5"></textarea><div class="menu_button stqa_panel_button"><i class="fa-solid fa-rotate-left"></i><span>기본 프롬프트로 되돌리기</span></div>';
     const area = prompt.querySelector('textarea');
     area.value = settings.translatePrompt || DEFAULT_TRANSLATE_PROMPT;
     area.addEventListener('input', () => {
@@ -633,7 +653,7 @@ function translatorControls(settings) {
 const DRAWN_BUTTONS = Object.freeze([
     ['top', 'fa-angles-up', '맨 위로'], ['up', 'fa-angle-up', '한 메시지 위로'], ['jump', 'fa-hashtag', '번호로 이동'],
     ['down', 'fa-angle-down', '한 메시지 아래로'], ['bottom', 'fa-angles-down', '맨 아래로'], ['hide', 'fa-comment-slash', '메시지 숨기기·삭제'],
-    ['names', 'fa-id-badge', '이름 바꾸기'], ['trash', 'fa-trash-can', '최근 메시지 삭제'], ['swap', 'stqa_icon_cards', '프롬프트 스위치'], ['more', 'fa-ellipsis', '접기 (···)'],
+    ['names', 'fa-id-badge', '이름 바꾸기'], ['trash', 'fa-trash-can', '마지막 메시지 삭제'], ['swap', 'stqa_icon_cards', '프롬프트 스위치'], ['more', 'fa-ellipsis', '접기 (···)'],
 ]);
 const SAMPLES = Object.freeze(['up', 'hide', 'trash', 'swap']);
 
@@ -1055,7 +1075,7 @@ function buildPanel() {
                 groups.push(label);
             }
             for (const item of items) {
-                const row = featureRow(item, title);
+                const row = featureRow(item, title, groupTitle);
                 list.append(row);
                 rows.push(row);
             }
@@ -1165,7 +1185,13 @@ function buildPanel() {
         marks?.delete('stqa-found');
         rows.forEach((row) => {
             row.querySelectorAll('.stqa_set_chip').forEach(chip => chip.classList.remove('stqa_chip_found', 'stqa_chip_dim'));
-            row.querySelectorAll('.stqa_set_part').forEach(part => (part.hidden = false));
+            row.querySelectorAll('.stqa_set_part').forEach(part => {
+                part.hidden = false;
+                if (part.dataset.autoOpen) {
+                    part.open = false;
+                    delete part.dataset.autoOpen;
+                }
+            });
             row.querySelector('.stqa_set_cat').hidden = true;
             if (row.dataset.autoHelp) {
                 row.querySelector('.stqa_set_help').hidden = true;
@@ -1224,13 +1250,19 @@ function buildPanel() {
             const parts = row.stqaPartSearch;
             const hits = parts && !words.every(word => row.stqaOwnSearch.includes(word))
                 ? Object.keys(parts).filter(key => words.every(word => parts[key].includes(word))) : [];
-            if (hits.length && hits.length < Object.keys(parts).length) {
+            if (hits.length) {
                 row.querySelectorAll('.stqa_set_chip').forEach((chip) => {
                     const hit = hits.includes(chip.dataset.key);
                     chip.classList.toggle('stqa_chip_found', hit);
                     chip.classList.toggle('stqa_chip_dim', !hit);
                 });
-                row.querySelectorAll('.stqa_set_part').forEach(part => (part.hidden = !hits.includes(part.dataset.key)));
+                row.querySelectorAll('.stqa_set_part').forEach(part => {
+                    part.hidden = !hits.includes(part.dataset.key);
+                    if (!part.hidden && !part.open) {
+                        part.open = true;
+                        part.dataset.autoOpen = '1';
+                    }
+                });
                 if (help.hidden) {
                     help.hidden = false;
                     row.querySelector('.stqa_set_helpbtn').setAttribute('aria-expanded', 'true');
