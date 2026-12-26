@@ -203,7 +203,7 @@ export async function openVisibility() {
         const edge = id => `<div class="stqa_vis_edge"><b>#${id}</b><span>${words(id)}</span></div>`;
         const asked = start === end ? `#${start} 삭제` : `메시지 ${end - start + 1}개 삭제`;
         const what = start === end ? words(start) : edge(start) + (end - start > 1 ? '<div class="stqa_vis_between">⋮</div>' : '') + edge(end);
-        if (!await Popup.show.confirm(asked, what) || !await run('cut', start, end)) {
+        if (!await Popup.show.confirm(asked, what, { okButton: '삭제', cancelButton: '취소' }) || !await run('cut', start, end)) {
             return false;
         }
         toastr.info(start === end ? `#${start} 메시지를 지웠습니다.` : `#${start} ~ #${end} 메시지를 지웠습니다.`, TITLE);

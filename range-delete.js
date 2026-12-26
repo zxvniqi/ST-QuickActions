@@ -20,8 +20,8 @@ let active = null;
 let first = null;
 let range = null;
 let formDisplay = '';
-// The bar button's own label, put back afterwards
-let okLabel = null;
+// The bar's buttons' own labels, put back afterwards: [the button, its label]
+let labels = [];
 
 function messageIdOf(element) {
     const id = Number(element?.closest('#chat .mes')?.getAttribute('mesid'));
@@ -111,11 +111,8 @@ function stop() {
     mark(-1, -1);
     document.body.classList.remove(MODE_CLASS);
     document.getElementById('dialogue_del_mes')?.style.setProperty('display', 'none');
-    const ok = document.getElementById('dialogue_del_mes_ok');
-    if (ok && okLabel !== null) {
-        ok.innerHTML = okLabel;
-    }
-    okLabel = null;
+    labels.forEach(([button, label]) => (button.innerHTML = label));
+    labels = [];
     const form = document.getElementById('send_form');
     if (form) {
         form.style.display = formDisplay;
@@ -204,8 +201,9 @@ function start(mode) {
     formDisplay = form.style.display === 'none' ? '' : form.style.display;
     form.style.display = 'none';
     bar.style.display = 'block';
-    const ok = document.getElementById('dialogue_del_mes_ok');
-    okLabel = ok ? ok.innerHTML : null;
+    const cancel = document.getElementById('dialogue_del_mes_cancel');
+    labels = [document.getElementById('dialogue_del_mes_ok'), cancel].filter(Boolean).map(button => [button, button.innerHTML]);
+    cancel && (cancel.textContent = '취소');
     showCount();
     document.body.classList.add(MODE_CLASS);
     // Added after the menu's own click, so the tap that opened this doesn't pick a message
