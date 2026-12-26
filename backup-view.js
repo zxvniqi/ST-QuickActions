@@ -398,7 +398,7 @@ async function fillChatNames(cards, character = null) {
             }
             const line = card.querySelector('.stqa_backup_card_chat');
             if (line) {
-                line.textContent = mark ? (names.get(mark) ?? '지금은 없는 채팅') : '';
+                line.textContent = mark ? (names.get(mark) ?? '원본 채팅 없음') : '';
                 line.title = line.textContent;
             }
         }
@@ -450,11 +450,15 @@ async function viewBackup(file, closeList, names, restore, ready) {
     const chatLine = content.querySelector('.stqa_backup_chat');
     if (integrity && names) {
         chatLine.innerHTML = '<i class="fa-solid fa-comments"></i> ';
-        chatLine.append(chatName ?? '지금은 없는 채팅');
+        chatLine.append(chatName ?? '원본 채팅 없음');
     } else {
         chatLine.remove();
     }
     const list = content.querySelector('.stqa_backup_messages');
+    const summary = document.createElement('small');
+    const last = messages.at(-1);
+    summary.textContent = `메시지 ${messages.length}개` + (last ? ` · 마지막 메시지  ${String(last.extra?.display_text ?? last.mes ?? '').slice(0, 72)}` : '');
+    list.before(summary);
     const texts = new Map();
     const inView = new IntersectionObserver((entries) => {
         for (const { isIntersecting, target } of entries) {
@@ -484,7 +488,7 @@ async function viewBackup(file, closeList, names, restore, ready) {
 
     const tools = content.querySelector('.stqa_backup_tools');
     let popup = null;
-    tools.append(button('fa-rotate-left', '새 채팅으로', async () => {
+    tools.append(button('fa-rotate-left', '새 채팅으로 불러오기', async () => {
         const done = await restore();
         if (done?.names) {
             popup?.completeCancelled();
@@ -576,7 +580,7 @@ async function showBackups(character) {
             const other = context.characters.find(item => item?.avatar && `chat_${backupKey(item.avatar.replace(/\.png$/, ''))}_` === prefix);
             if (!other) {
                 const group = (context.groups ?? []).some(item => `chat_${backupKey(String(item.id))}_` === prefix);
-                toastr.warning(group ? '그룹 백업은 그 그룹을 열고 불러와 주세요.' : '누구의 백업인지 알 수 없어 불러오지 않았습니다.', TITLE);
+                toastr.warning(group ? '그룹 백업은 그 그룹을 열고 불러와 주세요.' : '어떤 캐릭터의 백업인지 확인할 수 없어 불러오지 않았습니다.', TITLE);
                 return null;
             }
             return { names: await restoreBackup(file, other), own: false };
@@ -697,7 +701,7 @@ async function showBackups(character) {
             return news;
         }, (error) => {
             console.error(`[${MODULE}] Backups failed`, error);
-            closed || toastr.warning('새 백업을 확인하지 못했습니다. 지난번 목록입니다.', TITLE);
+            closed || toastr.warning('최신 백업을 확인할 수 없어 이전 목록을 표시합니다.', TITLE);
             return false;
         }).then((news) => {
             checking = false;

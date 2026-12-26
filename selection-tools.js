@@ -382,7 +382,7 @@ async function editSelection({ messageId, field, source, range }) {
         }
         const box = document.createElement('div');
         box.className = 'stqa_edit_range';
-        box.innerHTML = '<small class="stqa_hint stqa_unsure">⚠️ 위치가 다르면 첫 단어, 끝 단어 누르기</small>';
+        box.innerHTML = '<small class="stqa_hint stqa_unsure">⚠️ 범위가 다르면 첫 단어와 마지막 단어를 차례로 누르세요.</small>';
         box.append(buildRangePicker(target, () => {
             // (What was typed already stays, and goes to the new place)
             const typed = popup.mainInput.value !== target.initial;
@@ -410,7 +410,7 @@ async function editSelection({ messageId, field, source, range }) {
         cancelButton: '취소',
         // Translated messages: switch between editing the translation and the original
         customButtons: targets.length > 1 ? [{
-            text: '원문 전환',
+            text: '원문 수정',
             action: () => {
                 targets[active].text = popup.mainInput.value;
                 active = (active + 1) % targets.length;
@@ -452,7 +452,7 @@ async function editSelection({ messageId, field, source, range }) {
 function buildKeepTranslationOption(settings) {
     const box = document.createElement('div');
     box.className = 'stqa_keep_translation';
-    box.innerHTML = '<label class="checkbox_label" title="원문만 바꾸고 번역 확장에 알리지 않음"><input type="checkbox"><span>번역 유지</span></label>';
+    box.innerHTML = '<label class="checkbox_label" title="원문을 수정해도 현재 번역문을 유지합니다."><input type="checkbox"><span>번역 유지</span></label>';
     const input = box.querySelector('input');
     input.checked = settings.keepTranslation;
     input.addEventListener('change', () => {
@@ -559,7 +559,7 @@ async function confirmDelete(targets) {
     root.innerHTML = `
         <h3>선택한 부분 삭제</h3>
         <div class="stqa_compare"></div>
-        <small class="stqa_hint">형광펜 부분 삭제. 범위 변경: 첫 단어, 끝 단어 차례로 탭</small>
+        <small class="stqa_hint">표시된 부분을 삭제합니다. 범위를 바꾸려면 첫 단어와 마지막 단어를 차례로 누르세요.</small>
         <small class="stqa_hint stqa_unsure" hidden></small>`;
     const compare = root.querySelector('.stqa_compare');
     const checks = targets.map((target) => {
@@ -583,7 +583,7 @@ async function confirmDelete(targets) {
         checks[1].checked = !unsure;
         const unsureNote = root.querySelector('.stqa_unsure');
         unsureNote.hidden = !unsure;
-        unsureNote.textContent = `⚠️ ${matched.label} 위치를 정확히 못 찾아 ${matched.label} 삭제는 꺼 둠`;
+        unsureNote.textContent = `${matched.label}에서 정확한 위치를 찾지 못했습니다. 직접 선택하기 전에는 삭제하지 않습니다.`;
 
         const keepBox = buildKeepTranslationOption(getSettings());
         root.append(keepBox);
@@ -697,7 +697,7 @@ async function deleteSelection({ messageId, field, source, range }) {
     snapshot.after = chat[messageId].mes;
     const extra = chat[messageId].extra ?? {};
     snapshot.afterExtra = { display_text: extra.display_text, original_text_for_translation: extra.original_text_for_translation, [BACKUP_FIELD]: extra[BACKUP_FIELD] };
-    toastr.success('삭제했습니다. 이 알림을 누르면 되돌립니다.', TITLE, {
+    toastr.success('선택한 부분을 삭제했습니다. 이 알림을 누르면 되돌릴 수 있습니다.', TITLE, {
         timeOut: 6000,
         onclick: () => restoreMessage(messageId, snapshot).catch(error => console.error(`[${MODULE}] Undo failed`, error)),
     });

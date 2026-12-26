@@ -444,7 +444,7 @@ async function copyTexts() {
     const taken = picked.items.filter(item => picked.ids.includes(item.id));
     sharedItems().push(...taken.map(item => ({ name: item.name, text: item.text, pos: 'd', depth: 4, role: 0, group: '', on: false })));
     changed();
-    toastr.info(`${taken.length}개를 가져왔습니다. 꺼진 채로 들어옵니다.`, TITLE);
+    toastr.info(`${taken.length}개를 가져왔습니다. 사용할 항목을 켜 주세요.`, TITLE);
 }
 
 /** Items of the prompt in use picked to be switched from the panel. */
@@ -457,8 +457,8 @@ async function pickPins() {
     }
     const before = pinsOf(preset);
     const picked = await pickItems({
-        title: '지금 프롬프트에서 고르기',
-        hint: '고른 항목의 스위치가 여기에 나옵니다. 프롬프트 매니저의 스위치와 같은 것입니다.',
+        title: '현재 프롬프트에서 선택',
+        hint: '선택한 항목을 여기서 켜거나 끄면 프롬프트 목록에도 반영됩니다.',
         ok: '확인', presets: [preset], ticked: before.map(pin => pin.id), listOf: () => all,
     });
     if (!picked || presetName() !== preset) {
@@ -492,7 +492,7 @@ function bundle(name) {
 async function askBundle() {
     const { part, keys } = bundling;
     if (!keys.size) {
-        toastr.info('묶을 줄을 눌러 고릅니다.', TITLE);
+        toastr.info('함께 묶을 항목을 선택하세요.', TITLE);
         return;
     }
     const used = [...new Set(keptRows(part).filter(row => keys.has(row.key)).map(row => row.item.group).filter(Boolean))];
@@ -504,7 +504,7 @@ async function askBundle() {
 
 /** A bundle renamed (no name: its rows taken out of it). */
 async function renameBundle(part, group) {
-    const name = await ctx().Popup.show.input('묶음 이름', '비우면 묶음을 풉니다.', group);
+    const name = await ctx().Popup.show.input('묶음 이름', '이름을 지우고 확인하면 묶음이 해제됩니다.', group);
     if (name === null || name === undefined || name === false) {
         return;
     }
@@ -563,6 +563,7 @@ function drawRows(box, rows, part) {
             line.dataset.key = row.key;
             line.innerHTML = `${ticking ? `<i class="fa-solid ${ticked ? 'fa-square-check' : 'fa-square'} stqa_switch_tick"></i>` : ''}<span></span>${row.doubled ? '<small title="지금 프롬프트에 같은 글이 켜져 있어 한 번만 보냅니다.">중복</small>' : ''}<i class="fa-solid ${row.on ? 'fa-toggle-on' : 'fa-toggle-off'}"></i>`;
             line.querySelector('span').textContent = row.name;
+            line.title = group ? `${row.group} · ${row.name}` : row.name;
             box.append(line);
         }
     }

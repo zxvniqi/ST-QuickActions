@@ -12,7 +12,7 @@ const TITLE = '편의성 모음';
 // Text shown around each place in the preview
 const AROUND = 18;
 // Rows of the preview made in one go
-const PREVIEW_BATCH = 300;
+const PREVIEW_BATCH = 100;
 
 // Changes made since the page was loaded, newest last: { chatId, word, replacement, count, changes }
 const done = [];
@@ -131,7 +131,7 @@ function previewOf(chat, word, options) {
  * to leave it out (`skipped`: the ids left out; `onPick` is told when one is ticked or unticked).
  */
 function drawPreview(list, places, replacement, skipped, onPick) {
-    const turn = (list.stqaDrawn = (list.stqaDrawn ?? 0) + 1);
+    list.stqaReplacement = replacement;
     const rowOf = ({ id, index, name, label, before, after }) => {
         const row = document.createElement('label');
         row.className = 'stqa_replace_row';
@@ -142,6 +142,7 @@ function drawPreview(list, places, replacement, skipped, onPick) {
         box.addEventListener('change', () => {
             box.checked ? skipped.delete(id) : skipped.add(id);
             row.classList.toggle('stqa_replace_skipped', !box.checked);
+            if (list.classList.contains('stqa_only_changes')) row.hidden = !box.checked;
             onPick();
         });
         // Message text is set as text: messages hold anything
@@ -149,21 +150,30 @@ function drawPreview(list, places, replacement, skipped, onPick) {
         const parts = row.querySelectorAll('.stqa_replace_text > *');
         parts[0].textContent = before;
         parts[1].textContent = list.dataset.word;
-        parts[2].textContent = replacement;
+        parts[2].textContent = list.stqaReplacement;
         parts[3].textContent = after;
         return row;
     };
     list.replaceChildren();
-    // A few hundred at a time (a common letter in a long chat is found tens of thousands of times:
-    // made all at once, the rows freeze a phone); a newer drawing ends this one
-    const add = (from) => {
-        if (list.stqaDrawn !== turn) {
-            return;
+    let at = 0;
+    const more = document.createElement('button');
+    more.type = 'button';
+    more.className = 'menu_button stqa_more_rows';
+    function add() {
+        more.remove();
+        const rows = [];
+        while (at < places.length && rows.length < PREVIEW_BATCH) {
+            const item = places[at++];
+            if (!list.classList.contains('stqa_only_changes') || !skipped.has(item.id)) rows.push(rowOf(item));
         }
-        list.append(...places.slice(from, from + PREVIEW_BATCH).map(rowOf));
-        from + PREVIEW_BATCH < places.length && requestAnimationFrame(() => add(from + PREVIEW_BATCH));
-    };
-    add(0);
+        list.append(...rows);
+        if (at < places.length) {
+            more.textContent = '더 보기';
+            list.append(more);
+        }
+    }
+    more.addEventListener('click', add);
+    add();
 }
 
 /**
@@ -265,7 +275,7 @@ async function undo(record) {
     const at = done.indexOf(record);
     done.splice(at, 1);
     if (!restored) {
-        toastr.info('되돌릴 곳이 남아 있지 않습니다.', TITLE);
+        toastr.info('되돌릴 수 있는 변경 사항이 없습니다.', TITLE);
         return;
     }
     await context.saveChat();
@@ -278,7 +288,7 @@ async function undo(record) {
         toastr.error('되돌린 내용을 저장하지 못했습니다. 잠시 뒤 다시 해 주세요.', TITLE);
         return;
     }
-    toastr.success(kept ? `되돌렸습니다. (그 뒤 바뀐 ${kept}곳은 그대로)` : '되돌렸습니다.', TITLE);
+    toastr.success(kept ? `변경을 되돌렸습니다. 이후에 수정한 ${kept}곳은 그대로 두었습니다.` : '되돌렸습니다.', TITLE);
 }
 
 // One at a time: each saves the chat and loads it again
@@ -314,12 +324,13 @@ async function openReplace() {
     content.className = 'stqa_replace';
     content.innerHTML = `
         <h3>채팅 단어 바꾸기</h3>
-        <label>찾을 글자<input class="text_pole" data-field="find" type="text"></label>
-        <label>바꿀 글자<input class="text_pole" data-field="to" type="text"></label>
+        <label>찾을 문구<input class="text_pole" data-field="find" type="text"></label>
+        <label>새 문구<input class="text_pole" data-field="to" type="text"></label>
         <label class="checkbox_label"><input type="checkbox" data-field="swipes" checked><span>다른 답변(스와이프)에서도 바꾸기</span></label>
         <label class="checkbox_label"><input type="checkbox" data-field="whole"><span>단어 단위로만</span></label>
         <div class="stqa_replace_range"><span>범위 #</span><input class="text_pole" data-field="start" type="number" min="0" inputmode="numeric"><span>~ #</span><input class="text_pole" data-field="end" type="number" min="0" inputmode="numeric"></div>
         <div class="stqa_replace_count"><i class="fa-solid fa-chevron-right"></i><span></span><label class="checkbox_label stqa_replace_all" hidden><input type="checkbox" checked><span>전체</span></label></div>
+        <label class="checkbox_label stqa_only" hidden><input type="checkbox"><span>바뀔 문장만 보기</span></label>
         <div class="stqa_replace_preview" hidden></div>
         <div class="stqa_replace_undo"></div>`;
     const field = name => content.querySelector(`[data-field="${name}"]`);
@@ -337,6 +348,13 @@ async function openReplace() {
     const counter = content.querySelector('.stqa_replace_count');
     // The places are folded under the count; tapping it shows them all (drawn only while shown)
     let unfolded = false;
+    const only = content.querySelector('.stqa_only');
+    let baseline = null;
+    let matches = null;
+    only.querySelector('input').onchange = event => {
+        list.classList.toggle('stqa_only_changes', event.target.checked);
+        draw();
+    };
     // Places unticked in the list: left as they are (for the word and swipes choice they were made for)
     const skipped = new Set();
     let skippedFor = '';
@@ -349,7 +367,9 @@ async function openReplace() {
     const draw = () => {
         const word = field('find').value;
         list.dataset.word = word;
-        drawPreview(list, unfolded && word ? previewOf(chat, word, optionsNow()) : [], field('to').value, skipped, showCount);
+        if (unfolded && word) baseline ??= textsOf(chat);
+        only.hidden = !unfolded || !word;
+        drawPreview(list, unfolded && word ? (matches ??= previewOf(chat, word, optionsNow())) : [], field('to').value, skipped, showCount);
         list.hidden = !unfolded || !word;
         counter.classList.toggle('stqa_open', unfolded);
         counter.querySelector('.stqa_replace_all').hidden = !unfolded || !total;
@@ -363,6 +383,7 @@ async function openReplace() {
             const options = optionsNow();
             // Another word (or other texts searched): the places are other places
             if (skippedFor !== `${optionsKey(options)}|${word}`) {
+                matches = null;
                 skipped.clear();
                 skippedFor = `${optionsKey(options)}|${word}`;
             }
@@ -388,8 +409,17 @@ async function openReplace() {
         showCount();
         draw();
     });
-    content.addEventListener('input', event => event.target.closest('.stqa_replace_preview, .stqa_replace_all') || update());
-    content.addEventListener('change', event => event.target.closest('.stqa_replace_preview, .stqa_replace_all') || update());
+    const onField = event => {
+        if (event.target === field('to')) {
+            list.stqaReplacement = event.target.value;
+            for (const ins of list.querySelectorAll('ins')) ins.textContent = list.stqaReplacement;
+        } else if (event.target.matches('[data-field]')) {
+            matches = null;
+            update();
+        }
+    };
+    content.addEventListener('input', onField);
+    content.addEventListener('change', onField);
     // Changes made earlier in this chat (until the page is reloaded): each can be taken back
     const undoBox = content.querySelector('.stqa_replace_undo');
     let popup = null;
@@ -429,10 +459,18 @@ async function openReplace() {
     skippedFor === `${optionsKey(options)}|${word}` || skipped.clear();
     const count = word && word !== replacement ? countIn(chat, word, options) - skipped.size : 0;
     if (count <= 0) {
-        word && toastr.info(word === replacement ? '찾을 글자와 바꿀 글자가 같습니다.' : skipped.size ? '바꿀 곳을 하나도 고르지 않았습니다.' : '찾은 곳이 없습니다.', TITLE);
+        word && toastr.info(word === replacement ? '찾을 문구와 새 문구가 같습니다.' : skipped.size ? '바꿀 항목을 하나 이상 선택해 주세요.' : '찾은 곳이 없습니다.', TITLE);
+        return;
+    }
+    if (!field('start').validity.valid || !field('end').validity.valid || [options.start, options.end].some(n => n !== null && n >= chat.length)) {
+        toastr.warning('메시지 번호를 확인하세요. 변경하지 않았습니다.', TITLE);
         return;
     }
     const before = textsOf(chat);
+    if (baseline && (before.size !== baseline.size || [...baseline].some(([key, value]) => before.get(key) !== value))) {
+        toastr.warning('미리보기 이후 대화가 바뀌었습니다. 다시 확인해 주세요.', TITLE);
+        return;
+    }
     const marked = markedCurrent(chat);
     inRange(chat, options).forEach(([message, index]) => {
         let changed = false;

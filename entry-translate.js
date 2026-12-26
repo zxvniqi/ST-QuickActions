@@ -325,7 +325,7 @@ function showProgress() {
         return;
     }
     const sum = key => progress.reduce((total, counts) => total + counts[key], 0);
-    const text = `번역하는 중… ${sum('done') + sum('failed')}/${sum('total')} (돌고 있는 버튼을 누르면 멈춥니다)`;
+    const text = `번역 중 ${sum('done') + sum('failed')}/${sum('total')} · 번역 버튼을 다시 누르면 중단합니다.`;
     if (progressToast?.closest('body').length) {
         progressToast.find('.toast-message').text(text);
     } else {
@@ -336,6 +336,24 @@ function showProgress() {
 // Texts of one job translated at the same time (an AI connection is often limited per minute)
 const atOnce = () => (getSettings().translateEngine !== 'ai' ? 8 : getSettings().translateProfile ? 4 : 1);
 
+async function chooseMixed(texts) {
+    const { Popup, POPUP_TYPE, POPUP_RESULT } = SillyTavern.getContext();
+    const box = document.createElement('div');
+    box.className = 'stqa_review';
+    box.innerHTML = '<h3>한국어가 섞인 항목</h3><small>한국어로 판단해 건너뛸 항목입니다. 함께 번역할 글만 선택하세요. 선택한 글 전체가 번역 서비스로 전송됩니다.</small><div></div>';
+    const checks = texts.map(text => {
+        const label = document.createElement('label');
+        label.className = 'checkbox_label';
+        const check = document.createElement('input');
+        check.type = 'checkbox';
+        label.append(check, document.createTextNode(text));
+        box.lastElementChild.append(label);
+        return check;
+    });
+    const result = await new Popup(box, POPUP_TYPE.CONFIRM, '', { okButton: '선택한 글 포함', cancelButton: '건너뛰기' }).show();
+    return result === POPUP_RESULT.AFFIRMATIVE ? texts.filter((_, i) => checks[i].checked) : [];
+}
+
 /**
  * Translates the texts not translated yet, a few at a time, with a running count; returns how
  * many failed. `state.stop`: set by tapping the job's spinning button (no new text is started).
@@ -343,7 +361,13 @@ const atOnce = () => (getSettings().translateEngine !== 'ai' ? 8 : getSettings()
 async function translateAll(texts, state = { stop: false }) {
     // (With the server's: what another browser translated is not translated again)
     await loadWithServer();
-    const todo = [...new Set(texts)].filter(text => text?.trim() && !isKorean(text) && !cache.has(text));
+    const fresh = [...new Set(texts)].filter(text => text?.trim() && !cache.has(text));
+    const todo = fresh.filter(text => !isKorean(text));
+    const mixed = fresh.filter(text => isKorean(text) && /\p{L}/u.test(text.replace(/[가-힣ㄱ-ㅎㅏ-ㅣ]|\{\{[^{}]*\}\}|<[^>]*>/g, '')));
+    if (mixed.length) {
+        todo.push(...await chooseMixed(mixed));
+        if (state.stop || !todo.length) return 0;
+    }
     if (!todo.length) {
         toastr.info('새로 번역할 것이 없습니다. 이미 번역했거나 한국어입니다.', TITLE);
         return 0;
@@ -378,7 +402,7 @@ async function translateAll(texts, state = { stop: false }) {
     if (state.stop) {
         toastr.info(`멈췄습니다. ${done}개를 번역했습니다.`, TITLE);
     } else if (failed) {
-        const hint = getSettings().translateEngine === 'ai' ? 'AI 연결(API)을 확인하거나 다시 해 봅니다.' : '인터넷 연결을 확인하거나 잠시 뒤 다시 합니다.';
+        const hint = getSettings().translateEngine === 'ai' ? 'AI 연결 설정을 확인한 뒤 다시 시도해 주세요.' : '인터넷 연결을 확인한 뒤 잠시 후 다시 시도해 주세요.';
         toastr.warning(`${done}개를 번역했고, ${failed}개는 번역하지 못했습니다. ${hint}`, TITLE);
     } else {
         toastr.success(`${done}개를 번역했습니다.`, TITLE);
@@ -660,7 +684,7 @@ async function worldEntries() {
     const select = document.getElementById('world_editor_select');
     const book = select?.value ? select.selectedOptions[0]?.textContent : '';
     if (!book) {
-        toastr.info('월드인포를 먼저 엽니다.', TITLE);
+        toastr.info('번역할 월드인포를 먼저 선택해 주세요.', TITLE);
         return null;
     }
     return (await worldInfo.loadWorldInfo(book))?.entries ?? {};
@@ -712,7 +736,7 @@ async function job(button, task) {
     const running = jobOf(button);
     if (running) {
         running.stop = true;
-        toastr.info('멈추는 중입니다. 지금 번역 중인 글까지만 마칩니다.', TITLE);
+        toastr.info('번역을 중단하고 있습니다. 이미 보낸 요청은 완료될 수 있습니다.', TITLE);
         return;
     }
     const state = { button, stop: false };
@@ -753,7 +777,7 @@ async function toggleOne(texts, state) {
     await loadWithServer();
     // Only when all of it is shown translated does a tap go back to the original (what is Korean
     // already is never translated, so it doesn't count)
-    const foreign = present.filter(text => !isKorean(text));
+    const foreign = present.filter(text => !isKorean(text) || cache.has(text));
     const showing = foreign.length > 0 && foreign.every(text => cache.has(text) && showsTranslation(text));
     if (!showing) {
         await translateAll(present, state);
@@ -909,7 +933,7 @@ async function deleteUnused(state) {
     await loadWithServer();
     // (Not all of the server's known: what it has can't be told from what is unused)
     if (!remoteWhole() && !(await readRemote(), remoteWhole())) {
-        toastr.warning('서버의 번역을 다 읽지 못해 정리하지 않았습니다. 잠시 뒤 다시 합니다.', TITLE);
+        toastr.warning('서버에서 일부 번역을 불러오지 못해 정리를 중단했습니다. 잠시 후 다시 시도해 주세요.', TITLE);
         return;
     }
     let texts;
@@ -991,12 +1015,12 @@ async function deleteUnused(state) {
 const LIST_BUTTONS = [
     ['names', 'fa-tag stqa_tr_badge', '이름 전체 번역', '이름 전체 번역하기'],
     ['contents', 'fa-align-left stqa_tr_badge', '내용 전체 번역', '내용 전체 번역하기'],
-    ['toggle', 'fa-repeat', '원문과 번역 바꿔 보기', ''],
+    ['toggle', 'fa-repeat', '원문·번역문 전환', ''],
     ['both', 'fa-bars-staggered', '원문 같이 보기', ''],
     ['deleteNames', 'fa-eraser', '이름 번역 전체 지우기', '이름 번역 전체 지우기'],
     ['deleteContents', 'fa-eraser', '내용 번역 전체 지우기', '내용 번역 전체 지우기'],
     ['delete', 'fa-eraser', '저장한 번역 모두 지우기', '저장한 번역 모두 지우기'],
-    ['unused', 'fa-broom', '안 쓰는 번역 정리', '안 쓰는 번역 정리'],
+    ['unused', 'fa-broom', '사용하지 않는 번역 정리', '사용하지 않는 번역 정리'],
 ];
 const ONE_BUTTONS = [
     ['one', 'fa-language', '번역하기'],

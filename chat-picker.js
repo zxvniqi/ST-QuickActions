@@ -65,7 +65,10 @@ function renderChatList(listElement, chats, activeChat, highlight = []) {
         header.className = 'stqa_chat_header';
         const title = document.createElement('span');
         title.className = 'stqa_chat_name';
-        title.textContent = chat.name;
+        title.title = chat.name;
+        const letters = Array.from(chat.name);
+        title.textContent = /^Branch - /.test(chat.name) && letters.length > 36
+            ? `${letters.slice(0, 15).join('')}…${letters.slice(-18).join('')}` : chat.name;
         const meta = document.createElement('span');
         meta.className = 'stqa_chat_meta';
         // (The joiner keeps the bubble on the number's line)
@@ -87,7 +90,7 @@ function renderChatList(listElement, chats, activeChat, highlight = []) {
     if (chats.length === 0) {
         const empty = document.createElement('div');
         empty.className = 'stqa_chat_empty';
-        empty.textContent = '채팅 없음';
+        empty.textContent = listElement.parentElement?.querySelector('.stqa_picker_search')?.value.trim() ? '검색 결과가 없습니다.' : '채팅이 없습니다.';
         fragment.append(empty);
     }
 
@@ -96,15 +99,19 @@ function renderChatList(listElement, chats, activeChat, highlight = []) {
 
 async function askRename(character, name) {
     const { callGenericPopup, POPUP_TYPE } = SillyTavern.getContext();
-    const input = await callGenericPopup('새 채팅 이름', POPUP_TYPE.INPUT, name, { okButton: '바꾸기', cancelButton: '취소' });
-    const newName = typeof input === 'string' ? input.trim() : '';
+    const input = await callGenericPopup('바꿀 채팅 이름', POPUP_TYPE.INPUT, name, { okButton: '바꾸기', cancelButton: '취소' });
+    let newName = typeof input === 'string' ? input.trim() : '';
     if (!newName || newName === name) {
         return null;
     }
     const existing = await listChats(character.avatar);
-    if (existing?.some(chat => chat.name.toLowerCase() === newName.toLowerCase())) {
-        toastr.warning('같은 이름의 채팅이 이미 있습니다.', TITLE);
-        return null;
+    if (!existing) return null;
+    const taken = new Set(existing.map(chat => chat.name.toLowerCase()));
+    if (taken.has(newName.toLowerCase())) {
+        let n = 2;
+        while (taken.has(`${newName} (${n})`.toLowerCase())) n++;
+        newName = `${newName} (${n})`;
+        if (!await SillyTavern.getContext().Popup.show.confirm('이미 쓰는 이름입니다', `‘${escapeHtml(newName)}’ 이름으로 저장할까요?`)) return null;
     }
     return renameChat(character, name, newName);
 }
@@ -151,7 +158,7 @@ async function showChatPicker(character, initialChats) {
                 <i class="fa-solid fa-folder-open"></i>&#8203;
                 <input type="file" accept=".zip,.jsonl" multiple hidden>
             </label>
-            <label class="menu_button menu_button_icon stqa_picker_import_one" title="채팅 하나 불러오기 (ST의 채팅 가져오기)">
+            <label class="menu_button menu_button_icon stqa_picker_import_one" title="채팅 파일 하나 가져오기">
                 <i class="fa-solid fa-file-import"></i>&#8203;
                 <input type="file" accept=".jsonl,.json" hidden>
             </label>
@@ -173,10 +180,16 @@ async function showChatPicker(character, initialChats) {
 
     // Stale search responses (and sorts) are dropped by sequence number
     let refreshSeq = 0;
+    let sortSeq = 0;
+    const searching = document.createElement('small');
+    searching.className = 'stqa_hint';
+    searching.setAttribute('role', 'status');
+    searching.hidden = true;
+    listElement.before(searching);
     const show = async (highlight = []) => {
-        const seq = refreshSeq;
+        const seq = ++sortSeq;
         const sorted = await sortChats(fetched, character, nameOf);
-        if (seq === refreshSeq) {
+        if (seq === sortSeq && searching.hidden) {
             renderChatList(listElement, sorted, character.chat, highlight);
             bulk.sync();
         }
@@ -185,12 +198,22 @@ async function showChatPicker(character, initialChats) {
         const seq = ++refreshSeq;
         const query = searchInput.value.trim();
         const chats = await listChats(character.avatar, query);
-        if (seq === refreshSeq && chats) {
-            fetched = chats;
-            // (A search shows some of them: the count stays all of them)
-            query || (allCount = chats.length);
-            await show(highlight);
+        if (seq !== refreshSeq) return;
+        listElement.inert = false;
+        bulk.bar.inert = false;
+        bulk.button.inert = false;
+        searching.hidden = Boolean(chats);
+        if (!chats) {
+            searching.textContent = '채팅 목록을 불러오지 못했습니다. 다시 검색하세요.';
+            fetched = [];
+            listElement.replaceChildren();
+            bulk.sync();
+            return;
         }
+        fetched = chats;
+        // (A search shows some of them: the count stays all of them)
+        query || (allCount = chats.length);
+        await show(highlight);
     };
     const bulk = createBulk({
         list: listElement,
@@ -202,7 +225,6 @@ async function showChatPicker(character, initialChats) {
     listElement.before(bulk.bar);
     await show();
     searchInput.after(createSortButton(() => {
-        ++refreshSeq;
         show();
     }));
     root.querySelector('.stqa_picker_export').before(bulk.button);
@@ -235,7 +257,7 @@ async function showChatPicker(character, initialChats) {
             }
         } catch (error) {
             console.error(`[${MODULE}] Chat action failed`, error);
-            toastr.error('처리하지 못했습니다.', TITLE);
+            toastr.error('채팅 이름을 바꾸지 못했습니다.', TITLE);
         } finally {
             acting = false;
         }
@@ -282,7 +304,7 @@ async function showChatPicker(character, initialChats) {
         }
         try {
             const imported = await importChats(character, files);
-            imported.length ? toastr.success(`불러왔습니다: ${imported.join(', ')}`, TITLE) : toastr.error('불러오지 못했습니다.', TITLE);
+            imported.length ? toastr.success(`‘${imported.join(', ')}’ 채팅을 불러왔습니다.`, TITLE) : toastr.error('불러오지 못했습니다.', TITLE);
             imported.length && await refresh(imported);
         } catch (error) {
             console.error(`[${MODULE}] Importing a chat failed`, error);
@@ -310,7 +332,14 @@ async function showChatPicker(character, initialChats) {
 
     let searchTimer = 0;
     searchInput.addEventListener('input', () => {
+        ++refreshSeq;
         clearTimeout(searchTimer);
+        ++sortSeq;
+        searching.hidden = false;
+        searching.textContent = '채팅 찾는 중…';
+        listElement.inert = true;
+        bulk.bar.inert = true;
+        bulk.button.inert = true;
         searchTimer = setTimeout(refresh, SEARCH_DEBOUNCE_MS);
     });
 

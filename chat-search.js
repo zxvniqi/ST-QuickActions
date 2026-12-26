@@ -59,13 +59,15 @@ function shows(element) {
 }
 
 /**
- * Ranges of every place the word is in the message's shown text (within one text piece each).
+ * Ranges of every place the word is in the message's shown text (including text split by inline markup).
  * `once`: only the first one (to tell whether it shows at all).
  */
 function rangesIn(element, word, once = false) {
     const needle = word.toLowerCase();
     const ranges = [];
-    const walker = document.createTreeWalker(element.querySelector('.mes_text') ?? element, NodeFilter.SHOW_TEXT);
+    const root = element.querySelector('.mes_text') ?? element;
+    if (!needle || !root.textContent.toLowerCase().includes(needle)) return ranges;
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
     // The message itself may be left undrawn by a chat virtualizer: its own visibility isn't asked
     const visible = new Map();
     const showsText = (node) => {
@@ -81,20 +83,34 @@ function rangesIn(element, word, once = false) {
         }
         return visible.get(holder);
     };
+    const pieces = [];
+    let text = '';
+    let block = null;
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-        if (!node.nodeValue.toLowerCase().includes(needle) || !showsText(node)) {
+        if (node.nodeType === Node.ELEMENT_NODE) {
+            if (node.tagName === 'BR') text += '\n';
             continue;
         }
-        const text = node.nodeValue.toLowerCase();
-        for (let at = text.indexOf(needle); at !== -1; at = text.indexOf(needle, at + needle.length)) {
-            const range = new Range();
-            range.setStart(node, at);
-            range.setEnd(node, at + needle.length);
-            ranges.push(range);
-            if (once) {
-                return ranges;
-            }
-        }
+        if (!node.length || !showsText(node)) continue;
+        const parent = node.parentElement.closest('p,div,li,pre,blockquote,td');
+        if (parent !== block && text) text += '\n';
+        block = parent;
+        pieces.push({ node, start: text.length });
+        text += node.nodeValue;
+    }
+    // RegExp offsets stay in original UTF-16 units even for letters whose case mapping expands.
+    const pattern = new RegExp(word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'giu');
+    let first = 0;
+    for (const hit of text.matchAll(pattern)) {
+        const end = hit.index + hit[0].length;
+        while (first + 1 < pieces.length && pieces[first + 1].start <= hit.index) first++;
+        let last = first;
+        while (last + 1 < pieces.length && pieces[last + 1].start < end) last++;
+        const range = new Range();
+        range.setStart(pieces[first].node, hit.index - pieces[first].start);
+        range.setEnd(pieces[last].node, end - pieces[last].start);
+        ranges.push(range);
+        if (once) break;
     }
     return ranges;
 }
@@ -113,11 +129,9 @@ function find(word) {
         drawn.has(id) || drawn.set(id, element);
     }
     for (let index = chat.length - 1; index >= 0; index--) {
-        if (!searchableText(chat[index]).includes(needle)) {
-            continue;
-        }
         const element = drawn.get(String(index));
-        if (!element || rangesIn(element, word, true).length) {
+        const raw = element ? '' : searchableText(chat[index]);
+        if (element ? rangesIn(element, word, true).length : raw.includes(needle) || raw.replace(/[*_~`]/g, '').includes(needle)) {
             found.push(index);
         }
     }
@@ -305,6 +319,7 @@ function step(direction) {
     showMessage(next, up, up).catch(error => console.error(`[${MODULE}] Search failed`, error));
 }
 
+let returnPoint = null;
 function stop() {
     if (!bar) {
         return;
@@ -324,6 +339,11 @@ function stop() {
     if (form) {
         form.style.display = formDisplay;
     }
+    if (returnPoint?.anchor.isConnected && returnPoint.key === chatKey()) {
+        const chat = document.getElementById('chat');
+        if (chat) chat.scrollTop += returnPoint.anchor.getBoundingClientRect().top - chat.getBoundingClientRect().top - returnPoint.gap;
+    }
+    returnPoint = null;
 }
 
 /** Which chat is open (a temporary chat has no file name, so the character / group count too). */
@@ -388,6 +408,9 @@ function start() {
         top.querySelector('input').focus();
         return;
     }
+    const edge = chat.getBoundingClientRect().top;
+    const anchor = [...chat.querySelectorAll('.mes[mesid]')].find(el => el.getBoundingClientRect().bottom > edge);
+    returnPoint = anchor && { key: chatKey(), anchor, gap: anchor.getBoundingClientRect().top - edge };
     // The box: right above the chat, so under the top bar or a chat top bar extension's bar
     top = document.createElement('div');
     top.id = TOP_ID;
@@ -399,8 +422,8 @@ function start() {
     bar.id = BAR_ID;
     bar.innerHTML = `
         <span class="stqa_search_count"></span>
-        <div class="menu_button fa-solid fa-chevron-up" data-step="up" title="다음 결과 (위로)"></div>
-        <div class="menu_button fa-solid fa-chevron-down" data-step="down" title="이전 결과 (아래로)"></div>
+        <div class="menu_button fa-solid fa-chevron-up" data-step="up" title="위쪽 결과로 이동"></div>
+        <div class="menu_button fa-solid fa-chevron-down" data-step="down" title="아래쪽 결과로 이동"></div>
         <div class="menu_button fa-solid fa-xmark" data-step="close" title="닫기"></div>`;
     const input = top.querySelector('input');
     input.addEventListener('input', () => {

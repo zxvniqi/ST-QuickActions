@@ -158,7 +158,7 @@ export function tabSelectFor(entry) {
     const select = document.createElement('select');
     select.className = 'text_pole stqa_link_tab';
     select.dataset.key = entry.key;
-    select.append(new Option('처음 탭: 그대로', ''));
+    select.append(new Option('처음 열 탭 변경 안 함', ''));
     for (const tab of new Set([...(tabs ?? []).map(item => item.name), ...(pinned ? [pinned] : [])])) {
         select.append(new Option(`처음 탭: ${tab}`, tab, false, tab === pinned));
     }
@@ -282,7 +282,7 @@ const MENUS = Object.freeze({
 });
 
 // How an entry looks, to make it again when that changes (another icon picked)
-const lookOf = link => `${iconFor(link.key, link.icon)}|${link.label}`;
+const lookOf = link => `${iconFor(link.key, link.icon)}|${link.label}|${link.tab ?? ''}`;
 
 function syncMenu(place) {
     const { container, make } = MENUS[place];
@@ -303,7 +303,7 @@ function syncMenu(place) {
         item.dataset.look = lookOf(link);
         item.setAttribute(LINK_ATTR, link.key);
         // Names come from other extensions: set as text
-        item.querySelector('span').textContent = link.label;
+        item.querySelector('span').textContent = link.tab ? `${link.label} · ${link.tab}` : link.label;
         menu.append(item);
     }
 }
@@ -313,7 +313,7 @@ function messageButton(link) {
     const button = document.createElement('div');
     // Its own class first: 메뉴 정리 tells message buttons apart by their first class
     dress(button, link, `mes_button stqa_link_m_${idOf(link.key)} ${MESSAGE_CLASS}`);
-    button.title = link.label;
+    button.title = link.tab ? `${link.label} · ${link.tab}` : link.label;
     button.dataset.look = lookOf(link);
     button.setAttribute(LINK_ATTR, link.key);
     return button;

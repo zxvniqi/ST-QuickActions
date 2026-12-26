@@ -31,7 +31,7 @@ async function openList(messageId) {
     const { Popup, POPUP_TYPE } = context;
     const message = context.chat[messageId];
     if (!Array.isArray(message?.swipes) || message.swipes.length < 2) {
-        toastr.info('스와이프가 하나뿐입니다.', TITLE);
+        toastr.info('이 메시지에는 답변이 하나뿐입니다.', TITLE);
         return;
     }
     const content = document.createElement('div');
@@ -74,13 +74,13 @@ async function openList(messageId) {
                 return;
             }
             if (picked.length >= message.swipes.length) {
-                toastr.warning('스와이프를 모두 지울 수는 없습니다. 하나는 남겨 주세요.', TITLE);
+                toastr.warning('답변을 하나 이상 남겨 주세요.', TITLE);
                 return;
             }
             // (From the question on: a second tap would count the same swipes again, renumbered by then)
             deleting = true;
             try {
-                const confirmed = await new Popup(`스와이프 ${picked.length}개를 지웁니다.`, POPUP_TYPE.CONFIRM, '', { okButton: '삭제', cancelButton: '취소' }).show();
+                const confirmed = await new Popup(`선택한 답변 ${picked.length}개를 삭제할까요?`, POPUP_TYPE.CONFIRM, '', { okButton: '삭제', cancelButton: '취소' }).show();
                 if (!confirmed || blocked()) {
                     return;
                 }
@@ -119,7 +119,7 @@ async function openList(messageId) {
                 <div class="stqa_swipe_card_head">
                     <input type="checkbox">
                     <span class="stqa_swipe_number"></span>
-                    ${current ? '<span class="stqa_swipe_now">지금</span>' : ''}
+                    ${current ? '<span class="stqa_swipe_now">현재 답변</span>' : ''}
                     <span class="stqa_swipe_size"></span>
                     <div class="menu_button fa-solid fa-expand" title="크게 보기"></div>
                 </div>
@@ -128,7 +128,7 @@ async function openList(messageId) {
             const translation = translationOf(index);
             const shown = screenText(translated && translation ? translation : text, false, true);
             card.querySelector('.stqa_swipe_size').textContent = `${String(shown ?? '').length.toLocaleString()}자`;
-            card.querySelector('.stqa_swipe_card_text').textContent = String(shown ?? '').replace(/\s+/g, ' ').trim().slice(0, 400) || '(빈 스와이프)';
+            card.querySelector('.stqa_swipe_card_text').textContent = String(shown ?? '').replace(/\s+/g, ' ').trim().slice(0, 400) || '(빈 답변)';
             const box = card.querySelector('input');
             boxes.push(box);
             const sync = () => {
@@ -173,6 +173,37 @@ async function openList(messageId) {
             }
             render();
         });
+        if (!picking && total > 1) bottom.append(button('fa-columns', '답변 비교', async () => {
+            if (blocked()) return;
+            const now = message.swipe_id ?? 0;
+            const texts = message.swipes.map((text, i) => String(screenText((translated && translationOf(i)) || text, false, true) || '(빈 답변)'));
+            const compare = document.createElement('div');
+            compare.className = 'stqa_review';
+            compare.innerHTML = '<h3>답변 비교</h3><small>달라진 문장을 강조합니다.</small><strong></strong><div></div><select aria-label="비교할 답변"></select><div></div>';
+            compare.querySelector('strong').textContent = `현재 답변 ${now + 1}`;
+            const select = compare.querySelector('select');
+            texts.forEach((_, i) => i !== now && select.add(new Option(`답변 ${i + 1}`, String(i))));
+            const split = value => value.split(/(?<=[.!?。！？\n])/u);
+            const paint = () => {
+                const parts = [split(texts[now]), split(texts[Number(select.value)])];
+                compare.querySelectorAll('div').forEach((el, i) => {
+                    const common = new Set(parts[1-i].map(s => s.trim()));
+                    el.replaceChildren(...parts[i].map(s => {
+                        if (common.has(s.trim())) return document.createTextNode(s);
+                        const mark = document.createElement('mark');
+                        mark.textContent = s;
+                        return mark;
+                    }));
+                });
+            };
+            select.onchange = paint;
+            paint();
+            const result = await new Popup(compare, POPUP_TYPE.CONFIRM, '', { okButton: '비교한 답변 선택', cancelButton: '현재 답변 유지' }).show();
+            const chosen = Number(select.value);
+            if (result === context.POPUP_RESULT.AFFIRMATIVE && !blocked() && message.swipes[chosen] !== undefined) {
+                list.children[chosen]?.click();
+            }
+        }));
         bottom.append(deleteTicked, pickButton);
         content.append(bottom);
     };

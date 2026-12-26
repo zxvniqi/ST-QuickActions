@@ -1,7 +1,7 @@
 // "전체 내보내기" / "전체 불러오기" in the chat list (Chat History) window: every chat of the
 // character in one zip file, each chat as the .jsonl ST itself saves; and such a zip (or .jsonl
 // files) put back into the character under the chats' own names.
-import { isOn } from './settings.js';
+import { MODULE, isOn } from './settings.js';
 import { chatNamesOf } from './chat-api.js';
 
 const TITLE = '편의성 모음';
@@ -128,35 +128,67 @@ async function exportEvery(character, only) {
         toastr.info('내보낼 채팅이 없습니다.', TITLE);
         return;
     }
-    const toast = toastr.info(`채팅 ${names.length}개를 모으는 중…`, TITLE, { timeOut: 0, extendedTimeOut: 0 });
     const encoder = new TextEncoder();
-    const files = [];
-    let failed = 0;
-    try {
-        for (const name of names) {
-            const response = await fetch('/api/chats/get', { method: 'POST', headers, body: JSON.stringify({ ch_name: character.name, file_name: name, avatar_url: character.avatar }) });
-            const lines = response.ok ? await response.json() : null;
-            if (!Array.isArray(lines) || !lines.length) {
-                failed++;
-                continue;
+    const collected = new Map();
+    let pending = [...new Set(names)];
+    const total = pending.length;
+    const { Popup, POPUP_TYPE, POPUP_RESULT } = context;
+    while (pending.length) {
+        const controller = new AbortController();
+        const toast = toastr.info(`채팅 ${total}개 읽는 중… 누르면 중단합니다.`, TITLE,
+            { timeOut: 0, extendedTimeOut: 0, onclick: () => controller.abort() });
+        let next = 0;
+        let finished = 0;
+        const worker = async () => {
+            while (next < pending.length && !controller.signal.aborted) {
+                const name = pending[next++];
+                try {
+                    const response = await fetch('/api/chats/get', {
+                        method: 'POST', headers, signal: controller.signal,
+                        body: JSON.stringify({ ch_name: character.name, file_name: name, avatar_url: character.avatar }),
+                    });
+                    const lines = response.ok ? await response.json() : null;
+                    if (Array.isArray(lines) && lines.length) {
+                        collected.set(name, { name: `${safeName(name)}.jsonl`, data: encoder.encode(lines.map(line => JSON.stringify(line)).join('\n')) });
+                    }
+                } catch (error) {
+                    if (controller.signal.aborted) return;
+                    console.warn(`[${MODULE}] Chat export read failed`, error);
+                }
+                finished++;
+                toast?.find?.('.toast-message')?.text(`채팅 읽는 중 ${finished}/${pending.length} · 누르면 중단합니다.`);
             }
-            files.push({ name: `${safeName(name)}.jsonl`, data: encoder.encode(lines.map(line => JSON.stringify(line)).join('\n')) });
+        };
+        try {
+            await Promise.all([worker(), worker()]);
+        } finally {
+            toastr.clear(toast);
         }
-    } finally {
-        toastr.clear(toast);
+        pending = pending.filter(name => !collected.has(name));
+        if (!pending.length) break;
+        const box = document.createElement('div');
+        box.className = 'stqa_review';
+        box.innerHTML = '<h3></h3><strong></strong><div></div>';
+        box.children[0].textContent = controller.signal.aborted ? '내보내기를 중단했습니다.' : '일부 채팅을 읽지 못했습니다.';
+        box.children[1].textContent = `전체 ${total}개 중 ${collected.size}개 완료 · 남은 채팅 ${pending.length}개`;
+        box.children[2].textContent = pending.join('\n');
+        const choice = await new Popup(box, POPUP_TYPE.CONFIRM, '', {
+            okButton: '남은 채팅만 다시 읽기', cancelButton: '취소',
+            customButtons: collected.size ? [`읽은 ${collected.size}개만 내보내기`] : [],
+        }).show();
+        if (choice === POPUP_RESULT.CUSTOM1 && collected.size) break;
+        if (choice !== POPUP_RESULT.AFFIRMATIVE) return;
     }
-    if (!files.length) {
-        toastr.error('채팅을 읽지 못했습니다.', TITLE);
-        return;
-    }
+    const files = [...new Set(names)].filter(name => collected.has(name)).map(name => collected.get(name));
+    const failed = total - files.length;
     const link = document.createElement('a');
     link.href = URL.createObjectURL(makeZip(files));
-    link.download = `${safeName(character.name)} 채팅 ${only ? `${files.length}개` : '전체'}.zip`;
+    link.download = `${safeName(character.name)} 채팅 ${failed ? `일부 ${files.length}개` : only ? `${files.length}개` : '전체'}.zip`;
     document.body.append(link);
     link.click();
     link.remove();
     setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
-    failed ? toastr.warning(`${files.length}개를 내보냈고, ${failed}개는 읽지 못했습니다.`, TITLE) : toastr.success(`채팅 ${files.length}개를 내보냈습니다.`, TITLE);
+    failed ? toastr.warning(`채팅 ${total}개 중 ${files.length}개를 내보냈습니다. ${failed}개는 제외했습니다.`, TITLE) : toastr.success(`채팅 ${files.length}개를 내보냈습니다.`, TITLE);
 }
 
 /** The .jsonl files in a zip (stored or deflated, as zip tools make them). */
@@ -233,7 +265,7 @@ export async function importChatFiles(picked, character = openCharacter()) {
     // The chats already there are never written to. Not known: nothing is brought in
     const names = await chatNamesOf(character);
     if (!names) {
-        toastr.error('지금 있는 채팅 목록을 읽지 못해 불러오지 않았습니다. 잠시 뒤 다시 해 주세요.', TITLE);
+        toastr.error('기존 채팅 목록을 확인할 수 없어 가져오기를 중단했습니다. 잠시 후 다시 시도해 주세요.', TITLE);
         return [];
     }
     const saved = [];

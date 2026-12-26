@@ -336,7 +336,10 @@ const dropPending = (gone) => {
 /** Puts `item` into a chat's trash, unless it is there already. */
 function addItem(key, chat, item) {
     return addToTrash(key, chat, items => items.some(other => other.id === item.id) || items.push(item))
-        .then(done => done && writePending(readPending().filter(entry => entry.item?.id !== item.id)));
+        .then(done => {
+            if (done) writePending(readPending().filter(entry => entry.item?.id !== item.id));
+            return done;
+        });
 }
 
 /** What a page left last time kept in the browser. */
@@ -417,7 +420,9 @@ function flush(leaving = false) {
     }
     const item = { id: newId(), deleted: Date.now(), messages: done.messages };
     leaving && writePending([...readPending(), { key: done.key, chat: done.chat, item, user: userHandle() }]);
-    addItem(done.key, done.chat, item);
+    addItem(done.key, done.chat, item).then(saved => {
+        if (saved && !leaving && openChat()?.key === done.key) toastr.info(`메시지 ${item.messages.length}개를 휴지통에 보관했습니다.`, TITLE);
+    });
 }
 
 /** The chat changed some other way: the snapshot follows it. */
@@ -801,8 +806,8 @@ async function openTrash() {
         back.size && await removePicked(chat.key, back);
         const missing = picked.size - back.size;
         missing
-            ? toastr.warning(`${back.size}개를 되살렸습니다. ${missing}개는 저장된 것을 확인하지 못해 휴지통에 남겨 두었습니다.`, TITLE)
-            : toastr.success(`${picked.size}개를 되살렸습니다.`, TITLE);
+            ? toastr.warning(`${back.size}개를 복원했습니다. 저장 여부를 확인하지 못한 ${missing}개는 휴지통에 남겨 두었습니다.`, TITLE)
+            : toastr.success(`${picked.size}개를 복원했습니다.`, TITLE);
     });
 
     // Lines whose text (as the screen would show it: regexes applied) is worked out once they come
@@ -874,7 +879,7 @@ async function openTrash() {
         }, true);
         const count = () => {
             const size = ticked().size;
-            restoreTicked.querySelector('span').textContent = `선택한 ${size}개 되살리기`;
+            restoreTicked.querySelector('span').textContent = `${size}개 복원`;
             restoreTicked.hidden = !size;
             deleteTicked.querySelector('span').textContent = `선택한 ${size}개 삭제`;
             deleteTicked.hidden = !picking;
@@ -920,6 +925,18 @@ async function openTrash() {
             }
             head.addEventListener('click', event => picking || event.preventDefault());
             // One entry: its own box is enough
+            if (!swipes && own.length) {
+                const chat = SillyTavern.getContext().chat;
+                const entry = entries[0];
+                const anchor = entry.anchor === null ? -1 : findAnchor(chat, entry.anchor, entry.index - 1);
+                const at = entry.anchor === null ? 0 : anchor < 0 ? Math.min(entry.index, chat.length) : anchor + 1;
+                const around = document.createElement('details');
+                around.className = 'stqa_restore_context';
+                around.innerHTML = '<summary>복원 위치 미리 보기</summary><small></small>';
+                const excerpt = m => String(m?.extra?.display_text ?? m?.mes ?? '').slice(0, 64);
+                around.querySelector('small').textContent = [at ? excerpt(chat[at - 1]) : '채팅 시작', '↓ 여기에 복원', chat[at] ? excerpt(chat[at]) : '채팅 끝'].join('\n');
+                block.append(around);
+            }
             head.classList.toggle('stqa_trash_single', own.length === 1);
             // The group's box ticks all of its entries
             head.querySelector('input').addEventListener('change', (event) => {
@@ -929,9 +946,9 @@ async function openTrash() {
             const actions = document.createElement('div');
             actions.className = 'stqa_trash_actions';
             actions.append(
-                button('fa-rotate-left', '되살리기', () => restorePicks([{ item, entries: entriesOf(item) }])),
-                button('fa-trash', '바로 삭제', async () => {
-                    if (await ask('바로 삭제', '되돌릴 수 없습니다.', '삭제')) {
+                button('fa-rotate-left', '복원', () => restorePicks([{ item, entries: entriesOf(item) }])),
+                button('fa-trash', '영구 삭제', async () => {
+                    if (await ask('영구 삭제', '휴지통에서 영구 삭제할까요? 삭제 후에는 복원할 수 없습니다.', '삭제')) {
                         await change(async () => writeTrash(chat.key, (await readTrash(chat.key)).filter(other => other.id !== item.id)));
                     }
                 }, true),

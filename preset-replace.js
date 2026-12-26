@@ -48,7 +48,7 @@ const SETTINGS = Object.freeze([
     { field: 'seed', label: '시드' },
     // What extensions keep with the prompt (its own regex scripts above all): ST drops what the
     // new one doesn't have, so it is picked like a setting. Not remembered: looked at each time
-    { field: 'extensions', label: '딸린 정규식 등', fresh: true },
+    { field: 'extensions', label: '포함된 정규식 등', fresh: true },
 ]);
 
 const LEVELS = Object.freeze({ auto: '자동', min: '최소', low: '낮음', medium: '중간', high: '높음', max: '최대' });
@@ -661,7 +661,7 @@ function otherChanges(old, neu) {
     const triggers = item => (Array.isArray(item?.injection_trigger) && item.injection_trigger.length ? item.injection_trigger.join(', ') : '항상');
     add('작동 조건', triggers(old), triggers(neu));
     if (!out.length && bare(old?.content) === bare(neu?.content)) {
-        out.push('글은 같고 그 밖의 설정이 다릅니다');
+        out.push('내용은 같지만 설정이 다릅니다.');
     }
     return out;
 }
@@ -816,7 +816,7 @@ async function compare(name, fileName, now, file, newName = name) {
             head = `<b class="stqa_prep_cue">옮길 자리를 누르세요</b>${act('data-do="top" title="맨 위에 넣기"', '<i class="fa-solid fa-angles-up"></i>')}${act('data-do="bottom" title="맨 아래에 넣기"', '<i class="fa-solid fa-angles-down"></i>')}${act('data-do="cancel"', '취소')}`;
         } else {
             const chip = (id, label, count) => `<button type="button" data-only="${id}" aria-pressed="${(only ?? '') === id}">${label} <small>${count}</small></button>`;
-            head = [chip('', '전체', rows.length), counts.changed && chip('changed', '바뀜', counts.changed), counts.added && chip('added', '추가', counts.added), counts.left && chip('left', '빠짐', counts.left)].filter(Boolean).join('');
+            head = [chip('', '전체', rows.length), counts.left && chip('left', '제외', counts.left), counts.changed && chip('changed', '변경', counts.changed), counts.added && chip('added', '추가', counts.added)].filter(Boolean).join('');
         }
         // The changed ones alone: all of them from one side at once
         const src = side => rows.every(row => kinds.get(row.key) !== 'changed' || row.src === side);
@@ -934,7 +934,7 @@ async function compare(name, fileName, now, file, newName = name) {
             list.scrollTop = 0;
         } else if (at('[data-bulk]')) {
             const side = at('[data-bulk]').dataset.bulk;
-            keep(side === 'old' ? '전부 기존 내용으로 골랐습니다' : '전부 바뀐 내용으로 골랐습니다');
+            keep(side === 'old' ? '모든 항목에서 기존 내용을 선택했습니다.' : '전부 바뀐 내용으로 골랐습니다');
             rows.forEach(other => kindOf(other.key) === 'changed' && (other.src = side));
         } else if (at('.stqa_prep_put')) {
             putIn(item.dataset.key);
@@ -1019,7 +1019,7 @@ async function replaceFrom(fileEntry, name = currentName()) {
     }
     // (Another prompt picked, this one gone, or no longer as the window showed it: nothing is put over it)
     if (!exists() || (currentName() === name) !== inUse || stateOf(name, inUse) !== seen) {
-        toastr.warning('그사이 프롬프트가 바뀌어 하지 않았습니다.', TITLE);
+        toastr.warning('프롬프트 상태가 바뀌어 교체를 중단했습니다. 다시 확인해 주세요.', TITLE);
         return;
     }
     const oldName = name;

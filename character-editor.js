@@ -26,7 +26,7 @@ function post(url, body) {
 }
 
 /** The characters deleted, asked first (their chats too unless unticked). True: they were. */
-export async function deleteCharacters(list, chatsLabel = '채팅도 삭제') {
+export async function deleteCharacters(list, chatsLabel = '이 캐릭터의 채팅도 함께 삭제') {
     const { Popup, POPUP_TYPE, POPUP_RESULT } = ctx();
     const content = document.createElement('div');
     content.innerHTML = '<h3>캐릭터 삭제</h3><div></div>';
@@ -104,7 +104,7 @@ function mergeInto(target, source) {
 
 const area = (key, label, rows, placeholder = '') => `
     <div class="stqa_ed_field">
-        <div class="stqa_ed_label"><span>${label}</span><small data-count="${key}"></small><div class="editor_maximize stqa_ed_big" data-for="stqa_ed_${key}" title="크게 쓰기">${picture('expand')}</div></div>
+        <div class="stqa_ed_label"><span>${label}</span><small data-count="${key}"></small><div class="editor_maximize stqa_ed_big" data-for="stqa_ed_${key}" title="편집창 확대">${picture('expand')}</div></div>
         <textarea id="stqa_ed_${key}" class="text_pole mdHotkeys" rows="${rows}" data-field="${key}" placeholder="${placeholder}"></textarea>
     </div>`;
 const act = (name, icon, label) => `<div class="stqa_ed_act" data-act="${name}">${picture(icon)}<span>${label}</span></div>`;
@@ -130,7 +130,7 @@ const LAYOUT = `
             ${act('star', 'star', '즐겨찾기')}${act('world', 'world', '로어북')}${act('persona', 'face', '페르소나')}${act('export', 'upload', '내보내기')}${act('more', 'dots', '더 보기')}
         </div>
         <div class="stqa_ed_deeds" hidden>
-            ${deed('copy', 'copy', '복제')}${deed('replace', 'refresh', '카드 교체')}${deed('card-tags', 'tag', '카드 태그 가져오기')}${deed('to-persona', 'person', '페르소나로 만들기')}${deed('helper', 'home', '시작 화면 도우미')}${deed('source', 'link', '받은 곳 열기').replace('data-act', 'hidden data-act')}${deed('delete', 'trash', '삭제')}
+            ${deed('copy', 'copy', '복제')}${deed('replace', 'refresh', '카드 교체')}${deed('card-tags', 'tag', '카드 태그 가져오기')}${deed('to-persona', 'person', '페르소나로 만들기')}${deed('helper', 'home', '시작 화면 도우미')}${deed('source', 'link', '원본 페이지 열기').replace('data-act', 'hidden data-act')}${deed('delete', 'trash', '삭제')}
         </div>
         <div class="stqa_ed_tabs">${TABS.map(([id, name], index) => `<div data-act="tab" data-tab="${id}"${index ? '' : ' class="stqa_ed_tab_on"'}><strong>${name}</strong></div>`).join('')}</div>
         ${page('who', `
@@ -141,7 +141,7 @@ const LAYOUT = `
             <div class="stqa_ed_field">
                 <div class="stqa_ed_label"><span>첫 메시지</span><small data-count="first"></small><div class="editor_maximize stqa_ed_big" data-for="stqa_ed_first" title="크게 쓰기">${picture('expand')}</div></div>
                 <div class="stqa_ed_pager"></div>
-                <textarea id="stqa_ed_first" class="text_pole mdHotkeys" rows="12" placeholder="새 채팅을 여는 캐릭터의 첫 메시지"></textarea>
+                <textarea id="stqa_ed_first" class="text_pole mdHotkeys" rows="12" placeholder="새 채팅에서 캐릭터가 처음 보내는 메시지"></textarea>
             </div>
             ${area('mes_example', '예시 대화', 6, '&lt;START&gt;')}`)}
         ${page('more', `
@@ -153,7 +153,7 @@ const LAYOUT = `
             ${area('system_prompt', '메인 프롬프트 덮어쓰기', 4, '{{original}} 자리에 원래 프롬프트가 들어갑니다')}
             ${area('post_history_instructions', '채팅 기록 뒤 지시문 덮어쓰기', 4, '{{original}} 자리에 원래 지시문이 들어갑니다')}
             <div class="stqa_ed_field">
-                <div class="stqa_ed_label"><span>그룹 채팅에서 말하는 정도</span><small data-talk></small></div>
+                <div class="stqa_ed_label"><span>그룹 채팅에서 말하는 빈도</span><small data-talk></small></div>
                 <input type="range" min="0" max="1" step="0.05" data-field="talkativeness">
             </div>
             ${choice('media', '외부 이미지·영상', [['', '전체 설정대로'], ['allowed', '허용'], ['forbidden', '차단']])}
@@ -242,6 +242,12 @@ export async function editCharacterCard(startAvatar) {
     let waiting = {};
     let timer = 0;
     let saving = Promise.resolve(true);
+    const retry = document.createElement('div');
+    retry.className = 'stqa_summary stqa_retry';
+    retry.hidden = true;
+    retry.innerHTML = '<span role="alert">저장하지 못했습니다. 수정한 내용은 이 창에 남아 있습니다.</span><button type="button" class="menu_button">다시 저장</button>';
+    find('.stqa_ed_bar').after(retry);
+    retry.querySelector('button').onclick = () => flush();
     const status = text => (find('.stqa_ed_bar small').textContent = text);
     function change(key, value) {
         mergeInto(waiting, KEPT[key].write(value));
@@ -263,8 +269,10 @@ export async function editCharacterCard(startAvatar) {
             if (!response?.ok) {
                 waiting = mergeInto(sent, waiting);
                 status('저장 실패');
+                retry.hidden = false;
                 return false;
             }
+            retry.hidden = true;
             touched = true;
             Object.keys(waiting).length || status('저장됨');
             return true;
@@ -586,7 +594,7 @@ export async function editCharacterCard(startAvatar) {
             return;
         }
         const source = ctx().getCharacterSource(id);
-        const choice = await new Popup('<h3>카드 교체</h3><div>채팅은 그대로 두고 카드 내용만 새 카드로 바뀝니다. 여기서 고친 내용은 사라집니다.</div>', POPUP_TYPE.TEXT, '', {
+        const choice = await new Popup('<h3>카드 교체</h3><div>새 카드로 교체할까요? 현재 카드의 수정 내용은 사라지고 채팅은 유지됩니다.</div>', POPUP_TYPE.TEXT, '', {
             okButton: '취소',
             customButtons: [{ text: '파일', result: POPUP_RESULT.CUSTOM1 }, { text: '주소', result: POPUP_RESULT.CUSTOM2 }],
         }).show();
@@ -779,7 +787,7 @@ export async function editCharacterCard(startAvatar) {
     popup = new Popup(root, POPUP_TYPE.TEXT, '', {
         okButton: '닫기', wide: true, large: true,
         // Closed only once everything typed is saved (or the user lets it go)
-        onClosing: async () => gone || await flush() || Boolean(await Popup.show.confirm('저장하지 못했습니다', '저장하지 않고 닫습니다.')),
+        onClosing: async () => gone || await flush() || Boolean(await Popup.show.confirm('저장하지 못했습니다', '창을 닫으면 저장하지 않은 내용이 사라집니다.', { okButton: '저장하지 않고 닫기', cancelButton: '계속 편집' })),
     });
     popup.dlg.classList.add('stqa_ed_dialog');
     await popup.show();

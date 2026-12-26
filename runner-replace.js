@@ -77,7 +77,7 @@ async function replace(row) {
         return;
     }
     if (code === script.content) {
-        toastr.info('같은 코드입니다.', TITLE);
+        toastr.info('현재 코드와 파일 내용이 같습니다.', TITLE);
         return;
     }
     const { Popup, POPUP_TYPE, POPUP_RESULT } = ctx();
@@ -86,14 +86,14 @@ async function replace(row) {
     card.innerHTML = '<h3>스크립트 교체</h3><div></div><i class="fa-solid fa-arrow-down"></i><div><b></b></div><small></small>';
     card.children[1].textContent = `${SCOPES[type]} · ${script.name}`;
     card.querySelector('b').textContent = name;
-    card.querySelector('small').textContent = `${script.content.length.toLocaleString()} → ${code.length.toLocaleString()}자`;
+    card.querySelector('small').textContent = `${script.content.split('\n').length}줄 → ${code.split('\n').length}줄 · ${script.content.length.toLocaleString()}자 → ${code.length.toLocaleString()}자. 이름과 설정은 유지됩니다.`;
     if (await new Popup(card, POPUP_TYPE.CONFIRM, '', { okButton: '교체', cancelButton: '취소' }).show() !== POPUP_RESULT.AFFIRMATIVE) {
         return;
     }
     /** The code put in, only if the script still holds what it is expected to. */
     const put = async (from, to) => {
         if (isGenerating() || !isOn('runnerReplace') || ownerOf(type) !== owner) {
-            toastr.info('대상이 바뀌어 바꾸지 않았습니다.', TITLE);
+            toastr.info('스크립트의 적용 대상이 바뀌어 교체를 중단했습니다.', TITLE);
             return false;
         }
         try {

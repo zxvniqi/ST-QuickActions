@@ -9,7 +9,7 @@ const AUTO_SCROLL_STEP = 10;
 // How far a finger may move on ≡ and it still counts as a tap (picking the row to move)
 const TAP_SLOP = 8;
 // The message menu's buttons: as the theme has them, behind "…" (but for the ones picked), or all shown
-const FOLDINGS = Object.freeze([['', '테마대로'], ['fold', '묶기'], ['open', '모두 펼치기']]);
+const FOLDINGS = Object.freeze([['', '테마 설정 따르기'], ['fold', '묶기'], ['open', '모두 펼치기']]);
 
 /**
  * `fold` (the message menu's): folded, rows say whether they stay out; all shown, "…" has no row
@@ -37,7 +37,7 @@ function renderList(listElement, items, fold = '') {
             side.tabIndex = 0;
             side.setAttribute('role', 'button');
             side.setAttribute('aria-pressed', String(item.out));
-            side.textContent = item.out ? '밖' : '···';
+            side.textContent = item.out ? '항상 표시' : '···';
             side.title = item.out ? '밖에 보임 (눌러서 ··· 안으로)' : '··· 안에 있음 (눌러서 밖으로)';
             eye.before(side);
         }
@@ -298,10 +298,11 @@ export async function openLayoutEditor() {
     paintPalette(root);
     root.innerHTML = `
         <h3>메뉴 정리</h3>
-        <div class="stqa_hint">순서: ≡ 를 끌거나, ≡ 를 누른 뒤 넣을 자리를 누릅니다.<br>숨기기: 눈 아이콘(🔒는 숨길 수 없음). 저장해야 적용됩니다.</div>
+        <div class="stqa_hint">≡를 끌거나, ≡를 누른 뒤 옮길 위치를 누르세요.<br>숨기기: 눈 아이콘(🔒는 숨길 수 없음). 저장해야 적용됩니다.</div>
         <div class="stqa_tabs"></div>
         <div class="stqa_layout_actions">
-            <div class="menu_button stqa_panel_button stqa_layout_reset"><i class="fa-solid fa-rotate-left"></i> 이 탭 처음 상태로</div>
+            <div class="menu_button stqa_panel_button stqa_layout_preview"><i class="fa-solid fa-eye"></i> 미리 보기</div>
+            <div class="menu_button stqa_panel_button stqa_layout_reset"><i class="fa-solid fa-rotate-left"></i> 이 탭 초기화</div>
         </div>
         <div class="stqa_tab_body"></div>`;
     const tabs = root.querySelector('.stqa_tabs');
@@ -333,6 +334,41 @@ export async function openLayoutEditor() {
         tab.addEventListener('click', () => showArea(area));
         tabs.append(tab);
     }
+    root.querySelector('.stqa_layout_preview').onclick = async () => {
+        const view = document.createElement('div');
+        view.className = 'stqa_review';
+        view.innerHTML = '<h3></h3>';
+        view.firstChild.textContent = `${activeArea.title} 미리 보기`;
+        for (const { selector, label } of activeArea.containers) {
+            const rows = drafts.get(selector);
+            const heading = document.createElement('strong');
+            heading.textContent = label || '표시할 항목';
+            const items = document.createElement('div');
+            items.className = 'stqa_menu_sample';
+            for (const item of rows.filter(row => !row.hidden && !(row.key === HINT_KEY && folding.fold === 'open'))) {
+                const entry = document.createElement('span');
+                const icon = document.createElement('i');
+                icon.className = item.icon || FALLBACK_ICON;
+                entry.append(icon, document.createTextNode(item.label));
+                items.append(entry);
+            }
+            if (!items.childElementCount) items.textContent = '표시할 항목이 없습니다.';
+            view.append(heading, items);
+            const hidden = rows.filter(row => row.hidden);
+            if (hidden.length) {
+                const hint = document.createElement('small');
+                hint.textContent = `숨김 · ${hidden.map(row => row.label).join(', ')}`;
+                view.append(hint);
+            }
+        }
+        const shortcuts = [...document.querySelectorAll('#stqa_floating_panel [data-caption]:not([hidden])')].map(el => el.dataset.caption);
+        if (shortcuts.length) {
+            const note = document.createElement('div');
+            note.textContent = `바로가기는 그대로 유지됩니다.\n${shortcuts.join(' · ')}`;
+            view.append(note);
+        }
+        await new Popup(view, POPUP_TYPE.TEXT, '', { okButton: '편집으로 돌아가기' }).show();
+    };
     root.querySelector('.stqa_layout_reset').addEventListener('click', () => {
         listArea(activeArea, { natural: true }).forEach((items, selector) => {
             drafts.set(selector, items);

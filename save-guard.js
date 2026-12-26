@@ -189,7 +189,7 @@ function stopped(why, input) {
         warnUnread();
     } else {
         console.warn(`[${MODULE}] Blocked saving an empty, unmarked chat over a chat file (a chat was being opened)`, input);
-        toastr.warning('채팅을 여는 도중 빈 채팅으로 덮어쓰려는 저장을 막았습니다.', TITLE);
+        toastr.warning('기존 대화가 지워지지 않도록 빈 채팅의 저장을 막았습니다.', TITLE);
     }
     return pretendSaved();
 }

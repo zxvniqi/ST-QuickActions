@@ -189,7 +189,7 @@ async function showLog(notice = null) {
     content.className = 'stqa_error_log';
     content.innerHTML = `<h3>오류 내용</h3><div class="stqa_hint">${server ? '최근 오류부터 보입니다.' : '최근 오류부터 보입니다. 서버 콘솔 화면은 서버 플러그인이 있어야 함께 보입니다.'}</div>`;
     if (!list.length) {
-        content.insertAdjacentHTML('beforeend', '<div class="stqa_hint">모아 둔 오류가 없습니다.</div>');
+        content.insertAdjacentHTML('beforeend', '<div class="stqa_hint">기록된 오류가 없습니다.</div>');
     }
     content.append(...current.map(itemOf));
     let fold = null;
@@ -218,7 +218,7 @@ async function showLog(notice = null) {
         serverFold.open = related.length > 0;
         serverFold.innerHTML = '<summary></summary><pre class="stqa_error_detail"></pre>';
         serverFold.querySelector('summary').textContent = related.length
-            ? `서버 화면 (이 오류 무렵 ${related.length}줄)`
+            ? `오류 발생 전후의 서버 기록 ${related.length}줄`
             : `서버 화면 (${notice ? '이 오류 무렵 기록 없음 · ' : ''}최근 ${recent.length}줄)`;
         serverFold.querySelector('pre').textContent = serverText(recent);
         content.append(serverFold);
@@ -228,11 +228,36 @@ async function showLog(notice = null) {
             pre.scrollTop = pre.scrollHeight;
         });
     }
+    // Only fixed categories and status codes enter the sharing view. Never copy raw logs here.
+    if (list.length) {
+        const share = document.createElement('details');
+        share.className = 'stqa_summary stqa_share';
+        share.innerHTML = '<summary>공유용 문구 미리 보기</summary><label class="checkbox_label"><input type="checkbox" checked>기능 이름 포함</label><label class="checkbox_label"><input type="checkbox">발생 시각 포함</label><div></div><small>주소, 채팅 내용, 서버 기록은 제외합니다.</small><button type="button" class="menu_button">공유용 문구 복사</button>';
+        const [feature, time] = share.querySelectorAll('input');
+        const out = share.querySelector('div');
+        const refresh = () => {
+            const shown = fold?.open ? [...current, ...rest] : current;
+            out.textContent = shown.map(entry => {
+                const code = entry.kind === '요청 오류' && entry.title.match(/^\d{3}\b/)?.[0];
+                const area = entry.kind === '요청 오류' && entry.title.match(/ · \/api\/(chats|characters|settings|backends|worldinfo)\//)?.[1];
+                const label = { chats: '채팅', characters: '캐릭터', settings: '설정', backends: 'AI 연결', worldinfo: '월드인포' }[area];
+                return [time.checked && entry.time.toLocaleTimeString(), feature.checked && (label || TITLE), entry.kind, code && `HTTP ${code}`].filter(Boolean).join(' · ');
+            }).join('\n');
+        };
+        share.onchange = refresh;
+        fold?.addEventListener('toggle', refresh);
+        share.querySelector('button').onclick = async () => {
+            refresh();
+            (await copy(out.textContent)) ? toastr.success('공유용 문구를 복사했습니다.', TITLE) : toastr.error('복사하지 못했습니다.', TITLE);
+        };
+        refresh();
+        content.querySelector('.stqa_hint').after(share);
+    }
     const popup = new Popup(content, POPUP_TYPE.TEXT, '', {
         okButton: '닫기',
         cancelButton: false,
         // No result: Copy leaves the window open
-        customButtons: list.length || recent.length ? [{ text: '복사', action: async () => {
+        customButtons: list.length || recent.length ? [{ text: '원본 복사', action: async () => {
             const shown = fold?.open ? [...current, ...rest] : current;
             // The server's lines too, when they are unfolded
             const text = [asText(shown), serverFold?.open ? `--- 서버 화면 ---\n${serverText(recent)}` : ''].filter(Boolean).join('\n\n');

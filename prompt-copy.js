@@ -109,7 +109,9 @@ async function copyPrompt(identifier) {
     pm.serviceSettings.prompts.push(copy);
     order.splice(index + 1, 0, { identifier: copy.identifier, enabled: false });
     await saveAndDraw();
-    toastr.success(`'${copy.name}'을(를) 바로 아래에 만들었습니다.`, TITLE);
+    const row = document.querySelector(`#${PREFIX}prompt_manager_list li[data-pm-identifier="${CSS.escape(copy.identifier)}"]`);
+    row?.animate?.([{ backgroundColor: 'var(--SmartThemeQuoteColor)' }, { backgroundColor: 'transparent' }], 950);
+    toastr.success(`바로 아래에 ‘${copy.name}’ 항목을 만들었습니다.`, TITLE);
 }
 
 async function movePrompt(identifier, toTop) {
@@ -131,7 +133,7 @@ async function deletePrompt(identifier) {
     }
     const { Popup } = SillyTavern.getContext();
     const preset = openai.oai_settings?.preset_settings_openai;
-    if (!await Popup.show.confirm(`'${escapeHtml(prompt.name)}' 삭제`, '이 항목을 프롬프트에서 아예 지웁니다. 되돌릴 수 없습니다.')) {
+    if (!await Popup.show.confirm(`'${escapeHtml(prompt.name)}' 삭제`, '이 항목을 영구 삭제할까요? 삭제 후에는 복원할 수 없습니다.')) {
         return;
     }
     // (Another prompt chosen meanwhile, or the item gone: nothing is deleted)
@@ -205,8 +207,11 @@ function onTouchEnd(event) {
 }
 
 function markPicked() {
+    const current = picked && document.querySelector(`#${PREFIX}prompt_manager_list li[data-pm-identifier="${CSS.escape(picked)}"]`);
     for (const row of document.querySelectorAll(`#${PREFIX}prompt_manager_list li[data-pm-identifier]`)) {
         const on = row.dataset.pmIdentifier === picked;
+        if (current && !on) row.dataset.stqaDrop = current.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING ? '아래에 놓기' : '위에 놓기';
+        else delete row.dataset.stqaDrop;
         row.classList.contains(PICKED_CLASS) !== on && row.classList.toggle(PICKED_CLASS, on);
     }
 }
@@ -302,7 +307,7 @@ function openMenu(button) {
     const index = order.findIndex(entry => entry.identifier === identifier);
     const menuOn = isOn('promptCopy');
     const rows = [
-        menuOn && copyable(prompt) && ['copy', 'fa-copy', '복사 (바로 아래에)'],
+        menuOn && copyable(prompt) && ['copy', 'fa-copy', '바로 아래에 복사'],
         isOn('promptReplace') && copyable(prompt) && ['replace', 'fa-right-left', '다른 프롬프트 항목으로 교체'],
         menuOn && index > 0 && ['top', 'fa-angles-up', '맨 위로'],
         menuOn && index >= 0 && index < order.length - 1 && ['bottom', 'fa-angles-down', '맨 아래로'],
@@ -373,7 +378,7 @@ function onClick(event) {
     closeMenu();
     ACTIONS[action](identifier).catch((error) => {
         console.error(`[${MODULE}] Prompt ${action} failed`, error);
-        toastr.error('하지 못했습니다.', TITLE);
+        toastr.error('프롬프트 항목을 수정하지 못했습니다.', TITLE);
     });
 }
 

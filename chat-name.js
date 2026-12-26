@@ -48,10 +48,10 @@ function personaOf(context, character, lines) {
 // What the persona's name goes by, said beside it: [icon, words]
 const WHY = Object.freeze({
     chat: ['fa-lock', '고정'],
-    used: ['fa-comment', '이 채팅에서 씀'],
+    used: ['fa-comment', '이 채팅에서 마지막으로 사용'],
     character: ['fa-link', '캐릭터 연결'],
     default: ['fa-star', '기본'],
-    now: ['fa-user', '지금'],
+    now: ['fa-user', '현재 페르소나'],
 });
 
 /** The chat's persona and the chat's date. */
@@ -128,7 +128,7 @@ async function askAndRename(fileName) {
     const content = document.createElement('div');
     content.className = 'stqa_rename_pick';
     content.innerHTML = '<h3>채팅 이름 바꾸기</h3><div class="stqa_hint"></div><div class="stqa_rename_choices"></div>';
-    content.querySelector('.stqa_hint').textContent = `지금 이름: ${fileName}`;
+    content.querySelector('.stqa_hint').textContent = `현재 이름 · ${fileName}`;
     const box = content.querySelector('.stqa_rename_choices');
     choices.forEach(([label, name], index) => {
         const row = document.createElement('label');

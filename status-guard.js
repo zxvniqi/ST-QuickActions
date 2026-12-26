@@ -46,6 +46,10 @@ async function redraw(messageId) {
     const before = redrawn.get(messageId);
     const tries = before?.text === shown ? before.tries : 0;
     if (tries >= MAX_TRIES) {
+        if (!before.notified && Date.now() - before.at >= RETRY_DELAY_MS) {
+            before.notified = true;
+            toastr.info(`#${messageId} 상태창을 복구하지 못했습니다. 메시지 메뉴에서 화면을 다시 그려 보세요.`, '편의성 모음');
+        }
         return;
     }
     // Redrawn a moment ago (the redraw itself brings a check): the renderer gets its time first
@@ -60,9 +64,7 @@ async function redraw(messageId) {
     context.updateMessageBlock(messageId, message);
     await announceUpdated(messageId);
     // Looked at again a little later, in case the renderer wasn't ready this time
-    if (tries + 1 < MAX_TRIES) {
-        setTimeout(scheduleCheck, RETRY_DELAY_MS);
-    }
+    setTimeout(scheduleCheck, RETRY_DELAY_MS);
 }
 
 function check() {
