@@ -109,8 +109,6 @@ async function copyPrompt(identifier) {
     pm.serviceSettings.prompts.push(copy);
     order.splice(index + 1, 0, { identifier: copy.identifier, enabled: false });
     await saveAndDraw();
-    const row = document.querySelector(`#${PREFIX}prompt_manager_list li[data-pm-identifier="${CSS.escape(copy.identifier)}"]`);
-    row?.animate?.([{ backgroundColor: 'var(--SmartThemeQuoteColor)' }, { backgroundColor: 'transparent' }], 950);
     toastr.success(`바로 아래에 ‘${copy.name}’ 항목을 만들었습니다.`, TITLE);
 }
 
@@ -207,11 +205,8 @@ function onTouchEnd(event) {
 }
 
 function markPicked() {
-    const current = picked && document.querySelector(`#${PREFIX}prompt_manager_list li[data-pm-identifier="${CSS.escape(picked)}"]`);
     for (const row of document.querySelectorAll(`#${PREFIX}prompt_manager_list li[data-pm-identifier]`)) {
         const on = row.dataset.pmIdentifier === picked;
-        if (current && !on) row.dataset.stqaDrop = current.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING ? '아래에 놓기' : '위에 놓기';
-        else delete row.dataset.stqaDrop;
         row.classList.contains(PICKED_CLASS) !== on && row.classList.toggle(PICKED_CLASS, on);
     }
 }

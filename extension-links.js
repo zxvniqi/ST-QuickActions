@@ -282,7 +282,7 @@ const MENUS = Object.freeze({
 });
 
 // How an entry looks, to make it again when that changes (another icon picked)
-const lookOf = link => `${iconFor(link.key, link.icon)}|${link.label}|${link.tab ?? ''}`;
+const lookOf = link => `${iconFor(link.key, link.icon)}|${link.label}`;
 
 function syncMenu(place) {
     const { container, make } = MENUS[place];
@@ -303,7 +303,7 @@ function syncMenu(place) {
         item.dataset.look = lookOf(link);
         item.setAttribute(LINK_ATTR, link.key);
         // Names come from other extensions: set as text
-        item.querySelector('span').textContent = link.tab ? `${link.label} · ${link.tab}` : link.label;
+        item.querySelector('span').textContent = link.label;
         menu.append(item);
     }
 }
@@ -313,7 +313,7 @@ function messageButton(link) {
     const button = document.createElement('div');
     // Its own class first: 메뉴 정리 tells message buttons apart by their first class
     dress(button, link, `mes_button stqa_link_m_${idOf(link.key)} ${MESSAGE_CLASS}`);
-    button.title = link.tab ? `${link.label} · ${link.tab}` : link.label;
+    button.title = link.label;
     button.dataset.look = lookOf(link);
     button.setAttribute(LINK_ATTR, link.key);
     return button;

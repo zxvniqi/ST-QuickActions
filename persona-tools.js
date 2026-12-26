@@ -586,12 +586,8 @@ async function openFolders() {
     root.className = 'stqa_persona_folder_edit';
     let popup = null;
     const render = () => {
-        chatLinks();
         root.innerHTML = '<h3>페르소나 폴더</h3><div class="stqa_persona_folder_list"></div><div class="menu_button menu_button_icon stqa_panel_button"><i class="fa-solid fa-folder-plus"></i><span>새 폴더</span></div>';
         const list = root.querySelector('.stqa_persona_folder_list');
-        const checked = document.createElement('small');
-        checked.textContent = localLinks.at ? `채팅 연결 확인 · ${new Date(localLinks.at).toLocaleString()}` : '채팅 연결을 아직 확인하지 못했습니다.';
-        list.before(checked);
         for (const folder of folders()) {
             const row = document.createElement('div');
             row.className = 'stqa_persona_folder_row';

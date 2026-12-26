@@ -242,12 +242,6 @@ export async function editCharacterCard(startAvatar) {
     let waiting = {};
     let timer = 0;
     let saving = Promise.resolve(true);
-    const retry = document.createElement('div');
-    retry.className = 'stqa_summary stqa_retry';
-    retry.hidden = true;
-    retry.innerHTML = '<span role="alert">저장하지 못했습니다. 수정한 내용은 이 창에 남아 있습니다.</span><button type="button" class="menu_button">다시 저장</button>';
-    find('.stqa_ed_bar').after(retry);
-    retry.querySelector('button').onclick = () => flush();
     const status = text => (find('.stqa_ed_bar small').textContent = text);
     function change(key, value) {
         mergeInto(waiting, KEPT[key].write(value));
@@ -269,10 +263,8 @@ export async function editCharacterCard(startAvatar) {
             if (!response?.ok) {
                 waiting = mergeInto(sent, waiting);
                 status('저장 실패');
-                retry.hidden = false;
                 return false;
             }
-            retry.hidden = true;
             touched = true;
             Object.keys(waiting).length || status('저장됨');
             return true;

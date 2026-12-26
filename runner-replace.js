@@ -86,7 +86,7 @@ async function replace(row) {
     card.innerHTML = '<h3>스크립트 교체</h3><div></div><i class="fa-solid fa-arrow-down"></i><div><b></b></div><small></small>';
     card.children[1].textContent = `${SCOPES[type]} · ${script.name}`;
     card.querySelector('b').textContent = name;
-    card.querySelector('small').textContent = `${script.content.split('\n').length}줄 → ${code.split('\n').length}줄 · ${script.content.length.toLocaleString()}자 → ${code.length.toLocaleString()}자. 이름과 설정은 유지됩니다.`;
+    card.querySelector('small').textContent = `${script.content.length.toLocaleString()}자 → ${code.length.toLocaleString()}자. 이름과 설정은 유지됩니다.`;
     if (await new Popup(card, POPUP_TYPE.CONFIRM, '', { okButton: '교체', cancelButton: '취소' }).show() !== POPUP_RESULT.AFFIRMATIVE) {
         return;
     }

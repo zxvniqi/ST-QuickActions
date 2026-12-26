@@ -816,7 +816,7 @@ async function compare(name, fileName, now, file, newName = name) {
             head = `<b class="stqa_prep_cue">옮길 자리를 누르세요</b>${act('data-do="top" title="맨 위에 넣기"', '<i class="fa-solid fa-angles-up"></i>')}${act('data-do="bottom" title="맨 아래에 넣기"', '<i class="fa-solid fa-angles-down"></i>')}${act('data-do="cancel"', '취소')}`;
         } else {
             const chip = (id, label, count) => `<button type="button" data-only="${id}" aria-pressed="${(only ?? '') === id}">${label} <small>${count}</small></button>`;
-            head = [chip('', '전체', rows.length), counts.left && chip('left', '제외', counts.left), counts.changed && chip('changed', '변경', counts.changed), counts.added && chip('added', '추가', counts.added)].filter(Boolean).join('');
+            head = [chip('', '전체', rows.length), counts.changed && chip('changed', '변경', counts.changed), counts.added && chip('added', '추가', counts.added), counts.left && chip('left', '제외', counts.left)].filter(Boolean).join('');
         }
         // The changed ones alone: all of them from one side at once
         const src = side => rows.every(row => kinds.get(row.key) !== 'changed' || row.src === side);

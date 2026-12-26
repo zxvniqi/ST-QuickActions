@@ -233,17 +233,6 @@ export function createBulk({ list, rows, nameOf, owner, onGone }) {
         <div class="stqa_vis_deed" data-many="delete" title="삭제"><i class="fa-solid fa-trash-can"></i></div>
         <div class="stqa_bulk_close" data-many="close" title="닫기"><i class="fa-solid fa-xmark"></i></div>`;
 
-    const outside = document.createElement('button');
-    outside.className = 'stqa_outside menu_button';
-    outside.type = 'button';
-    outside.hidden = true;
-    outside.onclick = () => {
-        if (working) return;
-        const visible = new Set(rows().map(nameOf));
-        for (const name of picked) if (!visible.has(name)) picked.delete(name);
-        sync();
-    };
-    bar.append(outside);
     const sync = () => {
         // (Another character's list by now: what was picked was not of it)
         if (character && owner()?.avatar !== character.avatar) {
@@ -262,11 +251,6 @@ export function createBulk({ list, rows, nameOf, owner, onGone }) {
             row.classList.toggle('stqa_vis_ticked', on && picked.has(nameOf(row)));
         }
         bar.querySelector('b').textContent = `${picked.size}개`;
-        const visible = new Set(on ? all.map(nameOf) : []);
-        const other = [...picked].filter(name => !visible.has(name)).length;
-        outside.hidden = !other;
-        outside.textContent = `현재 목록 밖의 ${other}개 선택 해제`;
-        bar.querySelector('[data-many="all"]').title = list.parentElement?.querySelector('input[type="search"]')?.value ? '검색 결과 모두 선택' : '목록 전체 선택';
         bar.classList.toggle('stqa_vis_none', !picked.size);
         bar.querySelector('.stqa_vis_whole').classList.toggle('stqa_vis_ticked', all.length > 0 && all.every(row => picked.has(nameOf(row))));
     };

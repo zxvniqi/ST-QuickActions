@@ -127,14 +127,6 @@ function renderHistory(list, input) {
         slot.innerHTML = `<i class="fa-solid ${icon} stqa_qr_history_mark" title="${title}"></i><span class="stqa_qr_history_text" title="입력칸에 넣기"></span><i class="fa-solid fa-copy stqa_qr_history_copy" title="복사"></i>`;
         slot.querySelector('span').textContent = value;
         slot.querySelector('span').addEventListener('click', () => {
-            const draft = input.value;
-            if (draft && draft !== value) {
-                toastr.info('최근 입력을 불러왔습니다. 이 알림을 누르면 이전 글로 돌아갑니다.', TITLE, {
-                    onclick: () => {
-                        if (input.isConnected && input.value === value) fill(input, draft);
-                    },
-                });
-            }
             fill(input, value);
             list.hidden = true;
         });
@@ -988,21 +980,6 @@ export function refreshQrMessage() {
         document.querySelectorAll('#chat .mes.last_mes').forEach(other => other.classList.remove('last_mes'));
         element.classList.add('last_mes');
     }
-    document.querySelectorAll('#chat .stqa_qr_subject').forEach(node => {
-        if (!element?.contains(node)) node.remove();
-    });
-    const preview = element?.querySelector('.stqa_qr_subject');
-    const answer = isOn('qrSwipe') && message?.extra?.stqa_qr?.answers?.find(item => item.confirmed && item.value?.trim?.());
-    if (answer && !preview) {
-        const info = document.createElement('details');
-        info.className = 'stqa_qr_subject';
-        info.innerHTML = '<summary>다시 생성할 QR 입력</summary><small></small>';
-        info.ontoggle = () => {
-            const current = message.extra?.stqa_qr?.answers?.find(item => item.confirmed && item.value?.trim?.());
-            info.lastChild.textContent = info.open && current ? current.value.split('\n')[0].slice(0, 100) : '';
-        };
-        element?.querySelector('.mes_text')?.after(info);
-    } else if (!answer) preview?.remove();
     element?.classList.toggle('stqa_qr_own', Boolean(isOn('qrSwipe') && message?.extra?.stqa_qr && swipedHere(message)));
     document.body.classList.toggle('stqa_qr_swipe_on', isOn('qrSwipe'));
 }

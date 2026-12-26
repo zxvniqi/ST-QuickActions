@@ -79,32 +79,6 @@ async function readMadeTime(character, name) {
     }
 }
 
-// Each in-flight read is shared across all sort requests, including differently filtered lists.
-const pending = new Map();
-const queue = [];
-let activeReads = 0;
-function readOnce(key, character, name, known) {
-    if (Object.hasOwn(known, key)) return known[key];
-    if (pending.has(key)) return pending.get(key);
-    const job = new Promise(resolve => {
-        const start = async () => {
-            activeReads++;
-            try {
-                const time = await readMadeTime(character, name);
-                if (time !== undefined) known[key] = time;
-                resolve(time);
-            } finally {
-                pending.delete(key);
-                activeReads--;
-                queue.shift()?.();
-            }
-        };
-        activeReads < READS_AT_ONCE ? start() : queue.push(start);
-    });
-    pending.set(key, job);
-    return job;
-}
-
 /** When each chat was made (NaN: not known): from its name, else from what was read before, else read now. */
 async function madeTimes(character, names) {
     const known = store();
@@ -112,7 +86,9 @@ async function madeTimes(character, names) {
     const missing = names.filter(name => !Number.isFinite(parseStTime(name)) && !Object.hasOwn(known, keyOf(name)));
     for (let i = 0; i < missing.length; i += READS_AT_ONCE) {
         const batch = missing.slice(i, i + READS_AT_ONCE);
-        await Promise.all(batch.map(name => readOnce(keyOf(name), character, name, known)));
+        const times = await Promise.all(batch.map(name => readMadeTime(character, name)));
+        // A failed read (undefined) is tried again another time
+        batch.forEach((name, index) => times[index] !== undefined && (known[keyOf(name)] = times[index]));
     }
     missing.length && keep();
     return names.map((name) => {

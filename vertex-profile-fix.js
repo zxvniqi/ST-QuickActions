@@ -23,16 +23,6 @@ function vertexSignIn(profile) {
     };
 }
 
-export function vertexProfileSummary() {
-    const profiles = SillyTavern.getContext().extensionSettings.connectionManager?.profiles ?? [];
-    if (!Array.isArray(profiles)) return [];
-    return profiles.filter(profile => profile.api === 'vertexai').map(profile => {
-        const data = vertexSignIn(profile);
-        const fields = Object.keys(data).length ? ['로그인 방식', '프로젝트', ...('vertexai_region' in data ? ['지역'] : [])] : [];
-        return `${profile.name || 'Vertex AI'} · ${fields.join(', ') || '보완할 항목 없음'}`;
-    });
-}
-
 export async function initVertexProfileFix() {
     const service = SillyTavern.getContext().ConnectionManagerRequestService;
     if (typeof service?.sendRequest !== 'function') {

@@ -228,36 +228,11 @@ async function showLog(notice = null) {
             pre.scrollTop = pre.scrollHeight;
         });
     }
-    // Only fixed categories and status codes enter the sharing view. Never copy raw logs here.
-    if (list.length) {
-        const share = document.createElement('details');
-        share.className = 'stqa_summary stqa_share';
-        share.innerHTML = '<summary>공유용 문구 미리 보기</summary><label class="checkbox_label"><input type="checkbox" checked>기능 이름 포함</label><label class="checkbox_label"><input type="checkbox">발생 시각 포함</label><div></div><small>주소, 채팅 내용, 서버 기록은 제외합니다.</small><button type="button" class="menu_button">공유용 문구 복사</button>';
-        const [feature, time] = share.querySelectorAll('input');
-        const out = share.querySelector('div');
-        const refresh = () => {
-            const shown = fold?.open ? [...current, ...rest] : current;
-            out.textContent = shown.map(entry => {
-                const code = entry.kind === '요청 오류' && entry.title.match(/^\d{3}\b/)?.[0];
-                const area = entry.kind === '요청 오류' && entry.title.match(/ · \/api\/(chats|characters|settings|backends|worldinfo)\//)?.[1];
-                const label = { chats: '채팅', characters: '캐릭터', settings: '설정', backends: 'AI 연결', worldinfo: '월드인포' }[area];
-                return [time.checked && entry.time.toLocaleTimeString(), feature.checked && (label || TITLE), entry.kind, code && `HTTP ${code}`].filter(Boolean).join(' · ');
-            }).join('\n');
-        };
-        share.onchange = refresh;
-        fold?.addEventListener('toggle', refresh);
-        share.querySelector('button').onclick = async () => {
-            refresh();
-            (await copy(out.textContent)) ? toastr.success('공유용 문구를 복사했습니다.', TITLE) : toastr.error('복사하지 못했습니다.', TITLE);
-        };
-        refresh();
-        content.querySelector('.stqa_hint').after(share);
-    }
     const popup = new Popup(content, POPUP_TYPE.TEXT, '', {
         okButton: '닫기',
         cancelButton: false,
         // No result: Copy leaves the window open
-        customButtons: list.length || recent.length ? [{ text: '원본 복사', action: async () => {
+        customButtons: list.length || recent.length ? [{ text: '복사', action: async () => {
             const shown = fold?.open ? [...current, ...rest] : current;
             // The server's lines too, when they are unfolded
             const text = [asText(shown), serverFold?.open ? `--- 서버 화면 ---\n${serverText(recent)}` : ''].filter(Boolean).join('\n\n');

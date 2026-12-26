@@ -455,10 +455,6 @@ async function viewBackup(file, closeList, names, restore, ready) {
         chatLine.remove();
     }
     const list = content.querySelector('.stqa_backup_messages');
-    const summary = document.createElement('small');
-    const last = messages.at(-1);
-    summary.textContent = `메시지 ${messages.length}개` + (last ? ` · 마지막 메시지  ${String(last.extra?.display_text ?? last.mes ?? '').slice(0, 72)}` : '');
-    list.before(summary);
     const texts = new Map();
     const inView = new IntersectionObserver((entries) => {
         for (const { isIntersecting, target } of entries) {

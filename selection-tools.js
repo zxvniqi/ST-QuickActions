@@ -410,7 +410,7 @@ async function editSelection({ messageId, field, source, range }) {
         cancelButton: '취소',
         // Translated messages: switch between editing the translation and the original
         customButtons: targets.length > 1 ? [{
-            text: '원문 수정',
+            text: '원문 전환',
             action: () => {
                 targets[active].text = popup.mainInput.value;
                 active = (active + 1) % targets.length;

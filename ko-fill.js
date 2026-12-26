@@ -949,7 +949,6 @@ function fixElement(element, words = FIXES) {
         if (attribute) {
             element.getAttribute(attribute[1]) !== value && element.setAttribute(attribute[1], value);
         } else {
-            if (!element.title && /[a-z]/i.test(name) && !name.includes('_')) element.title = name;
             setText(element, value);
         }
     }

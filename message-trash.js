@@ -336,10 +336,7 @@ const dropPending = (gone) => {
 /** Puts `item` into a chat's trash, unless it is there already. */
 function addItem(key, chat, item) {
     return addToTrash(key, chat, items => items.some(other => other.id === item.id) || items.push(item))
-        .then(done => {
-            if (done) writePending(readPending().filter(entry => entry.item?.id !== item.id));
-            return done;
-        });
+        .then(done => done && writePending(readPending().filter(entry => entry.item?.id !== item.id)));
 }
 
 /** What a page left last time kept in the browser. */
@@ -420,9 +417,7 @@ function flush(leaving = false) {
     }
     const item = { id: newId(), deleted: Date.now(), messages: done.messages };
     leaving && writePending([...readPending(), { key: done.key, chat: done.chat, item, user: userHandle() }]);
-    addItem(done.key, done.chat, item).then(saved => {
-        if (saved && !leaving && openChat()?.key === done.key) toastr.info(`메시지 ${item.messages.length}개를 휴지통에 보관했습니다.`, TITLE);
-    });
+    addItem(done.key, done.chat, item);
 }
 
 /** The chat changed some other way: the snapshot follows it. */
@@ -925,18 +920,6 @@ async function openTrash() {
             }
             head.addEventListener('click', event => picking || event.preventDefault());
             // One entry: its own box is enough
-            if (!swipes && own.length) {
-                const chat = SillyTavern.getContext().chat;
-                const entry = entries[0];
-                const anchor = entry.anchor === null ? -1 : findAnchor(chat, entry.anchor, entry.index - 1);
-                const at = entry.anchor === null ? 0 : anchor < 0 ? Math.min(entry.index, chat.length) : anchor + 1;
-                const around = document.createElement('details');
-                around.className = 'stqa_restore_context';
-                around.innerHTML = '<summary>복원 위치 미리 보기</summary><small></small>';
-                const excerpt = m => String(m?.extra?.display_text ?? m?.mes ?? '').slice(0, 64);
-                around.querySelector('small').textContent = [at ? excerpt(chat[at - 1]) : '채팅 시작', '↓ 여기에 복원', chat[at] ? excerpt(chat[at]) : '채팅 끝'].join('\n');
-                block.append(around);
-            }
             head.classList.toggle('stqa_trash_single', own.length === 1);
             // The group's box ticks all of its entries
             head.querySelector('input').addEventListener('change', (event) => {

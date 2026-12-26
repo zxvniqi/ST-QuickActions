@@ -806,19 +806,7 @@ function build() {
     toggle.className = 'stqa_floating_button stqa_floating_toggle fa-solid fa-ellipsis';
     toggle.dataset.key = 'toggle';
     toggle.title = '바로가기 펼치기/접기 (꾹 누른 채 끌면 위치 이동)';
-    const names = document.createElement('button');
-    names.type = 'button';
-    names.className = 'stqa_floating_button stqa_show_names';
-    names.textContent = '가';
-    names.title = '바로가기 이름 보기';
-    names.setAttribute('aria-pressed', 'false');
-    names.onclick = () => {
-        const visible = panel.classList.toggle('stqa_named');
-        names.setAttribute('aria-pressed', String(visible));
-        names.title = visible ? '바로가기 이름 숨기기' : '바로가기 이름 보기';
-        restorePosition();
-    };
-    panel.append(toggle, names);
+    panel.append(toggle);
     document.body.append(panel);
     enableMoving();
     // Open stays open (scrolling the chat doesn't fold it) until ⋯ is tapped again
@@ -867,15 +855,6 @@ export function applyFloatingSettings() {
         const button = [...panel.children].find(child => child.dataset.key === key) ?? createButton(key, icon, label, letter);
         // Buttons added in later versions start switched on
         button.hidden = settings.floatingButtons?.[key] === false || (key in FEATURE_BUTTONS && !FEATURE_BUTTONS[key]());
-        button.dataset.caption = label;
-        let caption = button.querySelector('.stqa_shortcut_caption');
-        if (!caption) {
-            caption = document.createElement('span');
-            caption.className = 'stqa_shortcut_caption';
-            button.append(caption);
-        }
-        if (caption.textContent !== label) caption.textContent = label;
-        button.setAttribute('aria-label', label);
         panel.append(button);
         key.startsWith('menu:') || dressIcon(button, key);
     }

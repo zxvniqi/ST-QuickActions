@@ -336,24 +336,6 @@ function showProgress() {
 // Texts of one job translated at the same time (an AI connection is often limited per minute)
 const atOnce = () => (getSettings().translateEngine !== 'ai' ? 8 : getSettings().translateProfile ? 4 : 1);
 
-async function chooseMixed(texts) {
-    const { Popup, POPUP_TYPE, POPUP_RESULT } = SillyTavern.getContext();
-    const box = document.createElement('div');
-    box.className = 'stqa_review';
-    box.innerHTML = '<h3>한국어가 섞인 항목</h3><small>한국어로 판단해 건너뛸 항목입니다. 함께 번역할 글만 선택하세요. 선택한 글 전체가 번역 서비스로 전송됩니다.</small><div></div>';
-    const checks = texts.map(text => {
-        const label = document.createElement('label');
-        label.className = 'checkbox_label';
-        const check = document.createElement('input');
-        check.type = 'checkbox';
-        label.append(check, document.createTextNode(text));
-        box.lastElementChild.append(label);
-        return check;
-    });
-    const result = await new Popup(box, POPUP_TYPE.CONFIRM, '', { okButton: '선택한 글 포함', cancelButton: '건너뛰기' }).show();
-    return result === POPUP_RESULT.AFFIRMATIVE ? texts.filter((_, i) => checks[i].checked) : [];
-}
-
 /**
  * Translates the texts not translated yet, a few at a time, with a running count; returns how
  * many failed. `state.stop`: set by tapping the job's spinning button (no new text is started).
@@ -361,13 +343,7 @@ async function chooseMixed(texts) {
 async function translateAll(texts, state = { stop: false }) {
     // (With the server's: what another browser translated is not translated again)
     await loadWithServer();
-    const fresh = [...new Set(texts)].filter(text => text?.trim() && !cache.has(text));
-    const todo = fresh.filter(text => !isKorean(text));
-    const mixed = fresh.filter(text => isKorean(text) && /\p{L}/u.test(text.replace(/[가-힣ㄱ-ㅎㅏ-ㅣ]|\{\{[^{}]*\}\}|<[^>]*>/g, '')));
-    if (mixed.length) {
-        todo.push(...await chooseMixed(mixed));
-        if (state.stop || !todo.length) return 0;
-    }
+    const todo = [...new Set(texts)].filter(text => text?.trim() && !isKorean(text) && !cache.has(text));
     if (!todo.length) {
         toastr.info('새로 번역할 것이 없습니다. 이미 번역했거나 한국어입니다.', TITLE);
         return 0;
@@ -777,7 +753,7 @@ async function toggleOne(texts, state) {
     await loadWithServer();
     // Only when all of it is shown translated does a tap go back to the original (what is Korean
     // already is never translated, so it doesn't count)
-    const foreign = present.filter(text => !isKorean(text) || cache.has(text));
+    const foreign = present.filter(text => !isKorean(text));
     const showing = foreign.length > 0 && foreign.every(text => cache.has(text) && showsTranslation(text));
     if (!showing) {
         await translateAll(present, state);

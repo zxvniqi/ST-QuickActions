@@ -6,7 +6,6 @@ import * as tagsApi from '../../../tags.js';
 import * as filters from '../../../filters.js';
 import * as utils from '../../../utils.js';
 import * as mods from '../../../RossAscends-mods.js';
-import { escapeHtml } from './util.js';
 import { onlyOwnChanges } from './mutations.js';
 
 const TITLE = '편의성 모음';
@@ -157,7 +156,7 @@ async function editTag(tag) {
         customButtons: [{ text: '태그 삭제', result: POPUP_RESULT.CUSTOM1, classes: ['stqa_shared_delete'] }],
     }).show();
     if (result === POPUP_RESULT.CUSTOM1) {
-        if (!await Popup.show.confirm('태그 삭제', `‘${escapeHtml(tag.name)}’ 태그를 삭제할까요? 모든 캐릭터에서 사라지며 복원할 수 없습니다.`)) {
+        if (!await Popup.show.confirm('태그 삭제', `‘${tag.name}’ 태그를 삭제할까요? 모든 캐릭터에서 사라지며 복원할 수 없습니다.`)) {
             return false;
         }
         const index = tagsApi.tags.indexOf(tag);
@@ -346,14 +345,7 @@ function onListClick(event) {
     }
     event.preventDefault();
     event.stopImmediatePropagation();
-    if (tool === 'fav') {
-        toggleFav(character);
-    } else {
-        openTagPopup([character.avatar]).then(() => {
-            const current = [...document.querySelectorAll(`${LIST} .character_select[data-chid]`)].find(el => characterOf(el)?.avatar === character.avatar);
-            if (!current?.getClientRects().length) toastr.info(`태그 편집 후 현재 목록에 ‘${escapeHtml(character.name)}’ 캐릭터가 표시되지 않습니다.`, '편의성 모음');
-        });
-    }
+    tool === 'fav' ? toggleFav(character) : openTagPopup([character.avatar]);
 }
 
 export function applyCharListTools() {
