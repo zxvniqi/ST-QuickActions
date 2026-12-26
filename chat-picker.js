@@ -159,10 +159,9 @@ async function showChatPicker(character, initialChats) {
                 <i class="fa-solid fa-file-import"></i>&#8203;
                 <input type="file" accept=".jsonl,.json" hidden>
             </label>
-            <div class="menu_button menu_button_icon stqa_picker_backups" title="백업 보기"><i class="fa-solid fa-box-open"></i>&#8203;</div>
             <div class="menu_button menu_button_icon stqa_picker_delete caution" title="캐릭터 삭제"><i class="fa-solid fa-skull"></i>&#8203;</div>
         </div>
-        <div class="stqa_picker_searchbar"><input class="text_pole stqa_picker_search" type="search" placeholder="채팅 검색..."></div>
+        <div class="stqa_picker_searchbar"><input class="text_pole stqa_picker_search" type="search" placeholder="채팅 검색..."><div class="menu_button menu_button_icon stqa_picker_backups" title="백업 보기"><i class="fa-solid fa-box-open"></i>&#8203;</div></div>
         <div class="stqa_chat_list"></div>`;
     root.querySelector('.stqa_picker_avatar').src = getThumbnailUrl('avatar', character.avatar);
     root.querySelector('.stqa_picker_title').textContent = character.name;

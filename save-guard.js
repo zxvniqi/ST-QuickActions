@@ -10,6 +10,8 @@
 //    under the same mark when the chat was only being read again. From then on nothing is saved
 //    to that chat until the server has given it (the chat opened again).
 import { MODULE, getSettings } from './settings.js';
+import { backupStart } from './backup-view.js';
+import { noteSaved } from './backup-list.js';
 
 const TITLE = '편의성 모음';
 const SAVE_PATHS = ['/api/chats/save', '/api/chats/group/save'];
@@ -206,6 +208,24 @@ function judge(path, body) {
     return isEmptyUnmarked(body) ? 'empty' : null;
 }
 
+/** ST's own save of the open chat, gone through: noted, so the backup ST makes of it can be found by its name. */
+function watchSave(send) {
+    let key = '';
+    let messages = 0;
+    try {
+        key = openKey();
+        messages = SillyTavern.getContext().chat.length;
+    } catch {
+        // Not known which chat is open: not noted
+    }
+    const request = send();
+    key && request.then((response) => {
+        const at = Date.parse(response.headers.get('Date') ?? '');
+        response.ok && Number.isFinite(at) && noteSaved(backupStart(key), messages, at);
+    }).catch(() => {});
+    return request;
+}
+
 function stopped(why, input) {
     if (why === 'unread') {
         console.warn(`[${MODULE}] Blocked a save over a chat the server had not given`, input);
@@ -236,13 +256,14 @@ export function initSaveGuard() {
                 if (typeof body === 'string') {
                     // (A real chat's text is looked into only while the open chat is noted as not read)
                     const why = deep || body.length <= MAX_LOOK ? judge(path, parse(body)) : null;
-                    return why ? Promise.resolve(stopped(why, input)) : send();
+                    return why ? Promise.resolve(stopped(why, input)) : watchSave(send);
                 }
                 // Packed: unpacked first, a real chat's only while the open chat is noted as not read
                 if (body instanceof Uint8Array && (deep || body.byteLength <= MAX_LOOK_PACKED)) {
                     return bodyText(init, deep ? Infinity : MAX_LOOK_PACKED).then(text => judge(path, parse(text ?? '')), () => null)
-                        .then(why => (why ? stopped(why, input) : send()));
+                        .then(why => (why ? stopped(why, input) : watchSave(send)));
                 }
+                return watchSave(send);
             }
         } catch {
             // Anything unexpected: the request goes on as it was
