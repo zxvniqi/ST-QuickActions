@@ -3048,16 +3048,17 @@ body.stqa_swipe_at_right.stqa_top_at_right .stqa_mes_footer {
     top: 0;
     bottom: 0;
     align-items: center;
-    gap: 5px;
+    gap: 2px;
     margin: 0;
 }
 
+/* (Out by the room around an icon: the icons themselves stand flush with the box above) */
 .popup-controls > .stqa_qr_tools_left {
-    left: 0;
+    left: -8px;
 }
 
 .popup-controls > .stqa_qr_tools_right {
-    right: 0;
+    right: -8px;
 }
 
 .popup-controls > .stqa_qr_tools .stqa_qr_btn {
@@ -9293,6 +9294,12 @@ dialog.popup.stqa_ed_dialog {
     display: none !important;
 }
 
+/* (Its icons in one column with the window's tools: see .stqa_qr_tools_right) */
+.stqa_qk_bar,
+.stqa_qk_edit {
+    margin-right: -8px;
+}
+
 .stqa_qk_bar {
     display: flex;
     align-items: center;
@@ -9378,10 +9385,10 @@ dialog.popup.stqa_ed_dialog {
     flex: none;
     display: grid;
     place-items: center;
-    width: 32px;
+    width: 34px;
     height: 34px;
-    font-size: 15px;
-    opacity: .7;
+    font-size: 16px;
+    opacity: .8;
     cursor: pointer;
 }
 
@@ -9425,11 +9432,10 @@ dialog.popup.stqa_ed_dialog {
 .stqa_qk_list {
     max-height: 40vh;
     overflow-y: auto;
-    padding-right: 6px;
 }
 
 .stqa_qk_list > .stqa_qk_row + .stqa_qk_row {
-    border-top: 1px solid color-mix(in srgb, var(--SmartThemeBodyColor) 9%, transparent);
+    background: linear-gradient(color-mix(in srgb, var(--SmartThemeBodyColor) 9%, transparent) 0 0) top left / calc(100% - 8px) 1px no-repeat;
 }
 
 .stqa_qk_kept {
