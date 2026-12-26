@@ -242,7 +242,8 @@ async function openPicker() {
         <div class="stqa_world_list"></div>`;
     // The same sort button as the chat lists: an icon over the device's own option list
     const sort = document.createElement('label');
-    sort.className = 'stqa_chat_sort stqa_world_sort menu_button menu_button_icon fa-solid fa-arrow-down-wide-short';
+    sort.className = 'stqa_chat_sort stqa_world_sort menu_button menu_button_icon';
+    sort.innerHTML = '<i class="fa-solid fa-arrow-down-wide-short"></i>&#8203;';
     const sortSelect = document.createElement('select');
     sortSelect.append(...WORLD_SORTS.map(item => new Option(item.label, item.value)));
     sort.append(sortSelect);

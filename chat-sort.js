@@ -126,7 +126,8 @@ export async function sortChats(chats, character, nameOf) {
 /** A sort button: an icon over the device's own option list. `onChange` runs after the choice is saved. */
 export function createSortButton(onChange) {
     const button = document.createElement('label');
-    button.className = 'stqa_chat_sort menu_button menu_button_icon fa-solid fa-arrow-down-wide-short';
+    button.className = 'stqa_chat_sort menu_button menu_button_icon';
+    button.innerHTML = '<i class="fa-solid fa-arrow-down-wide-short"></i>&#8203;';
     const select = document.createElement('select');
     select.append(...CHAT_SORTS.map(sort => new Option(sort.label, sort.value)));
     button.append(select);

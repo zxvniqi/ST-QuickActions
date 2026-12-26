@@ -411,8 +411,7 @@ export function initChatManage() {
         bulk = createBulk({ list, rows: () => [...list.querySelectorAll(`:scope > ${ROW}`)], nameOf: stName, owner: openCharacter, onGone: onStGone });
         list.before(bulk.bar);
         // Beside the zip button
-        const pair = document.getElementById('stqa_chat_io');
-        pair ? pair.before(bulk.button) : document.getElementById('chat_import_button')?.after(bulk.button);
+        document.getElementById('chat_import_button')?.after(bulk.button);
         list.addEventListener('click', onMoveClick, true);
         // The window opened or closed: nothing left picked from before
         document.addEventListener('click', event => event.target.closest?.('#option_select_chat, #select_chat_cross') && bulk.stop(), true);

@@ -7,7 +7,6 @@ import { chatNamesOf } from './chat-api.js';
 const TITLE = '편의성 모음';
 const BUTTON_ID = 'stqa_export_all_chats';
 const IMPORT_ID = 'stqa_import_all_chats';
-const PAIR_ID = 'stqa_chat_io';
 
 // CRC-32 table for the zip format
 const CRC_TABLE = (() => {
@@ -273,17 +272,14 @@ export async function importChatFiles(picked, character = openCharacter()) {
 }
 
 export function applyChatExport() {
-    const pair = document.getElementById(PAIR_ID);
-    if (pair) {
-        pair.style.display = isOn('chatExportAll') ? '' : 'none';
-    }
+    document.body.classList.toggle('stqa_chat_export_on', isOn('chatExportAll'));
 }
 
 /** A button built like the header's own (✚ New Chat...), icon only: phones have no room for words. */
 function headerButton(id, icon, title, onClick) {
     const button = document.createElement('div');
     button.id = id;
-    button.className = 'menu_button menu_button_icon';
+    button.className = 'stqa_chat_io menu_button menu_button_icon';
     button.title = title;
     // The invisible character gives it a line of text, so it is as tall as the worded buttons
     button.innerHTML = `<i class="fa-solid ${icon}"></i>&#8203;`;
@@ -322,11 +318,8 @@ export function initChatExport() {
             toastr.error('내보내지 못했습니다.', TITLE);
         }));
         const importer = headerButton(IMPORT_ID, 'fa-folder-open', '전체 불러오기: 전체 내보내기로 받은 zip 파일(또는 .jsonl 여러 개)을 이 캐릭터에 불러옵니다', () => picker.click());
-        // Right after Import Chat, as one item; the header's spacing is evened out in CSS
-        const pair = document.createElement('div');
-        pair.id = PAIR_ID;
-        pair.append(exporter, importer, picker);
-        anchor.after(pair);
+        // Right after Import Chat, each an item of the header's own: a theme that arranges its buttons takes them along
+        anchor.after(exporter, importer, picker);
     }
     applyChatExport();
 }

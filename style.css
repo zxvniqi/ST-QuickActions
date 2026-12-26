@@ -3558,39 +3558,32 @@ body.charListGrid.stqa_char_tools_on #rm_print_characters_block .stqa_char_tool.
 /* Chat list header: ST spreads its items evenly over the line, which leaves big uneven gaps once
    buttons are added. The title stays on the left and the buttons sit together on the right,
    all with the same gap */
-#select_chat_popup [name="selectChatPopupHeader"]:has(#stqa_chat_io:not([style*="none"])) {
+body.stqa_chat_export_on #select_chat_popup [name="selectChatPopupHeader"] {
     justify-content: flex-start;
     column-gap: 6px;
 }
 
-#select_chat_popup [name="selectChatPopupHeader"]:has(#stqa_chat_io:not([style*="none"])) > #selectChatPopupHeaderText {
+body.stqa_chat_export_on #select_chat_popup [name="selectChatPopupHeader"] > #selectChatPopupHeaderText {
     margin-right: auto;
 }
 
-#select_chat_popup [name="selectChatPopupHeader"]:has(#stqa_chat_io:not([style*="none"])) > .menu_button {
+body.stqa_chat_export_on #select_chat_popup [name="selectChatPopupHeader"] > .menu_button {
     margin: 0;
 }
 
-#stqa_chat_io {
-    display: flex;
-    flex: none;
-    align-items: center;
-    gap: 6px;
-}
-
-#stqa_chat_io > .menu_button {
-    margin: 0;
+body:not(.stqa_chat_export_on) .stqa_chat_io {
+    display: none !important;
 }
 
 /* Import Chat as its icon only, like the buttons beside it (its words keep it as tall as ✚ New Chat) */
 body.stqa_chat_manage_on #chat_import_button,
-#chat_import_button:has(~ #stqa_chat_io:not([style*="none"])) {
+body.stqa_chat_export_on #chat_import_button {
     gap: 0;
     justify-content: center;
 }
 
 body.stqa_chat_manage_on #chat_import_button > span,
-#chat_import_button:has(~ #stqa_chat_io:not([style*="none"])) > span {
+body.stqa_chat_export_on #chat_import_button > span {
     width: 0;
     overflow: hidden;
     white-space: nowrap;
@@ -3613,7 +3606,8 @@ body.stqa_chat_manage_on #chat_import_button > span,
 /* Icon-only buttons with an invisible character for height: no gap beside the icon, so it
    sits in the middle (ST's worded buttons put a gap between icon and words) */
 .menu_button_icon.stqa_tr_icon,
-#stqa_chat_io .menu_button,
+.stqa_chat_io,
+.stqa_chat_sort,
 .stqa_qr_btn,
 .stqa_picker_export,
 .stqa_picker_import,
@@ -9550,6 +9544,8 @@ dialog.popup.stqa_ed_dialog {
 }
 
 .stqa_chat_move {
+    /* (In line with the icons beside it, however tall a theme makes them) */
+    align-self: center;
     cursor: pointer;
 }
 
