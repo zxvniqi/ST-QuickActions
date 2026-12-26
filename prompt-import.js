@@ -128,6 +128,7 @@ function buildPicker({ multiple, exclude = null, onChange, onUndo = null }) {
         const words = search.value.trim().toLowerCase().split(/\s+/).filter(Boolean).map(searchable);
         list.replaceChildren();
         const shown = items.filter(item => words.every(word => searchable(`${item.prompt.name} ${translated.get(item.prompt.name) ?? ''} ${seen.get(item.prompt.name) ?? ''} ${item.prompt.content}`).includes(word)));
+        const positions = new Map(items.map((item, i) => [item, i + 1]));
         for (const item of shown) {
             const row = document.createElement('label');
             row.className = 'stqa_pimport_row';
@@ -147,7 +148,7 @@ function buildPicker({ multiple, exclude = null, onChange, onUndo = null }) {
             if (ownNames.has(searchable(item.prompt.name)) && from !== current) {
                 name.insertAdjacentHTML('beforeend', ' <span class="stqa_pimport_same">같은 이름 있음</span>');
             }
-            row.querySelector('small').textContent = firstLine(item.prompt.content) || '(내용 없음)';
+            row.querySelector('small').textContent = `#${positions.get(item)} · ${firstLine(item.prompt.content) || '(내용 없음)'}`;
             if (doneAt.has(item.prompt)) {
                 row.classList.add('stqa_pimport_done');
                 const where = document.createElement('em');
@@ -158,7 +159,7 @@ function buildPicker({ multiple, exclude = null, onChange, onUndo = null }) {
                 if (onUndo) {
                     const undo = document.createElement('span');
                     undo.className = 'stqa_pimport_undo fa-solid fa-rotate-left';
-                    undo.title = '넣은 것 다시 빼기';
+                    undo.title = '가져오기 되돌리기';
                     // (The row is a label: the tap is not one on its tick box)
                     undo.addEventListener('click', (event) => {
                         event.preventDefault();
@@ -374,7 +375,7 @@ function samePrompt(name) {
     if (currentName() === name) {
         return true;
     }
-    toastr.warning('그사이 프롬프트가 바뀌어 하지 않았습니다.', TITLE);
+    toastr.warning('다른 프롬프트가 열려 작업을 중단했습니다.', TITLE);
     return false;
 }
 
@@ -473,7 +474,7 @@ export async function openImport() {
         }
         const copy = pm.getPromptById(put.identifier);
         if (copy && JSON.stringify(copy) !== put.text) {
-            toastr.warning('넣은 뒤에 바뀌어 빼지 않았습니다.', TITLE);
+            toastr.warning('가져온 항목이 수정되어 목록에 남겨 두었습니다.', TITLE);
             return;
         }
         busy = true;
@@ -576,6 +577,7 @@ export async function openReplace(identifier) {
     content.className = 'stqa_pimport';
     content.innerHTML = '<h3></h3>';
     content.querySelector('h3').textContent = `'${shownNames().byId.get(identifier) ?? target.name ?? ''}' 교체`;
+    content.insertAdjacentHTML('beforeend', '<div class="stqa_hint">현재 위치와 켜짐 상태는 유지합니다. 이름, 역할, 내용과 나머지 설정은 선택한 항목으로 바뀝니다.</div>');
     const picker = buildPicker({
         multiple: false,
         exclude: identifier,

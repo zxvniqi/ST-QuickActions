@@ -7,9 +7,9 @@ const LIST_ID = 'select_chat_div';
 const SEARCH_ID = 'select_chat_search';
 
 const CHAT_SORTS = Object.freeze([
-    { value: 'recent', label: '최근 대화순' },
-    { value: 'newest', label: '최신순' },
-    { value: 'oldest', label: '오래된 순' },
+    { value: 'recent', label: '마지막 대화순' },
+    { value: 'newest', label: '최근에 만든 순' },
+    { value: 'oldest', label: '먼저 만든 순' },
 ]);
 
 // The time ST writes in chat names and headers: 2026-11-08@14h08m51s683ms (older ones: 2023-5-1 @12h 3m 4s)
@@ -79,6 +79,32 @@ async function readMadeTime(character, name) {
     }
 }
 
+// Each in-flight read is shared across all sort requests, including differently filtered lists.
+const pending = new Map();
+const queue = [];
+let activeReads = 0;
+function readOnce(key, character, name, known) {
+    if (Object.hasOwn(known, key)) return known[key];
+    if (pending.has(key)) return pending.get(key);
+    const job = new Promise(resolve => {
+        const start = async () => {
+            activeReads++;
+            try {
+                const time = await readMadeTime(character, name);
+                if (time !== undefined) known[key] = time;
+                resolve(time);
+            } finally {
+                pending.delete(key);
+                activeReads--;
+                queue.shift()?.();
+            }
+        };
+        activeReads < READS_AT_ONCE ? start() : queue.push(start);
+    });
+    pending.set(key, job);
+    return job;
+}
+
 /** When each chat was made (NaN: not known): from its name, else from what was read before, else read now. */
 async function madeTimes(character, names) {
     const known = store();
@@ -86,9 +112,7 @@ async function madeTimes(character, names) {
     const missing = names.filter(name => !Number.isFinite(parseStTime(name)) && !Object.hasOwn(known, keyOf(name)));
     for (let i = 0; i < missing.length; i += READS_AT_ONCE) {
         const batch = missing.slice(i, i + READS_AT_ONCE);
-        const times = await Promise.all(batch.map(name => readMadeTime(character, name)));
-        // A failed read (undefined) is tried again another time
-        batch.forEach((name, index) => times[index] !== undefined && (known[keyOf(name)] = times[index]));
+        await Promise.all(batch.map(name => readOnce(keyOf(name), character, name, known)));
     }
     missing.length && keep();
     return names.map((name) => {

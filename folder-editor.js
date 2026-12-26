@@ -81,7 +81,7 @@ export async function openFolderEditor(area) {
             const folder = current;
             const question = document.createElement('div');
             question.innerHTML = '<h3>폴더 삭제</h3><div></div>';
-            question.querySelector('div').textContent = `"${folder.name}" 폴더를 지웁니다. 안의 항목은 지워지지 않고 폴더 밖으로 나옵니다.`;
+            question.querySelector('div').textContent = `"${folder.name}" 폴더만 삭제할까요? 안에 있는 항목은 그대로 남습니다.`;
             if (!await new Popup(question, POPUP_TYPE.CONFIRM, '', { okButton: '삭제', cancelButton: '취소' }).show()) {
                 return;
             }
@@ -98,7 +98,7 @@ export async function openFolderEditor(area) {
 
     const renderItems = (box) => {
         if (items.length === 0) {
-            box.innerHTML = '<div class="stqa_hint">항목이 없습니다. 그 목록을 한 번 열어 본 뒤 다시 시도합니다.</div>';
+            box.innerHTML = '<div class="stqa_hint">목록을 먼저 연 뒤 다시 시도해 주세요.</div>';
             return;
         }
         for (const item of items) {

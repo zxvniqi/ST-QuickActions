@@ -107,6 +107,7 @@ function loadListPictures() {
  * Chat avatars are swapped right away. Character lists can be long, so a picture there is
  * swapped only once it scrolls into view.
  */
+const dwell = new WeakMap();
 function onImage(img) {
     if (!isOn('hdAvatars') || !fullPictureOf(img.getAttribute('src'))) {
         return;
@@ -117,12 +118,18 @@ function onImage(img) {
     }
     listWatcher ??= new IntersectionObserver((entries) => {
         for (const entry of entries) {
+            const image = entry.target;
+            clearTimeout(dwell.get(image));
             if (entry.isIntersecting) {
-                listWatcher.unobserve(entry.target);
-                isOn('hdAvatars') && listQueue.push(entry.target);
+                dwell.set(image, setTimeout(() => {
+                    listWatcher?.unobserve(image);
+                    if (isOn('hdAvatars') && image.isConnected) {
+                        listQueue.push(image);
+                        loadListPictures();
+                    }
+                }, 110));
             }
         }
-        loadListPictures();
     });
     listWatcher.observe(img);
 }
@@ -225,6 +232,7 @@ export function syncPlaceholder() {
     if (!input) {
         return;
     }
+    if (!input.hasAttribute('aria-label') && !input.hasAttribute('aria-labelledby')) input.setAttribute('aria-label', '메시지 입력');
     const now = input.getAttribute('placeholder') ?? '';
     if (now !== ownPlaceholder) {
         pagePlaceholder = now;
@@ -255,13 +263,35 @@ function markStartScreen() {
 }
 
 /** Start screen: the recent chats list opened in full (the assistant is hidden by CSS). */
+const recentKey = row => JSON.stringify([row.dataset.file, row.dataset.avatar, row.dataset.group]);
+let lastRecent = '';
 function expandRecentChats() {
     markStartScreen();
     if (!isOn('welcomeRecent')) {
+        document.querySelector('.stqa_recent_jump')?.remove();
         return;
+    }
+    const panel = document.querySelector('#chat > .welcomePanel');
+    if (panel && !panel.dataset.stqaRemember) {
+        panel.dataset.stqaRemember = '1';
+        panel.addEventListener('click', event => {
+            const row = event.target.closest('.recentChat');
+            if (row && isOn('welcomeRecent')) lastRecent = recentKey(row);
+        }, true);
     }
     const more = document.querySelector('#chat > .welcomePanel button.showMoreChats:not(.rotated)');
     more?.click();
+    if (panel && lastRecent && !panel.querySelector('.stqa_recent_jump')) {
+        const row = [...panel.querySelectorAll('.recentChat')].find(el => recentKey(el) === lastRecent);
+        if (row && row.dataset.file) {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'menu_button stqa_recent_jump';
+            button.textContent = '마지막으로 연 채팅 위치로';
+            button.onclick = () => row.scrollIntoView({ block: 'center' });
+            panel.prepend(button);
+        }
+    }
 }
 
 const WAND_HOLD_MS = 450;
@@ -359,7 +389,35 @@ function nameAsTitle(items, on) {
     });
 }
 
+function namesSwitch(menu, on, layout) {
+    if (!menu) return;
+    const existing = menu.querySelector(':scope > .stqa_names_switch');
+    if (!on) {
+        existing?.remove();
+        document.body.classList.remove(layout);
+        return;
+    }
+    if (existing) return;
+    const button = document.createElement('button');
+    button.className = 'stqa_names_switch';
+    button.type = 'button';
+    const sync = () => {
+        const named = document.body.classList.contains(layout);
+        button.textContent = named ? '아이콘만 보기' : '이름 보기';
+        button.setAttribute('aria-pressed', String(named));
+    };
+    button.onclick = event => {
+        event.stopPropagation();
+        document.body.classList.toggle(layout);
+        sync();
+    };
+    sync();
+    menu.prepend(button);
+}
+
 export function applyDisplayTweaks() {
+    namesSwitch(document.getElementById('extensionsMenu'), isOn('wandGrid'), 'stqa_wand_names');
+    namesSwitch(document.querySelector('#options .options-content'), isOn('optionsGrid'), 'stqa_options_names');
     document.body.classList.toggle('stqa_wand_grid', isOn('wandGrid'));
     nameAsTitle('#extensionsMenu .list-group-item', isOn('wandGrid'));
     document.body.classList.toggle('stqa_options_grid', isOn('optionsGrid'));

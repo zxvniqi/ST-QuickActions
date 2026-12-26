@@ -85,6 +85,7 @@ function canChange(needsChat) {
 function currentSlot() {
     const slots = noteSlots();
     const now = readNote(CHAT_NOTE);
+    if (slots[pickedSlot] && sameNote(slots[pickedSlot], now)) return pickedSlot;
     const match = slots.findIndex(slot => sameNote(slot, now));
     // (The slot the note is counts as picked: edited from here on, it is that slot's edit to save)
     if (match >= 0) {
@@ -102,10 +103,47 @@ function drawSlots() {
     const select = bar.querySelector('select');
     const current = currentSlot();
     const edited = current >= 0 && !sameNote(slots[current], readNote(CHAT_NOTE));
-    select.replaceChildren(new Option(slots.length ? '슬롯 고르기' : '슬롯 없음', ''), ...slots.map((slot, index) => new Option(index === current && edited ? `${slot.name} (고침)` : slot.name, index)));
+    select.replaceChildren(new Option(slots.length ? '슬롯 고르기' : '슬롯 없음', ''), ...slots.map((slot, index) => new Option(index === current && edited ? `${slot.name} (수정됨)` : slot.name, index)));
     select.value = current >= 0 ? String(current) : '';
     bar.querySelector('[data-act="save"]').classList.toggle('stqa_note_off', !edited);
     bar.querySelector('[data-act="delete"]').classList.toggle('stqa_note_off', current < 0);
+}
+
+function noteOwner() {
+    const c = ctx();
+    return JSON.stringify([c.groupId ?? null, c.characters?.[c.characterId]?.avatar ?? c.characterId, c.getCurrentChatId()]);
+}
+
+function undoNote(fields, before, restored) {
+    const owner = noteOwner();
+    const applied = readNote(fields);
+    let restoredOnce = false;
+    return async () => {
+        const now = readNote(fields);
+        if (restoredOnce) return;
+        if (!now || owner !== noteOwner()) {
+            toastr.info('채팅이 바뀌어 노트를 되돌리지 않았습니다.', TITLE);
+            return;
+        }
+        if (!sameNote(now, applied)) {
+            const { Popup, POPUP_TYPE, POPUP_RESULT } = ctx();
+            const box = document.createElement('div');
+            box.className = 'stqa_review';
+            box.innerHTML = '<h3>수정한 노트를 되돌릴까요?</h3><strong>지금 쓴 노트</strong><div></div><strong>이전 노트</strong><div></div>';
+            box.querySelectorAll('div').forEach((el, i) => {
+                const n = i ? before : now;
+                el.textContent = [n.text || '(빈 노트)', n.depth && `깊이 ${n.depth} · 간격 ${n.interval}`, n.role !== before.role && '역할 변경', n.position !== before.position && '위치 변경'].filter(Boolean).join('\n');
+            });
+            const result = await new Popup(box, POPUP_TYPE.CONFIRM, '', {
+                okButton: '이전 노트로 되돌리기', cancelButton: '지금 쓴 노트 유지',
+            }).show();
+            if (result !== POPUP_RESULT.AFFIRMATIVE) return;
+        }
+        if (owner !== noteOwner() || !sameNote(readNote(fields), now) || !canChange(fields === CHAT_NOTE)) return;
+        restoredOnce = true;
+        writeNote(fields, before);
+        restored?.();
+    };
 }
 
 /** A note put in the chat's note, undone from the notice. */
@@ -115,19 +153,15 @@ function putInChat(note, said, picked = pickedSlot) {
         drawSlots();
         return;
     }
-    const chatId = ctx().getCurrentChatId();
-    const was = pickedSlot;
+    const was = noteSlots()[pickedSlot];
     pickedSlot = picked;
     writeNote(CHAT_NOTE, note);
     drawSlots();
     toastr.success(`${said} 이 알림을 누르면 되돌립니다.`, TITLE, {
-        onclick: () => {
-            if (ctx().getCurrentChatId() === chatId) {
-                pickedSlot = was;
-                writeNote(CHAT_NOTE, before);
-                drawSlots();
-            }
-        },
+        onclick: undoNote(CHAT_NOTE, before, () => {
+            pickedSlot = noteSlots().indexOf(was);
+            drawSlots();
+        }),
     });
 }
 
@@ -141,6 +175,7 @@ async function loadFromChat() {
         return;
     }
     const here = context.getCurrentChatId();
+    const owner = noteOwner();
     const chats = await listChats(character.avatar);
     if (!chats) {
         toastr.error('채팅 목록을 읽지 못했습니다.', TITLE);
@@ -214,7 +249,7 @@ async function loadFromChat() {
     }));
     popup = new Popup(root, POPUP_TYPE.TEXT, '', { okButton: '취소', allowVerticalScrolling: true });
     await popup.show();
-    if (!chosen || ctx().getCurrentChatId() !== here) {
+    if (!chosen || noteOwner() !== owner) {
         return;
     }
     putInChat(chosen.note, `'${chosen.name}'의 작가 노트를 넣었습니다.`, -1);
@@ -245,6 +280,8 @@ async function slotAction(act) {
         pickedSlot = -1;
         toastr.success(`'${gone.name}'을(를) 지웠습니다. 이 알림을 누르면 되돌립니다.`, TITLE, {
             onclick: () => {
+                if (noteSlots().includes(gone)) return;
+                if (pickedSlot >= current) pickedSlot++;
                 noteSlots().splice(current, 0, gone);
                 save();
                 drawSlots();
@@ -268,7 +305,7 @@ function copyNote(toDefault) {
         return;
     }
     writeNote(DEFAULT_NOTE, note);
-    toastr.success('기본 노트로 저장했습니다. 이 알림을 누르면 되돌립니다.', TITLE, { onclick: () => writeNote(DEFAULT_NOTE, before) });
+    toastr.success('기본 노트로 저장했습니다. 이 알림을 누르면 되돌립니다.', TITLE, { onclick: undoNote(DEFAULT_NOTE, before) });
 }
 
 function mountNotes() {
@@ -289,13 +326,13 @@ function mountNotes() {
             <div class="stqa_note_row">
                 <div class="menu_button" data-act="save" title="고친 노트를 이 슬롯에 저장">저장</div>
                 <div class="menu_button" data-act="new" title="지금 노트를 새 슬롯으로">새 슬롯</div>
-                <div class="menu_button" data-act="other" title="이 캐릭터의 다른 채팅에서 작가 노트 가져오기">다른 채팅에서</div>
+                <div class="menu_button" data-act="other" title="이 캐릭터의 다른 채팅에서 작가 노트 가져오기">다른 채팅에서 가져오기</div>
             </div>`;
         bar.querySelector('select').addEventListener('change', (event) => {
             const index = event.target.value === '' ? -1 : Number(event.target.value);
             const slot = noteSlots()[index];
             if (slot) {
-                putInChat(slot, `'${slot.name}'을(를) 넣었습니다.`, index);
+                putInChat(slot, `‘${slot.name}’ 노트를 불러왔습니다.`, index);
             } else {
                 pickedSlot = -1;
                 drawSlots();
@@ -320,8 +357,8 @@ function mountNotes() {
         row.id = COPY_ID;
         row.className = 'stqa_note_row';
         row.innerHTML = `
-            <div class="menu_button" data-to="default">지금 채팅 노트를 기본으로</div>
-            <div class="menu_button" data-to="chat">기본 노트를 이 채팅에</div>`;
+            <div class="menu_button" data-to="default">기본 노트로 저장</div>
+            <div class="menu_button" data-to="chat">기본 노트 불러오기</div>`;
         row.addEventListener('click', (event) => {
             const to = event.target.closest('[data-to]')?.dataset.to;
             to && copyNote(to === 'default');

@@ -6,6 +6,7 @@ import * as tagsApi from '../../../tags.js';
 import * as filters from '../../../filters.js';
 import * as utils from '../../../utils.js';
 import * as mods from '../../../RossAscends-mods.js';
+import { escapeHtml } from './util.js';
 import { onlyOwnChanges } from './mutations.js';
 
 const TITLE = '편의성 모음';
@@ -156,7 +157,7 @@ async function editTag(tag) {
         customButtons: [{ text: '태그 삭제', result: POPUP_RESULT.CUSTOM1, classes: ['stqa_shared_delete'] }],
     }).show();
     if (result === POPUP_RESULT.CUSTOM1) {
-        if (!await Popup.show.confirm('태그 삭제', `'${tag.name}' 태그를 모든 캐릭터에서 떼고 지웁니다. 되돌릴 수 없습니다.`)) {
+        if (!await Popup.show.confirm('태그 삭제', `‘${escapeHtml(tag.name)}’ 태그를 삭제할까요? 모든 캐릭터에서 사라지며 복원할 수 없습니다.`)) {
             return false;
         }
         const index = tagsApi.tags.indexOf(tag);
@@ -195,8 +196,8 @@ export async function openTagPopup(avatars = []) {
     const manage = !avatars.length;
     let editing = manage;
     content.innerHTML = `
-        <div class="stqa_tag_head"><h3></h3><div class="menu_button menu_button_icon stqa_tag_mode"><i class="fa-solid fa-palette"></i><span>색·이름</span></div></div>
-        <div class="stqa_tag_new"><input class="text_pole" type="search" maxlength="25" placeholder="찾기 · 새 태그 이름"><div class="menu_button menu_button_icon" title="이 이름으로 새 태그"><i class="fa-solid fa-plus"></i><span>새 태그</span></div></div>
+        <div class="stqa_tag_head"><h3></h3><div class="menu_button menu_button_icon stqa_tag_mode"><i class="fa-solid fa-palette"></i><span>이름·색상 편집</span></div></div>
+        <div class="stqa_tag_new"><input class="text_pole" type="search" maxlength="25" placeholder="태그 검색 또는 새 이름 입력"><div class="menu_button menu_button_icon" title="이 이름으로 새 태그"><i class="fa-solid fa-plus"></i><span>새 태그</span></div></div>
         <div class="stqa_tag_chips"></div>`;
     content.querySelector('h3').textContent = manage ? '태그 관리' : avatars.length > 1 ? `태그 · ${avatars.length}명` : `태그 · ${SillyTavern.getContext().characters.find(c => c.avatar === avatars[0])?.name ?? ''}`;
     const mode = content.querySelector('.stqa_tag_mode');
@@ -345,7 +346,14 @@ function onListClick(event) {
     }
     event.preventDefault();
     event.stopImmediatePropagation();
-    tool === 'fav' ? toggleFav(character) : openTagPopup([character.avatar]);
+    if (tool === 'fav') {
+        toggleFav(character);
+    } else {
+        openTagPopup([character.avatar]).then(() => {
+            const current = [...document.querySelectorAll(`${LIST} .character_select[data-chid]`)].find(el => characterOf(el)?.avatar === character.avatar);
+            if (!current?.getClientRects().length) toastr.info(`태그 편집 후 현재 목록에 ‘${escapeHtml(character.name)}’ 캐릭터가 표시되지 않습니다.`, '편의성 모음');
+        });
+    }
 }
 
 export function applyCharListTools() {

@@ -23,6 +23,8 @@ export async function openVisibility() {
         return;
     }
     const chatId = context.getCurrentChatId();
+    const owner = c => c.groupId ?? c.characters?.[c.characterId]?.avatar ?? c.characterId;
+    const originalOwner = owner(context);
     const last = () => chat.length - 1;
     const root = document.createElement('div');
     root.className = 'stqa_vis';
@@ -73,7 +75,7 @@ export async function openVisibility() {
         root.classList.toggle('stqa_vis_picking', on);
         root.querySelector('.stqa_vis_pick').hidden = !listing;
         // (While ticking, the button is the way out of it, alone in the corner)
-        root.querySelector('.stqa_vis_pick').title = on ? '고르기 끝내기' : '여러 개 고르기';
+        root.querySelector('.stqa_vis_pick').title = on ? '선택 모드 종료' : '여러 개 고르기';
         root.querySelector('.stqa_vis_pick i').className = `fa-solid ${on ? 'fa-xmark' : 'fa-circle-check'}`;
         root.querySelector('.stqa_vis_turn').hidden = on;
         const many = root.querySelector('.stqa_vis_many');
@@ -83,7 +85,7 @@ export async function openVisibility() {
         many.querySelector('.stqa_vis_whole').classList.toggle('stqa_vis_ticked', ids.length > 0 && ids.every(id => ticked.has(id)));
     };
 
-    const same = () => SillyTavern.getContext().getCurrentChatId() === chatId && SillyTavern.getContext().chat === chat;
+    const same = () => owner(SillyTavern.getContext()) === originalOwner && SillyTavern.getContext().getCurrentChatId() === chatId && SillyTavern.getContext().chat === chat;
     const showCount = () => {
         const hidden = chat.filter(message => message.is_system).length;
         root.querySelector('.stqa_vis_count b').textContent = hidden;
@@ -139,7 +141,7 @@ export async function openVisibility() {
         drawn = 0;
         list.replaceChildren(more);
         if (!ids.length) {
-            list.append('없음');
+            list.append(filter === 'hidden' ? '숨긴 메시지가 없습니다.' : '메시지가 없습니다.');
         }
         drawMore();
         list.scrollTop = list.scrollHeight;
@@ -165,10 +167,12 @@ export async function openVisibility() {
         const command = act === 'delete' ? 'cut' : act === 'hide' ? 'hide' : 'unhide';
         let done = 0;
         for (const [start, end] of act === 'delete' ? runs.reverse() : runs) {
-            if (!await run(command, start, end)) {
+            if (!await run(command, start, end, true)) {
                 break;
             }
             done += end - start + 1;
+            root.querySelector('.stqa_vis_many b').textContent = `${done} / ${numbers.length}`;
+
         }
         ticked.clear();
         redraw();
@@ -186,7 +190,7 @@ export async function openVisibility() {
         showMany();
         const turn = root.querySelector('.stqa_vis_turn');
         turn.querySelector('i').className = `fa-solid ${listing ? 'fa-hashtag' : 'fa-list'}`;
-        turn.querySelector('span').textContent = listing ? '번호' : '메시지';
+        turn.querySelector('span').textContent = listing ? '번호 입력' : '목록 보기';
         if (listing) {
             redraw();
             // (Laid out by now: the list starts at the latest messages)
@@ -199,14 +203,14 @@ export async function openVisibility() {
     /** Deleted after being asked about, with what it is: nothing goes by a slip of the finger. */
     async function remove(start, end) {
         const asked = start === end ? `#${start} 삭제` : `#${start} ~ #${end} 삭제`;
-        const what = start === end ? screenText(chat[start]?.extra?.display_text ?? chat[start]?.mes ?? '', chat[start]?.is_user, true).replace(/\s+/g, ' ').slice(0, 80) : `메시지 ${end - start + 1}개`;
+        const what = start === end ? screenText(chat[start]?.extra?.display_text ?? chat[start]?.mes ?? '', chat[start]?.is_user, true).replace(/\s+/g, ' ').slice(0, 80) : `메시지 ${end - start + 1}개 · ${brief(start)} … ${brief(end)}`;
         if (!await Popup.show.confirm(asked, escapeHtml(what)) || !await run('cut', start, end)) {
             return false;
         }
         toastr.info(start === end ? `#${start} 메시지를 지웠습니다.` : `#${start} ~ #${end} 메시지를 지웠습니다.`, TITLE);
         return true;
     }
-    async function run(command, start, end) {
+    async function run(command, start, end, batch = false) {
         if (busy) {
             return false;
         }
@@ -223,8 +227,8 @@ export async function openVisibility() {
         try {
             await SillyTavern.getContext().executeSlashCommandsWithOptions(`/${command} ${start}-${end}`);
             // (ST's command says nothing when it deletes nothing: told by the messages still being there)
-            if (command === 'cut' && chat.length === count) {
-                toastr.error('지우지 못했습니다.', TITLE);
+            if (command === 'cut' && chat.length !== count - (end - start + 1)) {
+                toastr.error('삭제 결과를 확인하지 못했습니다. 남은 메시지를 확인하세요.', TITLE);
                 return false;
             }
             return true;
@@ -235,18 +239,71 @@ export async function openVisibility() {
         } finally {
             busy = false;
             // (Deleted: the numbers after them are other messages now, so the list is made again)
-            command === 'cut' && listing ? redraw() : list.querySelectorAll('.stqa_vis_row').forEach(paint);
-            showCount();
+            if (!batch) {
+                if (listing && (command === 'cut' || filter !== 'all')) {
+                    redraw();
+                } else {
+                    list.querySelectorAll('.stqa_vis_row').forEach(paint);
+                    showCount();
+                }
+                preview();
+            }
         }
     }
 
+    const info = document.createElement('div');
+    info.className = 'stqa_summary';
+    info.setAttribute('aria-live', 'polite');
+    list.before(info);
+    const ranges = [...root.querySelectorAll('.stqa_vis_range')];
+    let active = ranges[0];
+    function bounds(row) {
+        const inputs = [...row.querySelectorAll('input')];
+        const nums = inputs.map((el, i) => el.value === '' ? (i ? last() : 0) : Number(el.value));
+        return chat.length && inputs.every(el => el.validity.valid) && nums[0] <= nums[1] ? nums : null;
+    }
+    const brief = id => `#${id}  ${screenText(chat[id]?.extra?.display_text ?? chat[id]?.mes ?? '', chat[id]?.is_user, true).replace(/\s+/g, ' ').slice(0, 54)}`;
+    function preview() {
+        info.hidden = listing;
+        if (listing) return;
+        const values = bounds(active);
+        const deleting = active === ranges[1];
+        const action = deleting ? '삭제' : '숨기기·보이기';
+        info.classList.toggle('stqa_invalid', !values);
+        if (!values) {
+            info.textContent = chat.length ? `${action} · 0부터 ${last()}까지 시작 번호와 끝 번호를 순서대로 입력하세요.` : '메시지가 없습니다.';
+            return;
+        }
+        const [a, b] = values;
+        const n = b - a + 1;
+        const heading = document.createElement('strong');
+        heading.textContent = `${action} · ${n === chat.length ? '전체 ' : ''}${n}개`;
+        const ends = document.createElement('span');
+        ends.textContent = a === b ? brief(a) : `${brief(a)}\n${brief(b)}`;
+        info.replaceChildren(heading, ends);
+        if (!deleting) {
+            let hidden = 0;
+            for (let i = a; i <= b; i++) if (chat[i].is_system) hidden++;
+            const note = document.createElement('small');
+            note.textContent = `새로 숨길 메시지 ${n - hidden}개 · 숨긴 메시지 ${hidden}개\n숨기면 채팅에는 남고 AI에게 보내지 않습니다.`;
+            info.append(note);
+        }
+    }
+    for (const row of ranges) {
+        for (const input of row.querySelectorAll('input')) {
+            input.setAttribute('aria-label', (row === ranges[1] ? '삭제' : '숨기기·보이기') + (input.dataset.end === 'from' ? ' 시작 번호' : ' 끝 번호'));
+            for (const type of ['focus', 'input']) input.addEventListener(type, () => { active = row; preview(); });
+        }
+    }
     root.addEventListener('click', async (event) => {
+        if (busy) return;
         const chosen = event.target.closest('[data-filter]')?.dataset.filter;
         const act = event.target.closest('[data-act]')?.dataset.act;
         const row = event.target.closest('.stqa_vis_row');
         const many = event.target.closest('[data-many]')?.dataset.many;
         if (event.target.closest('.stqa_vis_turn')) {
             listing = !listing;
+            preview();
             showView();
         } else if (event.target.closest('.stqa_vis_pick')) {
             // (The rows change height: the lowest one in view stays at the same place)
@@ -278,15 +335,17 @@ export async function openVisibility() {
             showMany();
         } else if (act) {
             // The numbers of the row the button is on
-            const [from, to] = event.target.closest('.stqa_vis_range').querySelectorAll('input');
-            const numbers = [from.value.trim() === '' ? 0 : Number(from.value), to.value.trim() === '' ? last() : Number(to.value)];
-            if (!chat.length || !numbers.every(number => Number.isInteger(number) && number >= 0 && number <= last())) {
-                toastr.info(chat.length ? `0 ~ ${last()} 사이 번호로 적어 주세요.` : '메시지가 없습니다.', TITLE);
-                return;
-            }
-            const [start, end] = [Math.min(...numbers), Math.max(...numbers)];
+            active = event.target.closest('.stqa_vis_range');
+            preview();
+            const [from, to] = active.querySelectorAll('input');
+            const numbers = bounds(active);
+            if (!numbers) return;
+            const [start, end] = numbers;
             if (act === 'delete') {
-                await remove(start, end) && (from.value = to.value = '');
+                if (await remove(start, end)) {
+                    from.value = to.value = '';
+                    preview();
+                }
             } else if (await setHidden(start, end, act === 'hide')) {
                 toastr.info(`#${start} ~ #${end} 메시지를 ${act === 'hide' ? '숨겼습니다' : '다시 보이게 했습니다'}.`, TITLE);
             }
@@ -294,6 +353,7 @@ export async function openVisibility() {
             // The eye flips the message; its text opens it in full
             const id = Number(row.dataset.id);
             const message = chat[id];
+            if (!message) return redraw();
             if (event.target.closest('.stqa_vis_eye')) {
                 await setHidden(id, id, !message.is_system);
             } else if (event.target.closest('.stqa_vis_bin')) {
@@ -307,5 +367,6 @@ export async function openVisibility() {
     new IntersectionObserver(found => found.some(entry => entry.isIntersecting) && drawMore(), { root: list, rootMargin: '200px' }).observe(more);
     showView();
     showCount();
+    preview();
     await new Popup(root, POPUP_TYPE.TEXT, '', { okButton: '닫기', allowVerticalScrolling: false }).show();
 }

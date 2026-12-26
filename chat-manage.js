@@ -70,7 +70,7 @@ async function askTarget(character, names) {
     const others = characters.filter(other => other?.avatar && other.avatar !== character.avatar)
         .sort((a, b) => Number(b.date_last_chat || 0) - Number(a.date_last_chat || 0));
     if (!others.length) {
-        toastr.info('옮길 다른 캐릭터가 없습니다.', TITLE);
+        toastr.info('채팅을 옮길 수 있는 다른 캐릭터가 없습니다.', TITLE);
         return null;
     }
     const content = document.createElement('div');
@@ -167,7 +167,7 @@ export async function askMoveChats(character, names) {
         toastr.success(`${target.name}: ${names.length > 1 ? `${gone.length}개` : newName}`, '채팅을 옮겼습니다');
     } else if (names.length === 1) {
         copied.length
-            ? toastr.warning(`${target.name}에 복사했지만 원래 채팅을 지우지 못했습니다.`, TITLE)
+            ? toastr.warning(`‘${target.name}’에 복사했지만 원본을 삭제하지 못했습니다. 두 캐릭터 모두에 채팅이 남아 있습니다.`, TITLE)
             : toastr.error('채팅을 옮기지 못했습니다. 원래 채팅은 그대로 있습니다.', TITLE);
     } else {
         toastr.warning([`${gone.length}개를 옮겼습니다.`, copied.length && `${copied.length}개는 복사했지만 원래 채팅을 지우지 못했습니다.`, failed && `${failed}개는 옮기지 못해 그대로 있습니다.`].filter(Boolean).join(' '), TITLE);
@@ -226,13 +226,24 @@ export function createBulk({ list, rows, nameOf, owner, onGone }) {
     bar.className = 'stqa_vis_many stqa_bulk_bar';
     bar.hidden = true;
     bar.innerHTML = `
-        <div class="stqa_vis_whole" data-many="all" title="전체 고르기"><div class="stqa_vis_dot"></div>전체</div>
+        <div class="stqa_vis_whole" data-many="all" title="목록 전체 선택"><div class="stqa_vis_dot"></div>전체</div>
         <b></b>
         <div class="stqa_vis_deed" data-many="move" title="다른 캐릭터로 이동"><i class="fa-solid fa-share"></i></div>
         <div class="stqa_vis_deed" data-many="export" title="내보내기"><i class="fa-solid fa-file-export"></i></div>
         <div class="stqa_vis_deed" data-many="delete" title="삭제"><i class="fa-solid fa-trash-can"></i></div>
         <div class="stqa_bulk_close" data-many="close" title="닫기"><i class="fa-solid fa-xmark"></i></div>`;
 
+    const outside = document.createElement('button');
+    outside.className = 'stqa_outside menu_button';
+    outside.type = 'button';
+    outside.hidden = true;
+    outside.onclick = () => {
+        if (working) return;
+        const visible = new Set(rows().map(nameOf));
+        for (const name of picked) if (!visible.has(name)) picked.delete(name);
+        sync();
+    };
+    bar.append(outside);
     const sync = () => {
         // (Another character's list by now: what was picked was not of it)
         if (character && owner()?.avatar !== character.avatar) {
@@ -251,6 +262,11 @@ export function createBulk({ list, rows, nameOf, owner, onGone }) {
             row.classList.toggle('stqa_vis_ticked', on && picked.has(nameOf(row)));
         }
         bar.querySelector('b').textContent = `${picked.size}개`;
+        const visible = new Set(on ? all.map(nameOf) : []);
+        const other = [...picked].filter(name => !visible.has(name)).length;
+        outside.hidden = !other;
+        outside.textContent = `현재 목록 밖의 ${other}개 선택 해제`;
+        bar.querySelector('[data-many="all"]').title = list.parentElement?.querySelector('input[type="search"]')?.value ? '검색 결과 모두 선택' : '목록 전체 선택';
         bar.classList.toggle('stqa_vis_none', !picked.size);
         bar.querySelector('.stqa_vis_whole').classList.toggle('stqa_vis_ticked', all.length > 0 && all.every(row => picked.has(nameOf(row))));
     };

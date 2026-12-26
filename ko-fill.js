@@ -453,7 +453,7 @@ const KO = Object.freeze({
     'Group is empty.': '그룹이 비어 있습니다.',
     'No characters available': '캐릭터가 없습니다',
     'Toggle search bar': '검색창 열기/닫기',
-    'Persona is locked to the current chat': '페르소나가 이 채팅에 고정됨',
+    'Persona is locked to the current chat': '이 채팅에 고정된 페르소나입니다.',
     'Persona is locked to the current character': '페르소나가 이 캐릭터에 고정됨',
     'popup-button-crop': '자르기',
     'Any contents here will replace the default Post-History Instructions used for this character. (v2 spec: post_history_instructions)': '여기 적은 내용이 이 캐릭터의 기본 \'채팅 기록 뒤 지시문\'을 대신합니다. (v2 스펙: post_history_instructions)',
@@ -949,6 +949,7 @@ function fixElement(element, words = FIXES) {
         if (attribute) {
             element.getAttribute(attribute[1]) !== value && element.setAttribute(attribute[1], value);
         } else {
+            if (!element.title && /[a-z]/i.test(name) && !name.includes('_')) element.title = name;
             setText(element, value);
         }
     }

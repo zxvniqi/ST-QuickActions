@@ -26,7 +26,7 @@ import { applyRunnerReplace } from './runner-replace.js';
 import { initRangeDelete, applyRangeDelete } from './range-delete.js';
 import { initSaveGuard } from './save-guard.js';
 import { initErrorLog } from './error-log.js';
-import { initVertexProfileFix } from './vertex-profile-fix.js';
+import { initVertexProfileFix, vertexProfileSummary } from './vertex-profile-fix.js';
 import { initCharListTools, applyCharListTools } from './char-list-tools.js';
 import { initChatExport, applyChatExport } from './chat-export.js';
 import { initChatName, applyChatName } from './chat-name.js';
@@ -110,7 +110,7 @@ const FEATURES = Object.freeze({
     regexFolders: ['정규식 폴더', '정규식을 폴더로 묶으면 실행 순서도 바뀔 수 있습니다.\n· 정규식은 목록 순서대로 실행됩니다. 떨어져 있던 항목을 한 폴더에 모은 뒤에는 순서를 확인하세요.\n· 정규식 창에서 ‘폴더’를 눌러 폴더를 만듭니다. 정규식을 폴더 이름 위로 끌어 넣고, 꺼낼 때는 폴더 밖으로 끕니다.'],
     koFill: ['화면 한국어 번역 보완', '영어로 남은 메뉴를 번역하고 어색한 한국어 표현을 고칩니다.\n· 실리태번을 한국어로 쓸 때 버튼과 메뉴, 설정, 알림에 적용됩니다. 예를 들어 ‘스포일러 무료 모드’를 ‘스포일러 방지 모드’로 바꿉니다.\n· 샘플러 용어와 서비스·모델 이름 등은 영어로 유지합니다. 기능을 끈 뒤 새로고침하면 원래 문구로 돌아갑니다.'],
     hideSettingHints: ['설정 안내 문구 숨기기', '실리태번 설정 항목 아래의 흐린 설명을 숨깁니다.'],
-    errorLog: ['오류 자세히 보기', '빨간 오류 알림의 돋보기를 누르면 오류 내용을 확인하고 복사할 수 있습니다.\n· 이전 오류를 접어 두면 현재 오류만 복사합니다. 펼치면 이전 오류도 함께 복사합니다.\n· 서버 응답과 화면 스크립트 오류, 오류 알림을 최근 30개까지 보관합니다. 새로고침하면 기록이 사라집니다.\n· 선택 사항인 서버 플러그인(server-plugin)을 설치하면 ‘서버 화면’에서 최근 서버 기록도 볼 수 있습니다.'],
+    errorLog: ['오류 자세히 보기', '빨간 오류 알림의 돋보기를 누르면 오류 내용을 확인할 수 있습니다. 공유용 문구는 주소와 원문을 제외합니다.\n· 원본 복사에는 주소와 서버 응답이 포함될 수 있습니다. 이전 오류를 접어 두면 현재 오류만 복사합니다. 펼치면 이전 오류도 함께 복사합니다.\n· 서버 응답과 화면 스크립트 오류, 오류 알림을 최근 30개까지 보관합니다. 새로고침하면 기록이 사라집니다.\n· 선택 사항인 서버 플러그인(server-plugin)을 설치하면 ‘서버 화면’에서 최근 서버 기록도 볼 수 있습니다.'],
     vertexProfileFix: ['Vertex AI 연결 오류 수정', '연결 프로필에서 빠진 Vertex AI 서비스 계정 정보를 보완합니다.\n· 번역이나 요약을 요청할 때 현재 Vertex AI 설정의 로그인 방식, 프로젝트와 지역 정보를 사용합니다.\n· 같은 방식으로 연결 프로필을 쓰는 다른 확장에도 적용됩니다.'],
     worldPicker: ['월드인포 검색·즐겨찾기', '월드인포를 이름으로 찾고 자주 쓰는 항목에 별을 표시합니다.\n· 월드인포 선택 칸을 누르면 목록 창이 열립니다. ★를 누른 항목은 ‘즐겨찾기’에 모입니다. 검색창 옆에서 기본 순이나 최근 본 순으로 정렬합니다.\n· 현재 캐릭터와 채팅, 페르소나에 연결된 항목과 모든 채팅에 적용되는 항목이 먼저 나옵니다.\n· 사진을 눌러 이름을 확인하고 ‘이동’을 누르면 해당 캐릭터로 이동합니다. 말풍선이 붙은 사진은 연결된 채팅으로 이동합니다.\n· 채팅 연결 정보는 이 기능을 켠 뒤 열어 본 채팅에만 표시됩니다. ‘연결된 캐릭터·채팅 보기’로 사진을 숨길 수 있습니다.'],
     entryTranslate: ['프롬프트·월드인포 번역', '프롬프트, 월드인포, 캐릭터·페르소나 설명을 한국어로 봅니다.\n· 답변을 생성할 때는 원문을 사용합니다. 번역할 글은 선택한 서비스로 전송되며 번역문은 서버에 저장됩니다. 같은 서버에 접속하면 다른 브라우저에서도 볼 수 있습니다.\n· 기본 번역은 구글 번역입니다. AI 번역은 연결할 API와 번역 프롬프트를 따로 지정할 수 있습니다.\n· 프롬프트 목록의 ✚ 옆이나 월드인포를 선택한 뒤 페이지 버튼 옆의 文A로 목록 전체를 번역합니다.\n· 항목이나 설명의 文A를 누르면 하나씩 번역합니다. 프롬프트 편집 창과 월드인포에서는 이름만, 내용만 또는 둘 다 선택할 수 있습니다.\n· 번역 중인 버튼을 다시 누르면 멈춥니다. 여러 곳을 동시에 번역할 수 있습니다.\n· ⇄로 원문과 번역문을 전환합니다. 수정할 때는 원문으로 돌아갑니다. ⤢로 번역문을 크게 볼 수 있습니다.\n· 번역문만 보거나 줄마다 원문을 함께 표시할 수 있습니다. 설정이나 목록의 文A 메뉴에서 바꿉니다.\n· 다른 방식으로 번역하려면 지우개로 기존 번역을 삭제합니다. ‘안 쓰는 번역 정리’는 원문이 바뀌거나 사라진 번역을 지웁니다.'],
@@ -388,6 +388,10 @@ function whereLine(key) {
     line.innerHTML = '<i class="fa-solid fa-location-dot"></i><span></span>';
     line.querySelector('span').textContent = WHERE[key] ?? '';
     line.hidden = !WHERE[key];
+    if (key === 'vertexProfileFix') {
+        const profiles = vertexProfileSummary();
+        if (profiles.length) line.querySelector('span').textContent = `요청 시 자동 보완 · ${profiles.join(' / ')}`;
+    }
     return line;
 }
 

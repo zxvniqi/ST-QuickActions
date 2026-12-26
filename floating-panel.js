@@ -25,7 +25,7 @@ const TITLE = '편의성 모음';
 
 /** The buttons, in panel order; each can be switched off in the settings. */
 const FLOATING_BUTTONS = Object.freeze([
-    { key: 'deleteLast', icon: 'fa-trash-can', label: '최근 메시지 삭제' },
+    { key: 'deleteLast', icon: 'fa-trash-can', label: '마지막 메시지 삭제' },
     { key: 'top', icon: 'fa-angles-up', label: '맨 위로' },
     { key: 'up', icon: 'fa-angle-up', label: '한 메시지 위로' },
     { key: 'jump', icon: 'fa-hashtag', label: '번호로 이동' },
@@ -114,7 +114,7 @@ export async function pickMenuItems() {
     root.className = 'stqa_panel stqa_menu_pick';
     // (Opened from the settings window: in its colours)
     paintPalette(root);
-    root.innerHTML = '<h3>바로가기에 메뉴 항목 추가</h3><div class="stqa_hint">고른 항목이 바로가기 줄에 아이콘으로 생깁니다. 누르면 원래 메뉴에서 누른 것과 같습니다.</div>';
+    root.innerHTML = '<h3>바로가기에 메뉴 항목 추가</h3><div class="stqa_hint">선택한 메뉴를 바로가기에서 실행할 수 있습니다.</div>';
     // Extensions' settings (hidden ones in 메뉴 정리 too: reached through the shortcut)
     const extensionSettings = settingsOnPage().map(entry => ({ key: entry.key, label: entry.label, icon: entry.icon, selector: EXTENSION_SETTINGS, entry }));
     // The tab each opens on (as in 확장 설정 바로가기), saved with the list
@@ -460,9 +460,9 @@ async function askAndDeleteLast() {
         choice = await context.Popup.show.confirm('최근 메시지 삭제', '되돌릴 수 없습니다.') ? 'message' : null;
     } else {
         const result = await new context.Popup(`<h3>최근 메시지 삭제</h3><div>스와이프 ${swipe + 1}/${last.swipes.length}</div>`, context.POPUP_TYPE.CONFIRM, '', {
-            okButton: '이 스와이프만',
+            okButton: '현재 답변만 삭제',
             cancelButton: '취소',
-            customButtons: ['메시지 전체'],
+            customButtons: ['메시지 전체 삭제'],
         }).show();
         choice = result === context.POPUP_RESULT.AFFIRMATIVE ? 'swipe' : result === 2 ? 'message' : null;
     }
@@ -502,7 +502,7 @@ async function askAndJump() {
     }
     const number = Number(String(answer).trim().replace(/^#/, ''));
     if (!Number.isInteger(number) || number < 0 || number > last) {
-        await context.Popup.show.text('없는 번호', `#0 ~ #${last}`);
+        await context.Popup.show.text('해당 번호의 메시지가 없습니다.', `#0 ~ #${last}`);
         return;
     }
     await jumpTo(number);
@@ -524,7 +524,7 @@ async function editNames() {
     content.className = 'stqa_names_form';
     content.innerHTML = `
         <h3>이름 바꾸기</h3>
-        <label class="checkbox_label"><input type="checkbox" data-name="on"><span>다른 이름으로 바꾸기</span></label>
+        <label class="checkbox_label"><input type="checkbox" data-name="on"><span>별칭 사용</span></label>
         <div class="stqa_name_grid">
             ${NAME_ORDER.map(kind => `
                 <label class="stqa_name_label" for="stqa_name_${kind}">{{${kind}}}</label>
@@ -546,7 +546,7 @@ async function editNames() {
     // While swapping, the row says so plainly
     const showSwap = () => {
         content.querySelector('.stqa_swap_row').classList.toggle('stqa_on', swap.checked);
-        content.querySelector('.stqa_swap_state').textContent = swap.checked ? '교체 중' : '꺼짐';
+        content.querySelector('.stqa_swap_state').textContent = swap.checked ? '켜짐' : '꺼짐';
     };
     swap.addEventListener('change', showSwap);
     showSwap();
@@ -806,7 +806,19 @@ function build() {
     toggle.className = 'stqa_floating_button stqa_floating_toggle fa-solid fa-ellipsis';
     toggle.dataset.key = 'toggle';
     toggle.title = '바로가기 펼치기/접기 (꾹 누른 채 끌면 위치 이동)';
-    panel.append(toggle);
+    const names = document.createElement('button');
+    names.type = 'button';
+    names.className = 'stqa_floating_button stqa_show_names';
+    names.textContent = '가';
+    names.title = '바로가기 이름 보기';
+    names.setAttribute('aria-pressed', 'false');
+    names.onclick = () => {
+        const visible = panel.classList.toggle('stqa_named');
+        names.setAttribute('aria-pressed', String(visible));
+        names.title = visible ? '바로가기 이름 숨기기' : '바로가기 이름 보기';
+        restorePosition();
+    };
+    panel.append(toggle, names);
     document.body.append(panel);
     enableMoving();
     // Open stays open (scrolling the chat doesn't fold it) until ⋯ is tapped again
@@ -855,6 +867,15 @@ export function applyFloatingSettings() {
         const button = [...panel.children].find(child => child.dataset.key === key) ?? createButton(key, icon, label, letter);
         // Buttons added in later versions start switched on
         button.hidden = settings.floatingButtons?.[key] === false || (key in FEATURE_BUTTONS && !FEATURE_BUTTONS[key]());
+        button.dataset.caption = label;
+        let caption = button.querySelector('.stqa_shortcut_caption');
+        if (!caption) {
+            caption = document.createElement('span');
+            caption.className = 'stqa_shortcut_caption';
+            button.append(caption);
+        }
+        if (caption.textContent !== label) caption.textContent = label;
+        button.setAttribute('aria-label', label);
         panel.append(button);
         key.startsWith('menu:') || dressIcon(button, key);
     }

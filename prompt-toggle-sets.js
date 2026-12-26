@@ -120,7 +120,7 @@ async function applySet(set, quiet = false) {
     // The same as switching them by hand: one redraw, saved alongside
     pm.render();
     await pm.saveServiceSettings();
-    quiet || toastr.success(`'${set.name}'(으)로 전환했습니다.`, TITLE);
+    quiet || toastr.success(`‘${set.name}’ 조합을 적용했습니다.`, TITLE);
     return true;
 }
 
@@ -135,13 +135,25 @@ function samePreset(preset) {
     return false;
 }
 
+async function uniqueName(preset, proposed, original) {
+    const { Popup } = SillyTavern.getContext();
+    let name = proposed;
+    while (name && setsOf(preset).some(item => item !== original && item.name === name)) {
+        let n = 2;
+        while (setsOf(preset).some(item => item.name === `${name} (${n})`)) n++;
+        name = String(await Popup.show.input('이미 쓰는 이름입니다', '두 조합과 채팅 연결을 유지하려면 다른 이름을 입력하세요.', `${name} (${n})`) || '').trim();
+    }
+    return name;
+}
+
 async function saveCurrent(preset) {
     const { Popup } = SillyTavern.getContext();
-    const name = String(await Popup.show.input('빠른 전환 추가', '프롬프트 항목 세팅을 이 이름으로 저장합니다.', '') || '').trim();
-    if (!name || !samePreset(preset)) {
+    const proposed = String(await Popup.show.input('빠른 전환 추가', '현재 켜 둔 항목의 조합에 이름을 붙여 주세요.', '') || '').trim();
+    const name = await uniqueName(preset, proposed);
+    if (!name || setsOf(preset).some(item => item.name === name) || !samePreset(preset)) {
         return;
     }
-    saveSets(preset, [...setsOf(preset).filter(set => set.name !== name), { name, states: currentStates() }]);
+    saveSets(preset, [...setsOf(preset), { name, states: currentStates() }]);
     drawBar();
 }
 
@@ -152,7 +164,7 @@ async function editSet(preset, set) {
     content.className = 'stqa_set_menu';
     content.innerHTML = `
         <h3></h3>
-        <div class="menu_button" data-do="overwrite"><i class="fa-solid fa-floppy-disk"></i><span>지금 상태로 덮어쓰기</span></div>
+        <div class="menu_button" data-do="overwrite"><i class="fa-solid fa-floppy-disk"></i><span>현재 조합으로 덮어쓰기</span></div>
         <div class="menu_button" data-do="rename"><i class="fa-solid fa-pen"></i><span>이름 바꾸기</span></div>
         <div class="menu_button stqa_danger" data-do="remove"><i class="fa-solid fa-trash-can"></i><span>삭제</span></div>`;
     content.querySelector('h3').textContent = set.name;
@@ -166,6 +178,7 @@ async function editSet(preset, set) {
     });
     await popup.show();
     const sets = setsOf(preset);
+    if (!sets.includes(set)) return;
     if (action === 'overwrite') {
         if (!samePreset(preset)) {
             return;
@@ -173,13 +186,9 @@ async function editSet(preset, set) {
         set.states = currentStates();
         toastr.success(`'${set.name}'을(를) 지금 상태로 덮어썼습니다.`, TITLE);
     } else if (action === 'rename') {
-        const name = String(await Popup.show.input('이름 바꾸기', '', set.name) || '').trim();
-        if (!name || name === set.name) {
-            return;
-        }
-        // A switch already called that is replaced
-        sets.splice(0, sets.length, ...sets.filter(item => item === set || item.name !== name));
-        relink(preset, name, null);
+        const proposed = String(await Popup.show.input('이름 바꾸기', '', set.name) || '').trim();
+        const name = await uniqueName(preset, proposed, set);
+        if (!name || name === set.name || setsOf(preset) !== sets || !sets.includes(set) || sets.some(item => item.name === name)) return;
         relink(preset, set.name, name);
         set.name = name;
     } else if (action === 'remove') {

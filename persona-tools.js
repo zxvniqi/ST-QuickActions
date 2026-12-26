@@ -405,7 +405,7 @@ function addMemoBox() {
     box.id = MEMO_ID;
     box.type = 'text';
     box.className = 'text_pole';
-    box.placeholder = '메모 (목록에 설명 대신 보임)';
+    box.placeholder = '목록에 표시할 메모';
     box.maxLength = 200;
     box.addEventListener('input', () => {
         const id = personas?.user_avatar;
@@ -516,7 +516,7 @@ function drawBar() {
     const edit = document.createElement('span');
     edit.className = 'stqa_variant_chip stqa_variant_add';
     edit.innerHTML = `<i class="fa-solid fa-folder-plus"></i>${folders().length ? '' : ' 폴더'}`;
-    edit.title = '폴더 만들기·고치기';
+    edit.title = '폴더 관리';
     edit.addEventListener('click', () => openFolders().catch(error => console.error(`[${MODULE}] Persona folders failed`, error)));
     bar.replaceChildren(...chips, edit);
 }
@@ -586,12 +586,16 @@ async function openFolders() {
     root.className = 'stqa_persona_folder_edit';
     let popup = null;
     const render = () => {
+        chatLinks();
         root.innerHTML = '<h3>페르소나 폴더</h3><div class="stqa_persona_folder_list"></div><div class="menu_button menu_button_icon stqa_panel_button"><i class="fa-solid fa-folder-plus"></i><span>새 폴더</span></div>';
         const list = root.querySelector('.stqa_persona_folder_list');
+        const checked = document.createElement('small');
+        checked.textContent = localLinks.at ? `채팅 연결 확인 · ${new Date(localLinks.at).toLocaleString()}` : '채팅 연결을 아직 확인하지 못했습니다.';
+        list.before(checked);
         for (const folder of folders()) {
             const row = document.createElement('div');
             row.className = 'stqa_persona_folder_row';
-            row.innerHTML = '<span class="stqa_persona_folder_name"></span><small></small><div class="menu_button fa-solid fa-plus" title="페르소나 넣기·빼기"></div><div class="menu_button fa-solid fa-pen" title="이름 바꾸기"></div><div class="menu_button fa-solid fa-trash caution" title="폴더 삭제"></div>';
+            row.innerHTML = '<span class="stqa_persona_folder_name"></span><small></small><div class="menu_button fa-solid fa-plus" title="폴더에 넣을 페르소나 선택"></div><div class="menu_button fa-solid fa-pen" title="이름 바꾸기"></div><div class="menu_button fa-solid fa-trash caution" title="폴더 삭제"></div>';
             row.querySelector('.stqa_persona_folder_name').textContent = folder.name;
             // (Personas deleted since are not counted, as on the chips)
             row.querySelector('small').textContent = `${folder.keys.filter(id => id in (power?.personas ?? {})).length}`;

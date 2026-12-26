@@ -380,7 +380,7 @@ function enableBlockDrag(area, container) {
                 next ? container.insertBefore(element, next) : container.append(element);
             }
         };
-        const onEnd = async () => {
+        const onEnd = async event => {
             document.removeEventListener('pointermove', onMove);
             document.removeEventListener('pointerup', onEnd);
             document.removeEventListener('pointercancel', onEnd);
@@ -388,7 +388,20 @@ function enableBlockDrag(area, container) {
             const changed = block.every(element => element.isConnected) && [...container.children].some((row, index) => row !== startOrder[index]);
             try {
                 if (changed) {
-                    await saveListOrder(container);
+                    const { Popup, POPUP_TYPE, POPUP_RESULT } = SillyTavern.getContext();
+                    const { items, describe } = FOLDER_AREAS[area];
+                    const after = items(container);
+                    const before = startOrder.filter(row => after.includes(row));
+                    const changedRows = after.filter((row, i) => before[i] !== row);
+                    if (!changedRows.length) return;
+                    const review = document.createElement('div');
+                    review.className = 'stqa_review';
+                    review.innerHTML = '<h3>정규식 실행 순서를 바꿀까요?</h3><small>기존 순서 → 새 순서</small><div></div>';
+                    review.lastChild.textContent = changedRows.map(row => `${before.indexOf(row) + 1} → ${after.indexOf(row) + 1}   ${describe(row).label}`).join('\n');
+                    const accept = event.type !== 'pointercancel' && await new Popup(review, POPUP_TYPE.CONFIRM, '', { okButton: '순서 변경', cancelButton: '취소' }).show() === POPUP_RESULT.AFFIRMATIVE;
+                    if (!container.isConnected || startOrder.some(row => row.parentElement !== container) || startOrder.length !== container.children.length) return;
+                    if (accept) await saveListOrder(container);
+                    else container.append(...startOrder);
                 }
             } catch (error) {
                 console.error(`[${MODULE}] Saving the regex order failed`, error);

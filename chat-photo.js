@@ -136,6 +136,7 @@ export function applyChatPhoto() {
         const same = () => isOn('chatPhoto') && valid() && ctx().chatMetadata === metadata && ctx().getCurrentChatId() === chatId;
         const bar = document.createElement('div');
         bar.className = BAR_CLASS;
+        bar.title = `${chatId} · 첫 번째 사진을 선택하면 기본 프로필 사진으로 돌아갑니다.`;
         const input = document.createElement('input');
         input.type = 'file';
         input.accept = 'image/png,image/jpeg,image/webp,image/gif';
@@ -173,7 +174,7 @@ export function applyChatPhoto() {
             if (!picture || !free()) {
                 return;
             }
-            const yes = await ctx().Popup.show.confirm('사진 삭제', '이 캐릭터의 모든 채팅에서 이 사진을 지웁니다.', { okButton: '삭제', cancelButton: '취소' });
+            const yes = await ctx().Popup.show.confirm('사진 삭제', '사진을 삭제할까요? 이 사진을 쓰는 모든 채팅이 기본 사진으로 돌아갑니다.', { okButton: '삭제', cancelButton: '취소' });
             // (Looked at again: the chat may have changed while the question was up)
             yes && await change('', same() ? stateOf(metadata).list.filter(other => other !== picture) : null);
         }
@@ -182,7 +183,7 @@ export function applyChatPhoto() {
             const button = document.createElement('button');
             button.type = 'button';
             button.className = 'stqa_photo_slot';
-            button.title = index < 0 ? '원래 프사' : `사진 ${index + 1}`;
+            button.title = index < 0 ? `${chatId} · 기본 프로필 사진으로 돌아가기` : `${chatId} · 사진 ${index + 1}`;
             button.setAttribute('aria-pressed', String(state.on === index));
             button.style.backgroundImage = index < 0 ? `url("${picture}")` : cssUrl(picture);
             button.onclick = () => state.on !== index && change(index < 0 ? '' : picture);
@@ -206,7 +207,9 @@ export function applyChatPhoto() {
             const slots = document.createElement('div');
             slots.className = 'stqa_photo_slots';
             slots.append(thumb(original, -1, state), ...state.list.map((picture, index) => thumb(picture, index, state)), add);
-            bar.replaceChildren(slots, remove);
+            const hint = document.createElement('small');
+            hint.textContent = `${chatId} · 첫 사진을 누르면 기본 사진으로 돌아갑니다.`;
+            bar.replaceChildren(slots, remove, hint);
         }
 
         input.onchange = async () => {

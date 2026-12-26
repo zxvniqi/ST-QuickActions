@@ -255,7 +255,7 @@ function build(chat) {
     const line = find('.stqa_h_line');
     const order = line.querySelector('select');
     // What is shown (all, the favourites, the groups, a tag): picked from a list folded behind an icon
-    const sieve = iconButton('tag', '걸러 보기');
+    const sieve = iconButton('tag', '목록 필터');
     const tagList = document.createElement('div');
     tagList.className = 'stqa_h_tags';
     tagList.setAttribute('role', 'radiogroup');
@@ -292,7 +292,7 @@ function build(chat) {
     };
     const amountBox = document.createElement('label');
     amountBox.className = 'stqa_h_select';
-    amountBox.innerHTML = `<span></span>${picture('down')}<select aria-label="보일 개수"></select>`;
+    amountBox.innerHTML = `<span></span>${picture('down')}<select aria-label="표시할 채팅 수"></select>`;
     find('.stqa_h_head').append(recent, extra);
     line.append(sieve, layout, pick, tagList);
     find('[data-pane="recent"] .stqa_h_line').prepend(back);
@@ -387,7 +387,7 @@ function build(chat) {
         await duplicateCharacters(pickedCharacters());
         update(true);
     });
-    const pickAll = barButton('checklist', '보이는 것 모두 고르기', () => {
+    const pickAll = barButton('checklist', '현재 목록 전체 선택', () => {
         const all = entries.filter(entry => !entry.group).map(entry => entry.item.avatar);
         const every = all.length && all.every(avatar => picked.has(avatar));
         every ? picked.clear() : all.forEach(avatar => picked.add(avatar));
@@ -705,7 +705,12 @@ function build(chat) {
         root.scrollTop = keep === true ? top + moved : query ? 0 : Math.min(top, Math.max(0, cards.offsetTop - line.offsetHeight));
         watchEnd();
     }
-    search.oninput = () => update();
+    let searchTimer = 0;
+    search.oninput = event => {
+        clearTimeout(searchTimer);
+        if (!event.isComposing) searchTimer = setTimeout(() => root.isConnected && update(), 100);
+    };
+    search.oncompositionend = () => search.oninput({ isComposing: false });
     order.onchange = () => {
         showChoice(order);
         view.order = order.value;
@@ -738,7 +743,7 @@ function build(chat) {
             atStartScreen() && await screen.openWelcomeScreen({ force: true, expand: true });
         } catch (error) {
             console.warn('[st_quick_actions] Start screen not drawn anew', error);
-            toastr.info('새로고침하면 바뀝니다.', TITLE);
+            toastr.info('새로고침하면 최근 채팅 표시 개수가 바뀝니다.', TITLE);
         } finally {
             // (The home is made anew a moment after ST's screen is)
             setTimeout(() => (reopenRecent = false), 1500);
@@ -823,11 +828,19 @@ function build(chat) {
     update();
     showPane(reopenRecent ? 'recent' : 'chars');
     const stop = () => {
+        clearTimeout(searchTimer);
         pager.disconnect();
         clearTimeout(goTimer);
         document.removeEventListener('pointerdown', onTouchElsewhere, true);
     };
-    return { root, update, drawRecent, stop };
+    const remember = () => ({ query: search.value, top: root.scrollTop });
+    const restore = state => {
+        if (!state) return;
+        search.value = state.query;
+        if (state.query) update();
+        root.scrollTop = state.top;
+    };
+    return { root, update, drawRecent, stop, remember, restore };
 }
 
 export function applyCharacterHome() {
@@ -839,6 +852,7 @@ export function applyCharacterHome() {
     if (!chat || !isOn('characterHome')) {
         return;
     }
+    let viewState = null;
     let home = null;
     let welcome = null;
     // ST's recent chats are filled in a moment after its start screen is drawn
@@ -849,6 +863,7 @@ export function applyCharacterHome() {
     });
     const drop = () => {
         recents.disconnect();
+        if (home) viewState = home.remember();
         home?.stop();
         home?.root.remove();
         home = welcome = null;
@@ -866,6 +881,7 @@ export function applyCharacterHome() {
         welcome = panel;
         home = build(chat);
         chat.before(home.root);
+        home.restore(viewState);
         recents.observe(panel, { childList: true, subtree: true });
     };
     const refresh = () => home?.update(true);

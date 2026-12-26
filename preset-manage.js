@@ -348,7 +348,7 @@ export async function openPresetManager() {
         }
         const shown = entries.find(entry => entry.folder?.id === view)?.members ?? [];
         if (!shown.length) {
-            list.innerHTML = '<div class="stqa_hint">이 폴더는 비어 있습니다. "전체"에서 프롬프트를 체크한 뒤 이 폴더로 옮깁니다.</div>';
+            list.innerHTML = '<div class="stqa_hint">‘전체’에서 프롬프트를 선택한 뒤 이 폴더로 옮겨 주세요.</div>';
             return;
         }
         // (Not map(promptRow): its second argument would be the index, read as "in a folder")

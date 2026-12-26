@@ -92,7 +92,7 @@ async function goTo(entry, close) {
             return;
         }
         if (!listed.some(item => String(item?.file_name ?? '').replace(/\.jsonl$/, '') === entry.chat)) {
-            toastr.warning('그 채팅은 지금 없습니다.', TITLE);
+            toastr.warning('연결된 채팅을 찾을 수 없습니다.', TITLE);
             moveChatNote(entry.avatar, entry.chat, null);
             return;
         }
@@ -342,7 +342,7 @@ async function openPicker() {
             }
         }
         const rest = shown.filter(name => !placed.has(name));
-        rows.length && rest.length && rows.push(titleRow('', '그 밖'));
+        rows.length && rest.length && rows.push(titleRow('', '기타 월드인포'));
         list.replaceChildren(...rows, ...rest.map(toRow));
         if (!shown.length) {
             list.innerHTML = `<div class="stqa_hint">${tab === 'fav' && !term ? '★ 를 눌러 즐겨찾기에 넣으세요.' : '없습니다.'}</div>`;

@@ -80,7 +80,7 @@ function nameChoices(character) {
     const charName = cleanName(character.name);
     const persona = cleanName(context.name1);
     return [
-        ['캐릭터 이름 + 날짜', `${charName} - ${date}`],
+        ['기본 이름 예시', `${charName} - ${date}`],
         ['페르소나 이름 + 날짜', persona && `${persona} - ${date}`],
         ['캐릭터 이름', charName],
         ['페르소나 이름', persona],
@@ -92,7 +92,7 @@ function nameBox(character, onEnter) {
     const box = document.createElement('div');
     box.id = BOX_ID;
     box.className = 'stqa_new_name';
-    box.innerHTML = '<input type="text" class="text_pole" autocomplete="off" placeholder="채팅 이름 (비우면 기본 이름)"><div class="stqa_new_name_choices"></div>';
+    box.innerHTML = '<input type="text" class="text_pole" autocomplete="off" placeholder="비워 두면 캐릭터 이름과 날짜를 씁니다."><div class="stqa_new_name_choices"></div>';
     const input = box.querySelector('input');
     for (const [label, name] of nameChoices(character)) {
         const row = document.createElement('div');

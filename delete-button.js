@@ -30,7 +30,7 @@ async function deleteMessageAt(messageId) {
         return;
     }
     if (document.querySelector('#chat .edit_textarea')) {
-        toastr.info('편집 중인 메시지를 먼저 닫아 주세요.', '편의성 모음');
+        toastr.info('메시지 편집을 마친 뒤 삭제해 주세요.', '편의성 모음');
         return;
     }
     if (isGenerating()) {
