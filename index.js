@@ -18,7 +18,9 @@ async function refreshCacheIfUpdated() {
         let failed = 0;
         const worker = async () => {
             while (files.length) {
-                const response = await fetch(new URL(files.shift(), base), { cache: 'reload' }).catch(() => null);
+                const file = files.shift();
+                // Pictures hardly ever change: asked whether they did, not downloaded anew
+                const response = await fetch(new URL(file, base), { cache: file.endsWith('.png') ? 'no-cache' : 'reload' }).catch(() => null);
                 response?.ok || failed++;
             }
         };

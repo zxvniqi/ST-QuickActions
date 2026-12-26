@@ -293,6 +293,8 @@ function headerButton(id, icon, title, onClick) {
 
 export function initChatExport() {
     const anchor = document.getElementById('chat_import_button');
+    // (Icon only: what it is, said on holding or hovering)
+    anchor && !anchor.title && (anchor.title = '채팅 가져오기');
     if (anchor && !document.getElementById(BUTTON_ID)) {
         const picker = document.createElement('input');
         picker.type = 'file';

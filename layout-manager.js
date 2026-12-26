@@ -99,7 +99,6 @@ const KNOWN_LABELS = Object.freeze({
     mes_edit: '수정',
     mes_bookmark: '체크포인트 표시 (깃발)',
     stqa_mes_delete: '삭제 (편의성 모음)',
-    stqa_mes_to_bottom: '메시지 맨 아래로 (편의성 모음)',
     // Top bar drawers have only icons
     'ai-config-button': '프롬프트 · AI 응답 설정',
     'sys-settings-button': 'API 연결',
@@ -131,6 +130,8 @@ export function applyLayoutSettings() {
         if (missedWhileOff) {
             missedWhileOff = false;
             reapplyAll();
+        } else {
+            applyMessageStyles();
         }
         // (Not read while it was off)
         fileCheckedAt || loadLayoutFile();
@@ -725,34 +726,37 @@ function applyOneContainer(selector) {
     }
     yieldOwnOrder(container);
     const { order, hidden } = getLayout(selector);
-    const keys = childKeys(container);
     const rules = [];
-    if (order.length > 0) {
-        const isBlock = withoutOwnRules(() => getComputedStyle(container).display === 'block');
-        if (isBlock) {
-            rules.push(`${selector} { display: flex !important; flex-direction: column; }`);
+    // (The own rules off once for all of it: each time costs a restyle of the page)
+    withoutOwnRules(() => {
+        const keys = childKeys(container);
+        if (order.length > 0) {
+            const isBlock = getComputedStyle(container).display === 'block';
+            if (isBlock) {
+                rules.push(`${selector} { display: flex !important; flex-direction: column; }`);
+            }
+            const full = arrange(order, keys);
+            // A wrapper without a box of its own (display: contents) lays its children out in the
+            // container: they take its place. Others keep their insides as they are (an icon
+            // given an order would move past a name that is plain text).
+            const wrappers = new Set([...container.children]
+                .filter(child => getComputedStyle(child).display === 'contents'));
+            rules.push(`${selector} > * { order: ${full.length} !important; }`);
+            full.forEach((key, index) => {
+                const members = spotMembers(key).map(member => `${selector} > ${itemSelector(member)}`);
+                const inner = members.filter(item => [...wrappers].some(wrapper => wrapper.matches(item))).map(item => `${item} > *`);
+                rules.push(`${[...members, ...inner].join(', ')} { order: ${index} !important; }`);
+            });
         }
-        const full = arrange(order, keys);
-        // A wrapper without a box of its own (display: contents) lays its children out in the
-        // container: they take its place. Others keep their insides as they are (an icon
-        // given an order would move past a name that is plain text).
-        const wrappers = withoutOwnRules(() => new Set([...container.children]
-            .filter(child => getComputedStyle(child).display === 'contents')));
-        rules.push(`${selector} > * { order: ${full.length} !important; }`);
-        full.forEach((key, index) => {
-            const members = spotMembers(key).map(member => `${selector} > ${itemSelector(member)}`);
-            const inner = members.filter(item => [...wrappers].some(wrapper => wrapper.matches(item))).map(item => `${item} > *`);
-            rules.push(`${[...members, ...inner].join(', ')} { order: ${index} !important; }`);
-        });
-    }
-    for (const key of hidden) {
-        if (!lockedKeys.has(key)) {
-            rules.push(`${spotMembers(key).map(member => `${selector} > ${itemSelector(member)}`).join(', ')} { display: none !important; }`);
+        for (const key of hidden) {
+            if (!lockedKeys.has(key)) {
+                rules.push(`${spotMembers(key).map(member => `${selector} > ${itemSelector(member)}`).join(', ')} { display: none !important; }`);
+            }
         }
-    }
-    for (const key of idleSeparators(container, order.length > 0 ? arrange(order, keys) : keys, hidden)) {
-        rules.push(`${selector} > ${itemSelector(key)} { display: none !important; }`);
-    }
+        for (const key of idleSeparators(container, order.length > 0 ? arrange(order, keys) : keys, hidden)) {
+            rules.push(`${selector} > ${itemSelector(key)} { display: none !important; }`);
+        }
+    });
     // A row of buttons that fills the screen width (Top Bar on phones): the ones left share the
     // room, so hiding some leaves no gap at one end
     if (hidden.length > 0 && findArea(selector)?.fillRow) {
@@ -942,7 +946,9 @@ function applyMessageStyles({ force = false } = {}) {
     const natural = naturalMessageKeys();
     const { fold, out } = messageFolding();
     // The theme, and ST's "expand message actions", decide whether the "…" box shows inline
-    const signature = JSON.stringify([natural, order, hidden, fold, fold && out, document.getElementById('themes')?.value, expandedActions()]);
+    const signature = JSON.stringify([natural, order, hidden, fold, fold && out, document.getElementById('themes')?.value, expandedActions(),
+        // (What hides single buttons: a reading mode, and this extension's own switches)
+        fold && [document.documentElement.classList.contains('qn-actions-fold'), isOn('redrawButton'), isOn('deleteButton')]]);
     if (messageRuleCache.has(signature)) {
         const cached = messageRuleCache.get(signature);
         if (cached !== messageRules) {

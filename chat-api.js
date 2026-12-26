@@ -152,8 +152,16 @@ export async function chatNamesOf(character) {
  */
 export async function moveChat(character, name, target) {
     // (The open one: what is on the screen, not what was last saved)
-    isOpenChat(character, name) && await SillyTavern.getContext().saveChat();
+    const open = isOpenChat(character, name);
+    open && await SillyTavern.getContext().saveChat();
     const lines = await readChat(character, name);
+    if (open && isOpenChat(character, name)) {
+        // (ST doesn't say when a save failed: the file must hold what is on the screen)
+        const { chat } = SillyTavern.getContext();
+        if (lines.length !== chat.length + 1 || chat.some((message, index) => message.mes !== lines[index + 1]?.mes)) {
+            throw new Error('The open chat was not saved');
+        }
+    }
     const names = lines.length ? await chatNamesOf(target) : null;
     if (!names) {
         throw new Error(lines.length ? 'The chat names could not be read' : 'Empty chat');

@@ -108,11 +108,8 @@ const defaultSettings = Object.freeze({
     footerSwipe: true,
     // Tapping a swipe number lists the message's swipes
     swipeList: true,
-    footerTop: true,
     // left | center | right
     footerSwipePos: 'left',
-    footerTopPos: 'left',
-    menuToBottom: true,
     // Floating shortcut panel
     floatingPanel: true,
     floatingButtons: { deleteLast: true, top: true, up: true, jump: true, down: true, bottom: true, hideRange: true, names: true },
@@ -232,6 +229,10 @@ export function getSettings() {
         if (!Object.hasOwn(settings, key)) {
             settings[key] = structuredClone(value);
         }
+    }
+    // (The row under the messages became the one feature left in it)
+    if (Array.isArray(settings.settingsFavorites) && settings.settingsFavorites.includes('messageFooter')) {
+        settings.settingsFavorites = [...new Set(settings.settingsFavorites.map(id => (id === 'messageFooter' ? 'footerSwipe' : id)))];
     }
     filled.add(settings);
     return settings;

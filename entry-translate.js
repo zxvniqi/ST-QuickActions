@@ -852,7 +852,11 @@ async function everyText(state) {
     // another browser since is in the server's own lists only, so those count too
     const saved = await read('/api/settings/get', {});
     const characters = await read('/api/characters/all', {});
-    for (const preset of [...(openai.openai_settings ?? []), openai.oai_settings, ...(Array.isArray(saved?.openai_settings) ? saved.openai_settings : []).map(parsed)]) {
+    // The server's own copies of the prompts are whole. This window's are read only when they are
+    // not: a prompt not opened yet is fetched there one by one, the page standing still meanwhile
+    const savedPrompts = (Array.isArray(saved?.openai_settings) ? saved.openai_settings : []).map(parsed);
+    const allWhole = savedPrompts.length > 0 && savedPrompts.every(preset => preset && !preset.__lazyPreset);
+    for (const preset of [...(allWhole ? [] : openai.openai_settings ?? []), openai.oai_settings, ...savedPrompts]) {
         for (const prompt of Array.isArray(preset?.prompts) ? preset.prompts : []) {
             add(prompt?.name);
             // (The edit form's one-line box hands a name out without its line breaks)

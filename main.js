@@ -66,10 +66,8 @@ const FEATURES = Object.freeze({
     noteSlots: ['작가 노트 슬롯', '작가 노트를 이름 붙여 저장해 두고 바꿔 씁니다.\n· 작가 노트 글상자 위에서 슬롯을 고르면 그 내용과 위치·깊이·주기가 이 채팅의 노트로 들어옵니다.\n· "새 슬롯"은 지금 노트를 새 슬롯으로, "저장"은 고친 노트를 고른 슬롯에 저장합니다.\n· "다른 채팅에서": 이 캐릭터의 다른 채팅을 누르면 그 채팅의 작가 노트가 펼쳐지고, "이 노트 넣기"로 가져옵니다.\n· 기본 작가 노트 위의 두 버튼으로 채팅 노트를 기본으로 저장하거나, 기본 노트를 이 채팅에 넣습니다.\n· 노트를 넣거나 슬롯을 지운 뒤 알림을 누르면 되돌립니다.'],
     runnerReplace: ['태번 헬퍼 스크립트 교체', '태번 헬퍼 스크립트의 코드를 파일로 바꿉니다.\n· 스크립트 줄의 ··· 를 누르면 내보내기 옆에 교체 버튼이 생깁니다.\n· 스크립트 파일(.json, .js)을 고르면 코드만 바뀌고, 자리·이름·켜짐 상태·저장된 값은 그대로입니다.\n· 바꾼 뒤 알림을 누르면 되돌립니다.'],
     deleteButton: ['삭제 버튼 꺼내 두기', '편집(연필)을 눌러야 보이는 휴지통 버튼을 연필 옆에 꺼내 둡니다.\n· 지우는 방식은 ST와 같습니다.\n· 스와이프가 여러 개인 마지막 답변은 그 스와이프만 지울지 묻습니다(ST 삭제 확인이 켜져 있을 때).'],
-    menuToBottom: ['메시지 끝으로 가기', '메시지 추가 메뉴(연필과 같은 곳)에 ↓ 버튼이 생깁니다. 누르면 그 메시지의 마지막 줄로 갑니다.'],
     footerSwipe: ['답변 넘기기 버튼', '마지막 답변 아래에 ‹ 1/3 › 이 생깁니다.\n· ‹ 는 이전 답변, › 는 다음 답변입니다.\n· 마지막 답변에서 › 를 누르면 새로 생성합니다.\n· 켜 두면 ST 스와이프 화살표는 숨깁니다.\n· 위치는 아래에서 고릅니다.'],
     swipeList: ['스와이프 목록', '스와이프 번호(2/3)를 누르면 그 메시지의 스와이프가 카드로 뜹니다.\n· 카드에는 번호, 글자 수, 앞부분이 보이고, 보고 있는 것은 "지금"으로 표시됩니다.\n· 카드를 누르면 그 스와이프로 바뀌고, 오른쪽 위 버튼으로 전체를 봅니다.\n· 번역해서 보는 메시지면 카드에 번역문이 보이고, 크게 보기에서 원문과 번역문을 바꿔 봅니다.\n· "여러 개 고르기"로 한 번에 지울 수 있습니다(하나는 남습니다).\n· 휴지통이 켜져 있으면 지운 스와이프도 휴지통으로 갑니다.'],
-    footerTop: ['메시지 처음으로 가기', '메시지 아래에 ↑ 버튼이 생깁니다. 누르면 그 메시지의 첫 줄로 갑니다. 위치는 아래에서 고릅니다.'],
     selectionTools: ['드래그해서 수정·삭제', '글자를 드래그해 고르면 "수정"·"삭제" 버튼이 뜹니다.\n· 수정은 고른 부분만 고치는 창을 엽니다. 번역된 메시지면 번역문을 고치고, 원문도 고치려면 창의 "원문 전환"을 누릅니다. 자동으로 찾은 원문 부분이 맞는지 보고 고칩니다.\n· 삭제는 고른 부분만 지웁니다. 번역된 메시지면 확인 창에서 번역문·원문 중 지울 쪽을 고릅니다. 뜨는 알림을 누르면 되돌립니다.\n· 버튼 위치는 아래에서 고릅니다.'],
     emptyReplyDelete: ['빈 답변 자동 삭제·재생성', '오류 등으로 답변이 아무것도 없이 오면 알림을 띄우고 아래에서 고른 대로 합니다. QR이 만든 답변에도 적용됩니다.\n· 지우기만: 그 메시지(스와이프면 그 스와이프만)를 지웁니다.\n· 다시 생성만: 빈 메시지는 두고 새로 생성합니다(일반 답변은 새 스와이프로).\n· 지우고 다시 생성: 지운 뒤 새로 생성합니다.\n· 다시 생성은 정한 횟수(최대 10번)만큼 하고, 그래도 비어 있으면 멈추고 알려 줍니다.\n· 글자, 추론, 사진·파일이 하나도 없을 때만 빈 답변으로 봅니다. 직접 멈춘 생성은 건드리지 않습니다.\n· 오류가 나서 메시지가 아예 안 생겼을 때도, 아래 칩으로 켠 오류면 다시 생성합니다: 빈 답변 오류(Candidate text empty 등), 과부하, 시간 초과, 요청 많음. 요청 많음은 5초 쉬었다가 합니다.'],
     keepStatusPanels: ['정규식 렌더링 픽스', '정규식이 만든 HTML 화면(상태창 등)이 번역이나 다시 불러오기 뒤에 코드로 보이면 다시 그립니다.\n· 태번 헬퍼(Tavern Helper)가 그리는 화면에 적용됩니다.\n· 번역문은 그대로 둡니다.\n· 그래도 안 되면 메시지 다시 그리기 버튼(⟳)으로 그 메시지를 다시 그립니다.'],
@@ -127,8 +125,8 @@ const FEATURES = Object.freeze({
 const CATEGORIES = Object.freeze([
     { title: '메시지', icon: 'fa-message', groups: [
         ['버튼', [
-            { id: 'messageMenu', name: '메시지 메뉴 버튼', icon: 'fa-ellipsis', summary: '연필 옆과 메시지 메뉴에 버튼을 꺼내 둡니다.', parts: [['deleteButton', '삭제', 'fa-trash-can'], ['menuToBottom', '끝으로', 'fa-arrow-down'], ['redrawButton', '다시 그리기', 'fa-arrows-rotate']] },
-            { id: 'messageFooter', name: '메시지 아래 버튼', icon: 'fa-grip-lines', summary: '메시지 아래에 답변 넘기기와 처음으로 버튼이 생깁니다.', parts: [['footerSwipe', '답변 넘기기', 'fa-left-right'], ['footerTop', '처음으로', 'fa-arrow-up']] },
+            { id: 'messageMenu', name: '메시지 메뉴 버튼', icon: 'fa-ellipsis', summary: '연필 옆과 메시지 메뉴에 버튼을 꺼내 둡니다.', parts: [['deleteButton', '삭제', 'fa-trash-can'], ['redrawButton', '다시 그리기', 'fa-arrows-rotate']] },
+            'footerSwipe',
         ]],
         ['편집', ['selectionTools', 'swipeList']],
         ['자동', ['emptyReplyDelete', 'keepStatusPanels']],
@@ -193,7 +191,7 @@ const ICONS = Object.freeze({
     sharedPrompts: 'stqa_icon_cards',
     noteSlots: 'fa-book',
     runnerReplace: 'fa-code',
-    selectionTools: 'fa-i-cursor', swipeList: 'fa-layer-group', emptyReplyDelete: 'fa-rotate', keepStatusPanels: 'fa-wand-magic-sparkles',
+    footerSwipe: 'fa-left-right', selectionTools: 'fa-i-cursor', swipeList: 'fa-layer-group', emptyReplyDelete: 'fa-rotate', keepStatusPanels: 'fa-wand-magic-sparkles',
     messageTrash: 'fa-trash-arrow-up', chatPicker: 'fa-list', welcomeRecent: 'fa-house', charListTools: 'fa-star', hdAvatars: 'fa-image',
     personaTools: 'fa-id-card', qrBar: 'fa-keyboard', qrHistory: 'fa-clock', qrKeep: 'fa-bookmark', qrSwipe: 'fa-repeat', hideInputPlaceholder: 'fa-eye-slash',
     floatingPanel: 'fa-bolt', rangeStepButtons: 'fa-arrows-up-down', presetFolders: 'fa-folder', presetReplace: 'fa-file-arrow-up', layoutManager: 'fa-sliders', extensionLinks: 'fa-link', regexFolders: 'fa-folder-tree',
@@ -244,10 +242,8 @@ const WHERE = Object.freeze({
     noteSlots: '작가 노트 창',
     runnerReplace: '태번헬퍼 → 스크립트 ⋯',
     deleteButton: '메시지 연필 옆',
-    menuToBottom: '메시지 메뉴',
     footerSwipe: '마지막 답변 아래',
     swipeList: '스와이프 번호',
-    footerTop: '메시지 아래',
     selectionTools: '글자 드래그',
     emptyReplyDelete: '자동',
     keepStatusPanels: '자동',
@@ -593,7 +589,7 @@ function translatorControls(settings) {
 // What can take an icon of a set, by its name there, with the icon it has of its own
 const DRAWN_BUTTONS = Object.freeze([
     ['top', 'fa-angles-up', '맨 위로'], ['up', 'fa-angle-up', '한 메시지 위로'], ['jump', 'fa-hashtag', '번호로 이동'],
-    ['down', 'fa-angle-down', '한 메시지 아래로'], ['bottom', 'fa-angles-down', '맨 아래로'], ['hide', 'fa-eye-slash', '숨기기'],
+    ['down', 'fa-angle-down', '한 메시지 아래로'], ['bottom', 'fa-angles-down', '맨 아래로'], ['hide', 'fa-comment-slash', '메시지 숨기기·삭제'],
     ['names', 'fa-id-badge', '이름 바꾸기'], ['trash', 'fa-trash-can', '최근 메시지 삭제'], ['swap', 'stqa_icon_cards', '프롬프트 스위치'], ['more', 'fa-ellipsis', '접기 (···)'],
 ]);
 const SAMPLES = Object.freeze(['up', 'hide', 'trash', 'swap']);
@@ -630,6 +626,10 @@ function iconSetPicker(settings) {
         const mixed = Object.keys(picks).length > 0;
         line.querySelector('b').textContent = mixed ? '섞어 쓰기' : ICON_SETS.find(set => set.value === settings.shortcutIcons)?.label ?? '';
         line.querySelector('div').replaceChildren(...SAMPLES.map(name => iconOf(name, setOf(name))));
+        // (Folded: the pictures in it are not loaded until it is opened)
+        if (body.hidden) {
+            return;
+        }
         const all = document.createElement('span');
         all.textContent = '전체';
         targets.replaceChildren(
@@ -669,6 +669,7 @@ function iconSetPicker(settings) {
     line.addEventListener('click', () => {
         body.hidden = !body.hidden;
         line.setAttribute('aria-expanded', String(!body.hidden));
+        body.hidden || draw();
     });
     draw();
     return root;
@@ -684,10 +685,9 @@ function extrasFor(key) {
             settings.selectionToolbarPosition = value;
             saveSettings();
         });
-    } else if (key === 'footerSwipe' || key === 'footerTop') {
-        const setting = key === 'footerSwipe' ? 'footerSwipePos' : 'footerTopPos';
-        select(FOOTER_POSITIONS, settings[setting], (value) => {
-            settings[setting] = value;
+    } else if (key === 'footerSwipe') {
+        select(FOOTER_POSITIONS, settings.footerSwipePos, (value) => {
+            settings.footerSwipePos = value;
             saveSettings();
             applyMessageToolSettings();
         });

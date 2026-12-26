@@ -198,6 +198,7 @@ async function switchPresetItem(item) {
     await pm.saveServiceSettings();
 }
 
+const LOAD_WAIT = 15000;
 // What an item is made of, with what ST takes for a part left out
 const ITEM_PARTS = Object.freeze({ name: '', content: '', role: 'system', injection_position: 0, injection_depth: 4, injection_order: 100, injection_trigger: [], forbid_overrides: false });
 const plain = value => (value === null || value === undefined ? '' : typeof value === 'object' ? JSON.stringify(value) : String(value));
@@ -233,9 +234,12 @@ function unsavedChanges() {
     const removed = only(savedItems, liveItems, savedOn, liveOn);
     const common = (order, other) => order.map(entry => entry.identifier).filter(key => other.has(key)).join();
     const moved = common(liveOrder, savedOn) !== common(savedOrder, liveOn);
-    const settings = Object.entries(openai.settingsToUpdate ?? {}).filter(([key, [, setting, , isConnection]]) => !isConnection
+    // (Lowered by ST itself to what the model in use allows: no change of the user's)
+    const lowered = (key, setting, selector) => ['temperature', 'openai_max_context'].includes(key)
+        && Number(saved[key]) > Number(live[setting]) && Number(live[setting]) === Number(document.querySelector(selector)?.max);
+    const settings = Object.entries(openai.settingsToUpdate ?? {}).filter(([key, [selector, setting, , isConnection]]) => !isConnection
         && !['prompts', 'prompt_order', 'extensions'].includes(key)
-        && saved[key] !== undefined && plain(live[setting]) !== plain(saved[key])).length;
+        && saved[key] !== undefined && plain(live[setting]) !== plain(saved[key]) && !lowered(key, setting, selector)).length;
     return [
         toggled && `켜짐·꺼짐 ${toggled}개`,
         edited && `내용 ${edited}개`,
@@ -258,6 +262,14 @@ async function saveInUse() {
 
 /** Before another prompt is picked: changes not saved are saved, left, or (false) the prompt stays. */
 async function mayLeave() {
+    // One still being loaded has its name already but the last one's items: not compared (or saved) until it is done
+    const loaded = await Promise.race([
+        Promise.resolve(openai?.getPresetApplicationPromise?.()).then(() => true, () => true),
+        new Promise(resolve => setTimeout(resolve, LOAD_WAIT, false)),
+    ]);
+    if (!loaded) {
+        return false;
+    }
     const changes = unsavedChanges();
     if (!changes.length) {
         return true;

@@ -125,8 +125,18 @@ async function askTarget(character, names) {
     return target;
 }
 
-/** The open chat last: ST opens another one in its place, which may be one of the others. */
-const openLast = (character, names) => [...names].sort((a, b) => Number(isOpenChat(character, a)) - Number(isOpenChat(character, b)));
+/** The open chat, or the one the character opens with, last: another takes its place, which may be one of the others. */
+const openLast = (character, names) => {
+    const last = name => Number(isOpenChat(character, name) || character.chat === name);
+    return [...names].sort((a, b) => last(a) - last(b));
+};
+
+/** A reply begun while the others were being done: its chat stays (not done). */
+function stopIfWriting(character, name) {
+    if (isGenerating() && isOpenChat(character, name)) {
+        throw new Error('A reply is being written');
+    }
+}
 
 /** Chats moved to a character picked by the user. The names of those gone from here. */
 export async function askMoveChats(character, names) {
@@ -143,6 +153,7 @@ export async function askMoveChats(character, names) {
     await whileSaying(names.length > 1 ? `채팅 ${names.length}개를 옮기는 중…` : '채팅을 옮기는 중…', async () => {
         for (const name of openLast(character, names)) {
             try {
+                stopIfWriting(character, name);
                 const moved = await moveChat(character, name, target);
                 newName = moved.name;
                 (moved.gone ? gone : copied).push(name);
@@ -181,6 +192,7 @@ async function deleteMany(character, names) {
     await whileSaying(`채팅 ${names.length}개를 지우는 중…`, async () => {
         for (const name of openLast(character, names)) {
             try {
+                stopIfWriting(character, name);
                 await deleteChat(character, name);
                 gone.push(name);
             } catch (error) {

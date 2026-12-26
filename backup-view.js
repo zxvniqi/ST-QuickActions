@@ -534,7 +534,9 @@ async function showBackups(character) {
     const popup = new Popup(content, POPUP_TYPE.TEXT, '', { okButton: '닫기' });
     let closed = false;
     const shown = popup.show().finally(() => (closed = true));
-    const read = readBackups();
+    // (A reading begun by an earlier window lacks the backups made since: read again after it)
+    const earlier = storedBackups() && reading;
+    const read = earlier ? earlier.catch(() => []).then(list => (closed ? list : readBackups())) : readBackups();
     // The last list known, shown at once; the first time ever, it is waited for
     let backups = storedBackups();
     let checking = Boolean(backups);
@@ -664,8 +666,17 @@ async function showBackups(character) {
             });
             icon('fa-trash', '백업 삭제', async () => {
                 if (await ask('백업 삭제', `${timeOf(backup.file_name)} 백업을 지웁니다. 되돌릴 수 없습니다.`, '삭제') && await deleteBackup(backup.file_name)) {
-                    backups.includes(backup) && backups.splice(backups.indexOf(backup), 1);
-                    render();
+                    backups = backups.filter(other => other.file_name !== backup.file_name);
+                    // Only its card goes: the whole list may be thousands of them
+                    const redrawn = !card.isConnected;
+                    card.dataset.stqaGone = '1';
+                    card.remove();
+                    const left = list.querySelectorAll('.stqa_backup_card').length;
+                    if (redrawn || !left) {
+                        render();
+                    } else {
+                        content.querySelector('h3').textContent = `${showAll ? '전체' : who.name} · 총 ${left}`;
+                    }
                 }
             }, true);
             card.addEventListener('click', view);
