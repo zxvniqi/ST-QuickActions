@@ -32,7 +32,7 @@ const most = () => (ALERT_COUNTS.includes(Number(getSettings().replyAlertMax)) ?
 function load() {
     try {
         const kept = JSON.parse(localStorage.getItem(KEY));
-        return { list: Array.isArray(kept?.list) ? kept.list : [], unread: Boolean(kept?.unread) };
+        return { list: Array.isArray(kept?.list) ? kept.list.filter(entry => entry && typeof entry === 'object') : [], unread: Boolean(kept?.unread) };
     } catch {
         return { list: [], unread: false };
     }
@@ -402,7 +402,7 @@ function letMove(button) {
     let held = null;
     let quietUntil = 0;
     const end = (event) => {
-        if (!held) {
+        if (held?.id !== event.pointerId) {
             return;
         }
         clearTimeout(held.timer);
@@ -420,10 +420,11 @@ function letMove(button) {
         held = null;
     };
     button.addEventListener('pointerdown', (event) => {
-        if (event.button) {
+        // (A second finger is no hold of its own)
+        if (event.button || held) {
             return;
         }
-        held = { x: event.clientX, y: event.clientY, moving: false, at: null };
+        held = { id: event.pointerId, x: event.clientX, y: event.clientY, moving: false, at: null };
         held.timer = setTimeout(() => {
             held.moving = true;
             draw(false);
@@ -433,7 +434,7 @@ function letMove(button) {
         }, HOLD_MS);
     });
     button.addEventListener('pointermove', (event) => {
-        if (!held) {
+        if (held?.id !== event.pointerId) {
             return;
         }
         if (!held.moving) {
@@ -449,6 +450,8 @@ function letMove(button) {
     });
     button.addEventListener('pointerup', end);
     button.addEventListener('pointercancel', end);
+    // (Let go beside it before it was held long enough: no hold)
+    button.addEventListener('pointerleave', event => held?.moving || end(event));
     button.addEventListener('contextmenu', event => event.preventDefault());
     // (The tap that ends a move opens nothing)
     return () => Date.now() < quietUntil;
@@ -480,9 +483,12 @@ function onOutside(event) {
     isOpen() && !root().contains(event.target) && draw(false);
 }
 
+let sizeWatch = null;
+
 export function applyReplyAlerts() {
     const form = document.getElementById('send_form');
     if (!isOn('replyAlerts') || !form) {
+        sizeWatch?.disconnect();
         root()?.remove();
         return;
     }
@@ -505,7 +511,8 @@ export function applyReplyAlerts() {
         });
         form.before(place);
         // (The bar as wide or the window as high as another moment: still on the screen)
-        new ResizeObserver(() => settlePlace()).observe(form);
+        sizeWatch ??= new ResizeObserver(() => settlePlace());
+        sizeWatch.observe(form);
     }
     const button = root().querySelector('.stqa_alerts_icon');
     if (button.dataset.icon !== getSettings().replyAlertIcon) {

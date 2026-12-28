@@ -102,7 +102,11 @@ function drawSlots() {
     const select = bar.querySelector('select');
     const current = currentSlot();
     const edited = current >= 0 && !sameNote(slots[current], readNote(CHAT_NOTE));
-    select.replaceChildren(new Option(slots.length ? '슬롯 고르기' : '슬롯 없음', ''), ...slots.map((slot, index) => new Option(index === current && edited ? `${slot.name} (수정됨)` : slot.name, index)));
+    const names = [slots.length ? '슬롯 고르기' : '슬롯 없음', ...slots.map((slot, index) => (index === current && edited ? `${slot.name} (수정됨)` : slot.name))];
+    // (Asked for at every letter written in the note: made anew only where a name is another)
+    if (names.length !== select.options.length || names.some((name, index) => select.options[index].text !== name)) {
+        select.replaceChildren(...names.map((name, index) => new Option(name, index ? index - 1 : '')));
+    }
     select.value = current >= 0 ? String(current) : '';
     bar.querySelector('[data-act="save"]').classList.toggle('stqa_note_off', !edited);
     bar.querySelector('[data-act="delete"]').classList.toggle('stqa_note_off', current < 0);

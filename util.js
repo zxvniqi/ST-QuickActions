@@ -88,6 +88,16 @@ export function freeName(name, taken) {
     return result;
 }
 
+/**
+ * An element's text, written only where it is another one: with a long chat on the page anything
+ * written in it, the same text too, has the browser look the whole page over again.
+ */
+export function setText(element, text) {
+    if (element.textContent !== String(text)) {
+        element.textContent = text;
+    }
+}
+
 /** Text safe to put into HTML. */
 export function escapeHtml(text) {
     return String(text ?? '').replace(/[&<>"']/g, char => `&#${char.charCodeAt(0)};`);

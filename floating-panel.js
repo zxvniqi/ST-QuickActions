@@ -851,13 +851,16 @@ export function applyFloatingSettings() {
         const gone = button.dataset.key.startsWith('menu:') ? !now : false;
         (gone || (now && button.dataset.look !== `${now.icon}|${now.letter ?? ''}`)) && button.remove();
     }
-    for (const { key, icon, label, letter } of ordered) {
+    const buttons = ordered.map(({ key, icon, label, letter }) => {
         const button = [...panel.children].find(child => child.dataset.key === key) ?? createButton(key, icon, label, letter);
         // Buttons added in later versions start switched on
         button.hidden = settings.floatingButtons?.[key] === false || (key in FEATURE_BUTTONS && !FEATURE_BUTTONS[key]());
-        panel.append(button);
         key.startsWith('menu:') || dressIcon(button, key);
-    }
+        return button;
+    });
+    // (In that order already: left as they are, the page is not looked over again for it)
+    const placed = [...panel.children].slice(-buttons.length);
+    buttons.some((button, index) => button !== placed[index]) && panel.append(...buttons);
     dressIcon(toggleOf(), 'toggle');
     const layout = FLOATING_LAYOUTS.some(({ value }) => value === settings.floatingLayout) ? settings.floatingLayout : 'input';
     // Leaving "always shown" starts the new layout folded

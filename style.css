@@ -2359,12 +2359,13 @@ body.stqa_wand_grid #extensionsMenu .list-group-item img {
 
 /* Everything but the icon goes, however deep it sits (some extensions wrap their icon and name
    in a box of their own: the name inside it is no child of the item) */
-body.stqa_wand_grid #extensionsMenu .list-group-item :not([class*="fa-"]):not(svg):not(svg *):not(img):not(.stqa_link_letter):not(:has([class*="fa-"], svg, img)) {
+body.stqa_wand_grid #extensionsMenu .list-group-item :not([class*="fa-"]):not(svg):not(svg *):not(img):not(.stqa_link_letter):not(.stqa_icon_holder) {
     display: none !important;
 }
 
-/* A box around the icon takes no room of its own: the icon sits in the item's middle */
-body.stqa_wand_grid #extensionsMenu .list-group-item > :has([class*="fa-"], svg, img):not([class*="fa-"]):not(svg):not(img) {
+/* A box around the icon (marked by display-tweaks.js: found by :has() here, the whole page was
+   worked out anew at every change in it) takes no room of its own: the icon sits in the item's middle */
+body.stqa_wand_grid #extensionsMenu .list-group-item > .stqa_icon_holder:not([class*="fa-"]):not(svg):not(img) {
     display: contents !important;
 }
 
@@ -3086,6 +3087,15 @@ body.stqa_swipe_at_right .stqa_mes_footer > .stqa_look_word {
     flex: 0 0 116px;
 }
 
+/* (Large letters on a narrow phone: the sample goes under the name, which stays whole) */
+.stqa_look_picker .stqa_icon_line {
+    flex-wrap: wrap;
+}
+
+.stqa_look_picker .stqa_icon_line > b {
+    min-width: max-content;
+}
+
 .stqa_look_picker .stqa_icon_set > div {
     justify-content: center;
     height: 32px;
@@ -3194,7 +3204,7 @@ body.stqa_swipe_at_right .stqa_mes_footer {
 }
 /* QR input tools at the two ends of the OK / Cancel row; OK / Cancel stay where ST puts them.
    The tools are ST buttons (menu_button), so they get the theme's size and look. */
-.popup-controls:has(> .stqa_qr_tools) {
+.popup-controls.stqa_qr_controls {
     position: relative;
     align-self: stretch;
     justify-content: center;
@@ -3694,9 +3704,9 @@ body.charListGrid.stqa_char_tools_on #rm_print_characters_block .stqa_char_tool.
    them, show at once, in place */
 .popup-controls .stqa_qr_tools .stqa_qr_btn,
 .popup-controls .stqa_qr_tools .stqa_qr_btn > i,
-.popup-controls:has(> .stqa_qr_tools),
-.popup-controls:has(> .stqa_qr_tools) > *,
-.popup-controls:has(> .stqa_qr_tools) > * > * {
+.stqa_qr_controls,
+.stqa_qr_controls > *,
+.stqa_qr_controls > * > * {
     transition: none !important;
     animation: none !important;
 }
@@ -10167,10 +10177,16 @@ body.stqa_message_top_on.stqa_swipe_at_right.stqa_top_at_right .stqa_mes_footer 
 #stqa_alerts button {
     display: grid;
     place-items: center;
-    padding: 0;
-    border: 0;
+    /* (Themes give every button a size and a frame) */
+    box-sizing: border-box;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
     color: inherit;
     background: none;
+    box-shadow: none !important;
     cursor: pointer;
 }
 
@@ -10607,4 +10623,9 @@ body.stqa_message_top_on.stqa_swipe_full.stqa_top_at_center .stqa_mes_footer > .
 
 .stqa_alert_buttons > .stqa_panel_button {
     margin: 0;
+}
+
+/* (Themes with a least width for buttons: all of them stay in the window) */
+.stqa_vis_do .menu_button {
+    min-width: 0 !important;
 }

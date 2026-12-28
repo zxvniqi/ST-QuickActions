@@ -93,12 +93,7 @@ async function savePhotos(avatar, list) {
 /** The card's own picture changed. False: let go while cutting it. */
 async function saveMain(avatar, file, whole) {
     const { Popup, POPUP_TYPE } = ctx();
-    const data = await new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(String(reader.result));
-        reader.onerror = () => reject(reader.error);
-        reader.readAsDataURL(file);
-    });
+    const data = await asData(file);
     // Cut to shape first, as ST does (unless it is set to leave pictures as they are)
     const cut = whole || ctx().powerUserSettings?.never_resize_avatars ? data
         : await new Popup('사진에서 쓸 부분', POPUP_TYPE.CROP, '', { cropImage: data }).show();
@@ -126,10 +121,11 @@ export async function openPictures(avatar, photos, { before = async () => true, 
         kept = list;
         changed(list);
     };
+    /** False: not changed (what was written before couldn't be saved, or let go while cutting it). */
     const setPicture = async (file, whole = false) => {
-        if (await before() !== false && await saveMain(avatar, file, whole)) {
-            changed(kept);
-        }
+        const done = await before() !== false && await saveMain(avatar, file, whole);
+        done && changed(kept);
+        return done;
     };
     const box = document.createElement('div');
     box.className = 'stqa_ed_photos';
@@ -211,7 +207,10 @@ export async function openPictures(avatar, photos, { before = async () => true, 
         const chosen = await asPng(await photoFile(list[index], 'photo'));
         // (The old one kept first, as large as it is: were the change to fail, both are still there)
         const was = await pictureFrom(await photoFile(`/characters/${encodeURIComponent(avatar)}`, 'before.png'), 4096, 0.95);
-        await setPicture(chosen, true);
+        if (!await setPicture(chosen, true)) {
+            // (The chosen one stays in the row: it is the card's own nowhere)
+            throw new Error('The card could not be saved');
+        }
         await keepPhotos(list.map((one, place) => (place === index ? was : one)));
         at = -1;
     };

@@ -25,6 +25,10 @@ export function drawAlertIcon(element, icon) {
     } else if (isPicture(icon)) {
         look.className = 'stqa_alert_photo';
         look.style.backgroundImage = cssUrl(icon);
+        // (Its file gone from the server: the bell, not an icon no one can see)
+        const probe = new Image();
+        probe.onerror = () => look.isConnected && drawAlertIcon(element, '');
+        probe.src = icon.startsWith('data:') || icon.startsWith('/') ? icon : `/${icon}`;
     } else if (/^fa-[a-z0-9-]+$/.test(icon)) {
         look.className = `fa-solid ${icon}`;
     } else {

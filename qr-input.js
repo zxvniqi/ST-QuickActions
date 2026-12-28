@@ -182,6 +182,7 @@ function addTools(input) {
     // At the two ends of the OK / Cancel row (CSS); the history opens right above the row
     const controls = input.closest('dialog')?.querySelector('.popup-controls');
     if (controls) {
+        controls.classList.add('stqa_qr_controls');
         controls.prepend(left);
         controls.append(right);
         controls.before(list);
@@ -574,7 +575,8 @@ async function afterRun(started, chatId, finished, attempt) {
         if (deletesEmpty() && !await takeBack(gone, told)) {
             return false;
         }
-        tellEmpty('QR을 다시 실행', again ? attempt + 1 : 0, attempt); again || noteFailure('QR 답변이 비어 있음');
+        tellEmpty('QR을 다시 실행', again ? attempt + 1 : 0, attempt);
+        again || noteFailure('QR 답변이 비어 있음');
         return again;
     }
     // (Stopped by the user: 별지 names nothing after that either; others' messages maybe among
@@ -881,7 +883,8 @@ async function regenerateQrMessage(messageId) {
                 break;
             }
             const again = attempt < limit;
-            tellEmpty('QR을 다시 실행', again ? attempt + 1 : 0, attempt); again || noteFailure('QR 답변이 비어 있음');
+            tellEmpty('QR을 다시 실행', again ? attempt + 1 : 0, attempt);
+            again || noteFailure('QR 답변이 비어 있음');
             if (!deletesEmpty()) {
                 // Only generating again: the empty answer stays as a version of its own
                 fillLast(message, candidate, mark);

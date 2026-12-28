@@ -359,9 +359,26 @@ function nameAsTitle(items, on) {
     });
 }
 
+/** The wand menu as icons: names as tooltips, and the boxes other extensions put their icons in marked. */
+function dressWand() {
+    const on = isOn('wandGrid');
+    nameAsTitle('#extensionsMenu .list-group-item', on);
+    if (!on) {
+        return;
+    }
+    const holders = new Set();
+    for (const icon of document.querySelectorAll('#extensionsMenu .list-group-item :is([class*="fa-"], svg, img)')) {
+        for (let box = icon.parentElement; box && !box.matches('.list-group-item'); box = box.parentElement) {
+            holders.add(box);
+        }
+    }
+    document.querySelectorAll('#extensionsMenu .stqa_icon_holder').forEach(box => holders.has(box) || box.classList.remove('stqa_icon_holder'));
+    holders.forEach(box => box.classList.add('stqa_icon_holder'));
+}
+
 export function applyDisplayTweaks() {
     document.body.classList.toggle('stqa_wand_grid', isOn('wandGrid'));
-    nameAsTitle('#extensionsMenu .list-group-item', isOn('wandGrid'));
+    dressWand();
     document.body.classList.toggle('stqa_options_grid', isOn('optionsGrid'));
     nameAsTitle('#options .options-content > a', isOn('optionsGrid'));
     document.body.classList.toggle('stqa_welcome_recent', isOn('welcomeRecent'));
@@ -387,7 +404,7 @@ export function initDisplayTweaks() {
     enableIconNames(options, '.options-content > a', 'optionsGrid');
     // Items other extensions add later get their names as tooltips too (in the wand menu they go
     // into boxes of their own)
-    wand && new MutationObserver(() => isOn('wandGrid') && nameAsTitle('#extensionsMenu .list-group-item', true)).observe(wand, { childList: true, subtree: true });
+    wand && new MutationObserver(() => isOn('wandGrid') && dressWand()).observe(wand, { childList: true, subtree: true });
     options && new MutationObserver(() => isOn('optionsGrid') && nameAsTitle('#options .options-content > a', true)).observe(options, { childList: true });
     // ST sets the placeholder again (language, chat changes); the start screen is drawn into the chat
     const input = document.getElementById('send_textarea');

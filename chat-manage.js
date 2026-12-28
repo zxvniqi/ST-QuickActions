@@ -1,7 +1,7 @@
 // Chats moved to another character, and several chats deleted or exported together: in ST's chat list
 // window (Chat History) and in this extension's own chat list.
 import { MODULE, isOn } from './settings.js';
-import { isGenerating } from './util.js';
+import { isGenerating, setText } from './util.js';
 import { deleteChat, exportChat, isOpenChat, moveChat } from './chat-api.js';
 import { exportAllChats } from './chat-export.js';
 // Whole module, not names: one ST renames leaves the rest of this extension loading
@@ -250,7 +250,7 @@ export function createBulk({ list, rows, nameOf, owner, onGone }) {
             }
             row.classList.toggle('stqa_vis_ticked', on && picked.has(nameOf(row)));
         }
-        bar.querySelector('b').textContent = `${picked.size}개`;
+        setText(bar.querySelector('b'), `${picked.size}개`);
         bar.classList.toggle('stqa_vis_none', !picked.size);
         bar.querySelector('.stqa_vis_whole').classList.toggle('stqa_vis_ticked', all.length > 0 && all.every(row => picked.has(nameOf(row))));
     };

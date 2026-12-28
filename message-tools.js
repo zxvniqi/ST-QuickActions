@@ -7,7 +7,7 @@
 // future messages; already-rendered messages are patched once. Which buttons show is set by
 // classes on <body>, so switching them costs nothing per message.
 import { MODULE, getSettings, isOn } from './settings.js';
-import { isGenerating, announceUpdated } from './util.js';
+import { announceUpdated, isGenerating, setText } from './util.js';
 
 /** Where ‹ 1/3 › sits under the message. */
 export const FOOTER_POSITIONS = Object.freeze([
@@ -124,7 +124,9 @@ function drawCount(swipes, at, total, more = true, makes = more) {
     if (swipes.classList.contains('stqa_look_dots')) {
         const shown = Math.min(total, DOTS);
         const first = Math.max(1, Math.min(at - Math.floor(DOTS / 2), total - shown + 1));
-        count.replaceChildren(...Array.from({ length: shown }, (_, index) => {
+        const drawing = `${at}/${total}`;
+        // (Drawn so already: see setText)
+        count.stqaDots === drawing && count.childElementCount === shown || count.replaceChildren(...Array.from({ length: shown }, (_, index) => {
             const number = first + index;
             const dot = document.createElement('span');
             // (Small at an end with more past it)
@@ -132,16 +134,19 @@ function drawCount(swipes, at, total, more = true, makes = more) {
             dot.className = number === at ? 'stqa_dot_on' : cut ? 'stqa_dot_cut' : '';
             return dot;
         }));
+        count.stqaDots = drawing;
     } else {
-        count.textContent = `${at}/${total}`;
+        setText(count, `${at}/${total}`);
     }
     count.style.setProperty('--stqa-at', at - 1);
     count.style.setProperty('--stqa-of', total);
     const last = at >= total;
     swipes.classList.toggle('stqa_footer_first', at <= 1);
     swipes.classList.toggle('stqa_footer_end', last && !more);
-    swipes.querySelector('[data-stqa-action="next"]').title = last && more ? (makes ? '새 답변 생성' : '첫 답변으로') : '다음 답변';
-    swipes.querySelector('[data-stqa-action="next"] > span').textContent = last && makes ? '새 답변' : '다음';
+    const next = swipes.querySelector('[data-stqa-action="next"]');
+    const title = last && more ? (makes ? '새 답변 생성' : '첫 답변으로') : '다음 답변';
+    next.title === title || (next.title = title);
+    setText(next.querySelector(':scope > span'), last && makes ? '새 답변' : '다음');
 }
 
 /** A sample of a look, for the settings window. */
