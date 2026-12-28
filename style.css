@@ -10521,9 +10521,9 @@ body.stqa_message_top_on.stqa_swipe_full.stqa_top_at_center .stqa_mes_footer > .
     margin: 0;
 }
 
-.stqa_alert_pick > b {
+.stqa_alert_icons > b {
     display: block;
-    margin: 14px 0 6px;
+    margin: 12px 0 6px;
     text-align: start;
     font-size: .92em;
     opacity: .75;
@@ -10547,7 +10547,7 @@ body.stqa_message_top_on.stqa_swipe_full.stqa_top_at_center .stqa_mes_footer > .
     width: 100%;
 }
 
-.stqa_alert_look_row > div:first-child {
+.stqa_alert_look_row > div:last-child {
     flex: 1;
     min-width: 0;
     display: flex;
@@ -10559,8 +10559,23 @@ body.stqa_message_top_on.stqa_swipe_full.stqa_top_at_center .stqa_mes_footer > .
     flex: 1 0 100%;
 }
 
-.stqa_alert_look_row .stqa_panel_button {
+.stqa_alert_look_row .menu_button {
+    width: auto;
     margin: 0;
+    white-space: nowrap;
+}
+
+.stqa_alert_look_row .menu_button[hidden] {
+    display: none;
+}
+
+/* (The icons scroll under it: how it looks stays in sight) */
+.stqa_alert_icons {
+    max-height: 46vh;
+    margin-top: 10px;
+    padding-right: 4px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
 }
 
 .stqa_alert_preview {

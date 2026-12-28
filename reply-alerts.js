@@ -6,7 +6,7 @@
 import { MODULE, getSettings, isOn } from './settings.js';
 import { hasNothing, isRetry } from './empty-reply.js';
 import { picture } from './icons.js';
-import { drawAlertIcon } from './alert-icon.js';
+import { ALERT_SIZES, drawAlertIcon } from './alert-icon.js';
 
 const KEY = 'stqa_reply_alerts';
 const WAITING_KEY = 'stqa_reply_waiting';
@@ -20,7 +20,6 @@ const NOTICE_READ_MS = 60;
 const WATCHED = Object.freeze(['normal', 'regenerate', 'swipe', 'continue']);
 const GENERATE = /\/api\/(backends\/[^/]+\/generate|novelai\/generate|horde\/generate)/;
 export const ALERT_COUNTS = Object.freeze([5, 10, 20, 30, 50]);
-export const ALERT_SIZES = Object.freeze({ min: 16, max: 72, usual: 23 });
 // Held this long, the icon can be moved; a finger moving more before that is no hold
 const HOLD_MS = 400;
 const TOLERANCE = 8;

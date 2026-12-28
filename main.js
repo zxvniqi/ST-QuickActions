@@ -8,9 +8,9 @@ import { initLayoutManager, applyLayoutSettings } from './layout-manager.js';
 import { openLayoutEditor } from './layout-editor.js';
 import { createInlineSelect } from './inline-select.js';
 import { FOOTER_LOOKS, FOOTER_POSITIONS, TOP_LOOKS, footerLook, footerSample, topLook, topSample, initMessageTools, applyMessageToolSettings } from './message-tools.js';
-import { drawAlertIcon, pickAlertIcon } from './alert-icon.js';
+import { editAlertIcon } from './alert-icon.js';
 import { initCharacterPictures } from './character-pictures.js';
-import { ALERT_COUNTS, ALERT_SIZES, applyReplyAlerts, initReplyAlerts } from './reply-alerts.js';
+import { ALERT_COUNTS, applyReplyAlerts, initReplyAlerts } from './reply-alerts.js';
 import { FLOATING_LAYOUTS, orderedFloatingButtons, initFloatingPanel, applyFloatingSettings, pickMenuItems } from './floating-panel.js';
 import { ICON_SETS, dressIcon, setOf } from './shortcut-icons.js';
 import { QR_MODES, initQrBar, applyQrPreset } from './qr-bar.js';
@@ -71,7 +71,7 @@ const FEATURES = Object.freeze({
     deleteButton: ['삭제', '메시지의 연필 옆에 삭제 버튼을 표시합니다.\n· 편집 화면을 열지 않고 메시지를 지울 수 있습니다. 실리태번의 삭제 확인 설정을 따릅니다.\n· 삭제 확인이 켜져 있고 마지막 답변이 여러 개라면, 지금 보고 있는 답변만 지울지 선택할 수 있습니다.'],
     footerSwipe: ['답변 넘기기 버튼', '마지막 답변 아래에 이전·다음 버튼이 생깁니다.\n· 기본 화살표 대신 ‹ 1/3 ›처럼 답변 번호와 버튼이 표시됩니다. 모양과 위치를 바꿀 수 있습니다.\n· 일반 채팅에서 마지막 답변까지 본 뒤 ›를 누르면 새 답변이 생성됩니다.\n· 아직 대화를 시작하지 않은 첫 인사말이나 숨긴 메시지는 마지막에서 처음으로 돌아갑니다.'],
     messageTop: ['메시지 처음으로 버튼', '메시지 아래에 첫 줄로 올라가는 버튼이 생깁니다.\n· 긴 답변을 읽다가 처음으로 돌아갈 때 씁니다.\n· 모양을 ‘맞춤’으로 두면 답변 넘기기 버튼과 같은 모양이 됩니다. 따로 고를 수도 있습니다.'],
-    replyAlerts: ['최근 알림', '화면에 떴던 알림을 입력창 위 종 아이콘에 모아 둡니다.\n· 답변을 받지 못하면 종에 빨간 표시가 뜹니다. 다른 앱을 보는 동안 실패해도 돌아와서 확인할 수 있습니다. 실패한 답변은 캐릭터와 채팅, 이유가 함께 나오고, 누르면 오류 내용이 펼쳐집니다.\n· 아이콘을 길게 누른 채 끌면 원하는 곳으로 옮길 수 있습니다. 크기와 모양도 바꿀 수 있고, 내 사진을 넣을 수도 있습니다.\n· 답변을 받는 중에 브라우저가 페이지를 닫거나 새로고침한 경우도 알려 줍니다. 직접 멈춘 답변은 넣지 않습니다.\n· 알림은 이 기기에 저장됩니다. 보관할 개수를 넘으면 오래된 것부터 사라집니다.'],
+    replyAlerts: ['최근 알림', '화면에 떴던 알림을 입력창 위 종 아이콘에 모아 둡니다.\n· 답변을 받지 못하면 종에 빨간 표시가 뜹니다. 다른 앱을 보는 동안 실패해도 돌아와서 확인할 수 있습니다. 실패한 답변은 캐릭터와 채팅, 이유가 함께 나오고, 누르면 오류 내용이 펼쳐집니다.\n· 아이콘을 길게 누른 채 끌면 원하는 곳으로 옮길 수 있습니다. ‘아이콘 편집’에서 크기와 모양을 바꾸고 내 사진을 넣습니다. 투명 배경 사진은 여백이 자동으로 잘리고, 다른 사진은 쓸 부분을 직접 자릅니다.\n· 답변을 받는 중에 브라우저가 페이지를 닫거나 새로고침한 경우도 알려 줍니다. 직접 멈춘 답변은 넣지 않습니다.\n· 알림은 이 기기에 저장됩니다. 보관할 개수를 넘으면 오래된 것부터 사라집니다.'],
     swipeList: ['답변 목록 보기', '답변 번호를 누르면 다른 답변도 한눈에 볼 수 있습니다.\n· 같은 메시지의 여러 답변을 스와이프라고 합니다. 카드마다 번호, 글자 수와 첫 부분이 보입니다. 보고 있는 답변에는 ‘현재 답변’이 표시됩니다.\n· 카드를 누르면 그 답변으로 바뀝니다. 오른쪽 위 버튼으로 전문을 읽을 수 있습니다.\n· 번역문을 보고 있다면 카드에도 번역문이 표시됩니다. 크게 보기에서 원문과 번역문을 전환합니다.\n· ‘여러 개 고르기’로 답변을 한꺼번에 삭제할 수 있습니다. 하나는 남겨야 합니다. 메시지 휴지통을 켜 두면 삭제한 답변도 보관됩니다.'],
     selectionTools: ['선택한 부분 수정·삭제', '메시지에서 원하는 부분만 골라 고치거나 지웁니다.\n· ‘수정’을 누르면 선택한 부분만 편집합니다. 번역문을 보고 있다면 번역문이 열립니다. 원문을 고치려면 ‘원문 전환’을 누르고 선택 범위를 확인하세요.\n· ‘삭제’를 누르면 선택한 부분만 지웁니다. 번역된 메시지라면 원문과 번역문 중 어디에서 지울지 고릅니다. 삭제 직후 알림을 누르면 되돌릴 수 있습니다.\n· 버튼은 화면 아래나 선택한 글 위·아래에 표시할 수 있습니다.'],
     emptyReplyDelete: ['빈 답변 자동 처리', '빈 답변을 지울지, 다시 생성할지 선택합니다.\n· 글과 추론 내용, 사진, 파일이 모두 없을 때만 빈 답변으로 봅니다. QR로 만든 답변에도 적용됩니다. 직접 생성을 중단한 경우에는 작동하지 않습니다.\n· ‘지우기만’을 선택하면 여러 답변 중 비어 있는 답변만 삭제합니다. 자동으로 지운 빈 답변은 휴지통에 남지 않습니다.\n· ‘다시 생성만’은 빈 답변을 남겨 두고 새 답변을 만듭니다. ‘지우고 다시 생성’은 빈 답변을 먼저 삭제합니다.\n· 다시 생성은 설정한 횟수만큼만 시도합니다. 최대 10번까지 설정할 수 있습니다.\n· 답변이 아예 생성되지 않아도 선택한 오류가 발생하면 다시 시도합니다. ‘요청 많음 (429)’ 오류는 5초 뒤에 다시 시도합니다.'],
@@ -846,38 +846,14 @@ function extrasFor(key) {
             settings.replyAlertMax = Number(value);
             apply();
         });
-        // The size and the icon, with it beside them as it is on the screen (in the page's colours)
-        const look = document.createElement('div');
-        look.className = 'stqa_alert_look_row';
-        look.innerHTML = '<div></div><div class="stqa_alert_preview" title="미리보기"><div class="stqa_alerts_icon stqa_alerts_new"><b>!</b></div></div>';
-        const sample = look.querySelector('.stqa_alerts_icon');
-        const showSample = () => {
-            sample.parentElement.style.setProperty('--stqa-alert', `${settings.replyAlertSize}px`);
-            drawAlertIcon(sample, settings.replyAlertIcon);
-        };
-        const changed = () => {
-            apply();
-            showSample();
-        };
-        const size = document.createElement('label');
-        size.className = 'stqa_alert_size';
-        size.innerHTML = '<span>아이콘 크기</span><input type="range">';
-        const slider = size.querySelector('input');
-        Object.assign(slider, { min: ALERT_SIZES.min, max: ALERT_SIZES.max, step: 1, value: settings.replyAlertSize });
-        slider.addEventListener('input', () => {
-            settings.replyAlertSize = Number(slider.value);
-            changed();
-        });
-        look.firstElementChild.append(size, panelButton('fa-icons', '아이콘 바꾸기', () => pickAlertIcon(changed)));
-        extra.append(look);
-        showSample();
+        extra.append(panelButton('fa-icons', '아이콘 편집', () => editAlertIcon(apply)));
         if (settings.replyAlertSpot) {
             const back = panelButton('fa-rotate-left', '원래 자리로', () => {
                 settings.replyAlertSpot = null;
                 apply();
                 back.remove();
             });
-            look.firstElementChild.append(back);
+            extra.append(back);
         }
     } else if (key === 'hideInputPlaceholder') {
         const text = document.createElement('input');
