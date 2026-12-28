@@ -7,7 +7,8 @@ import { initSelectionTools } from './selection-tools.js';
 import { initLayoutManager, applyLayoutSettings } from './layout-manager.js';
 import { openLayoutEditor } from './layout-editor.js';
 import { createInlineSelect } from './inline-select.js';
-import { FOOTER_LOOKS, FOOTER_POSITIONS, footerLook, footerSample, initMessageTools, applyMessageToolSettings } from './message-tools.js';
+import { FOOTER_LOOKS, FOOTER_POSITIONS, TOP_LOOKS, footerLook, footerSample, topLook, topSample, initMessageTools, applyMessageToolSettings } from './message-tools.js';
+import { ALERT_COUNTS, ALERT_SIDES, applyReplyAlerts, initReplyAlerts } from './reply-alerts.js';
 import { FLOATING_LAYOUTS, orderedFloatingButtons, initFloatingPanel, applyFloatingSettings, pickMenuItems } from './floating-panel.js';
 import { ICON_SETS, dressIcon, setOf } from './shortcut-icons.js';
 import { QR_MODES, initQrBar, applyQrPreset } from './qr-bar.js';
@@ -60,13 +61,15 @@ const CHIP_TOLERANCE = 8;
 /** Every feature: setting key → [name, description]. The description's first sentence shows
  * under the name; all of it is the feature's help. */
 const FEATURES = Object.freeze({
-    characterHome: ['캐릭터 홈', '시작 화면에서 최근 채팅과 캐릭터를 한눈에 봅니다.\n· 캐릭터 홈을 켜면 기본 시작 화면의 ‘최근 채팅 펼치기’는 보이지 않습니다.\n· 맨 위 카드를 누르면 대화를 이어갑니다. 옆으로 밀면 다른 채팅이 보입니다. 검색창 옆 시계 버튼에서 최근 채팅 수를 정합니다.\n· 동그란 사진은 즐겨찾기한 캐릭터입니다. ‘전체’에서 이름 앞의 별을 누르면 즐겨찾기에서 빠집니다.\n· 태그 아이콘으로 목록을 걸러 보고 옆 버튼으로 카드 보기와 목록 보기를 전환합니다.\n· 캐릭터 사진을 누르면 채팅이 열립니다. ‘채팅 목록 먼저 열기’를 켜면 대화를 직접 고를 수 있습니다. 채팅을 닫고 돌아오면 보던 자리와 검색어가 그대로 남습니다.\n· 이름 옆 ⋮에서 즐겨찾기, 태그, 캐릭터 정보를 편집합니다. 목록 보기에서는 세 버튼이 항상 보입니다. 수정한 내용은 자동으로 저장됩니다.\n· 편집 창의 사진 아래에서 로어북과 페르소나를 연결합니다. ‘더 보기’에서 카드를 교체하거나 복제·삭제합니다.\n· ···에서 파일이나 URL로 캐릭터를 불러오고 캐릭터·그룹을 만듭니다. ‘태그 관리’에서 태그 이름과 색을 바꾸거나 태그를 삭제합니다.\n· 카드를 길게 누르면 여러 캐릭터의 즐겨찾기와 태그를 바꾸거나 한꺼번에 복제·삭제할 수 있습니다.'],
+    characterHome: ['캐릭터 홈', '시작 화면에서 최근 채팅과 캐릭터를 한눈에 봅니다.\n· 캐릭터 홈을 켜면 기본 시작 화면의 ‘최근 채팅 펼치기’는 보이지 않습니다.\n· 맨 위 카드를 누르면 대화를 이어갑니다. 옆으로 밀면 다른 채팅이 보입니다. 검색창 옆 시계 버튼에서 최근 채팅 수를 정합니다.\n· 동그란 사진은 즐겨찾기한 캐릭터입니다. ‘전체’에서 이름 앞의 별을 누르면 즐겨찾기에서 빠집니다.\n· 태그 아이콘으로 목록을 걸러 보고 옆 버튼으로 카드 보기와 목록 보기를 전환합니다.\n· 캐릭터 사진을 누르면 채팅이 열립니다. ‘채팅 목록 먼저 열기’를 켜면 대화를 직접 고를 수 있습니다. 채팅을 닫고 돌아오면 보던 자리와 검색어가 그대로 남습니다.\n· 이름 옆 ⋮에서 즐겨찾기, 태그, 캐릭터 정보를 편집합니다. 목록 보기에서는 세 버튼이 항상 보입니다. 수정한 내용은 자동으로 저장됩니다.\n· 편집 창에서 사진을 누르면 이 캐릭터의 사진들이 나옵니다. 왕관을 누르면 보고 있는 사진이 대표 사진이 되고, 원래 대표 사진은 목록에 남습니다. 내보내기에서 사진들을 카드에 함께 담을 수 있습니다.\n· 편집 창의 사진 아래에서 로어북과 페르소나를 연결합니다. ‘더 보기’에서 카드를 교체하거나 복제·삭제합니다.\n· ···에서 파일이나 URL로 캐릭터를 불러오고 캐릭터·그룹을 만듭니다. ‘태그 관리’에서 태그 이름과 색을 바꾸거나 태그를 삭제합니다.\n· 카드를 길게 누르면 여러 캐릭터의 즐겨찾기와 태그를 바꾸거나 한꺼번에 복제·삭제할 수 있습니다.'],
     chatPhoto: ['채팅별 프로필 사진', '같은 캐릭터도 채팅마다 다른 사진을 쓸 수 있습니다.\n· 메시지 옆 캐릭터 사진을 누른 뒤 큰 사진 아래에서 ＋로 사진을 추가합니다. 캐릭터마다 최대 20장까지 등록할 수 있습니다.\n· 작은 사진을 누르면 이 채팅에 적용됩니다. 맨 앞 사진을 누르면 원래 사진으로 돌아갑니다.\n· 추가한 사진은 같은 캐릭터의 다른 채팅에서도 쓸 수 있습니다. 사진을 삭제하면 그 사진을 쓰던 채팅은 모두 원래 사진으로 돌아갑니다.\n· 그룹 채팅과 내 프로필 사진에는 적용되지 않습니다.'],
     sharedPrompts: ['프롬프트 스위치', '채팅 중에 프롬프트 항목을 바로 켜고 끕니다.\n· 버튼을 누르면 입력창 위에 목록이 열립니다. 버튼을 한 번 더 누르거나 목록 밖을 누르면 닫힙니다. 버튼 위치는 바로가기, 입력창, 마법봉 메뉴 중에서 고릅니다.\n· ‘공통’에 추가한 글은 어떤 프롬프트를 사용하든 함께 보냅니다. ＋로 직접 쓰거나 ‘가져오기’로 저장한 항목을 가져옵니다. 같은 글이 이미 켜져 있으면 ‘중복’으로 표시하고 한 번만 보냅니다.\n· 프롬프트 이름 옆의 ‘고르기’를 눌러 자주 바꾸는 항목을 등록합니다. 선택한 항목은 프롬프트별로 기억합니다.\n· 프롬프트 이름을 눌러 다른 프롬프트로 전환합니다. 저장하지 않은 변경 사항이 있으면 저장할지 묻습니다. ‘빠른 전환’을 켜 두면 저장한 조합도 적용할 수 있습니다.\n· 항목을 길게 누르면 공통 글을 수정·삭제하거나 현재 프롬프트의 항목을 스위치 목록에서 뺄 수 있습니다.\n· ‘묶기’를 누르고 항목을 고른 뒤 다시 ‘묶기’를 눌러 이름을 입력합니다. 묶음을 누르면 접히고, 길게 누르면 이름을 바꾸거나 묶음을 해제할 수 있습니다.'],
     noteSlots: ['작가 노트 저장·전환', '작가 노트를 여러 개 저장해 두고 바꿔 씁니다.\n· ‘새 슬롯’으로 현재 노트에 이름을 붙여 저장합니다. ‘저장’을 누르면 선택한 슬롯에 덮어씁니다.\n· 노트 위에서 슬롯을 고르면 내용과 위치, 깊이, 주기가 현재 채팅에 적용됩니다.\n· ‘다른 채팅에서 가져오기’를 눌러 같은 캐릭터의 노트를 확인하고 ‘이 노트 넣기’로 가져옵니다.\n· 기본 작가 노트 위의 버튼으로 현재 노트를 기본값으로 저장하거나 기본 노트를 가져옵니다.\n· 노트를 적용하거나 슬롯을 삭제한 직후 알림을 누르면 되돌릴 수 있습니다.'],
     runnerReplace: ['태번 헬퍼 코드 교체', '스크립트의 이름과 설정을 유지하고 코드만 바꿉니다.\n· 스크립트 옆 ···에서 내보내기 옆 교체 버튼을 누르고 .json 또는 .js 파일을 선택합니다.\n· 목록 순서, 켜짐 상태, 저장된 값도 유지됩니다. 교체 직후 알림을 누르면 되돌릴 수 있습니다.'],
     deleteButton: ['삭제', '메시지의 연필 옆에 삭제 버튼을 표시합니다.\n· 편집 화면을 열지 않고 메시지를 지울 수 있습니다. 실리태번의 삭제 확인 설정을 따릅니다.\n· 삭제 확인이 켜져 있고 마지막 답변이 여러 개라면, 지금 보고 있는 답변만 지울지 선택할 수 있습니다.'],
     footerSwipe: ['답변 넘기기 버튼', '마지막 답변 아래에 이전·다음 버튼이 생깁니다.\n· 기본 화살표 대신 ‹ 1/3 ›처럼 답변 번호와 버튼이 표시됩니다. 모양과 위치를 바꿀 수 있습니다.\n· 일반 채팅에서 마지막 답변까지 본 뒤 ›를 누르면 새 답변이 생성됩니다.\n· 아직 대화를 시작하지 않은 첫 인사말이나 숨긴 메시지는 마지막에서 처음으로 돌아갑니다.'],
+    messageTop: ['메시지 처음으로 버튼', '메시지 아래에 첫 줄로 올라가는 버튼이 생깁니다.\n· 긴 답변을 읽다가 처음으로 돌아갈 때 씁니다.\n· 모양을 ‘맞춤’으로 두면 답변 넘기기 버튼과 같은 모양이 됩니다. 따로 고를 수도 있습니다.'],
+    replyAlerts: ['답변 실패 알림', '답변을 받지 못하면 입력창 위 종 아이콘에 빨간 표시가 뜹니다.\n· 다른 앱을 보는 동안 답변이 실패해도 돌아와서 확인할 수 있습니다. 아이콘을 누르면 실패한 캐릭터와 채팅, 시각, 이유가 나옵니다. 줄을 누르면 오류 내용이 펼쳐집니다.\n· 답변을 받는 중에 브라우저가 페이지를 닫거나 새로고침한 경우도 알려 줍니다. 직접 멈춘 답변은 넣지 않습니다.\n· 알림은 이 기기에 저장됩니다. 보관할 개수를 넘으면 오래된 것부터 사라집니다.'],
     swipeList: ['답변 목록 보기', '답변 번호를 누르면 다른 답변도 한눈에 볼 수 있습니다.\n· 같은 메시지의 여러 답변을 스와이프라고 합니다. 카드마다 번호, 글자 수와 첫 부분이 보입니다. 보고 있는 답변에는 ‘현재 답변’이 표시됩니다.\n· 카드를 누르면 그 답변으로 바뀝니다. 오른쪽 위 버튼으로 전문을 읽을 수 있습니다.\n· 번역문을 보고 있다면 카드에도 번역문이 표시됩니다. 크게 보기에서 원문과 번역문을 전환합니다.\n· ‘여러 개 고르기’로 답변을 한꺼번에 삭제할 수 있습니다. 하나는 남겨야 합니다. 메시지 휴지통을 켜 두면 삭제한 답변도 보관됩니다.'],
     selectionTools: ['선택한 부분 수정·삭제', '메시지에서 원하는 부분만 골라 고치거나 지웁니다.\n· ‘수정’을 누르면 선택한 부분만 편집합니다. 번역문을 보고 있다면 번역문이 열립니다. 원문을 고치려면 ‘원문 전환’을 누르고 선택 범위를 확인하세요.\n· ‘삭제’를 누르면 선택한 부분만 지웁니다. 번역된 메시지라면 원문과 번역문 중 어디에서 지울지 고릅니다. 삭제 직후 알림을 누르면 되돌릴 수 있습니다.\n· 버튼은 화면 아래나 선택한 글 위·아래에 표시할 수 있습니다.'],
     emptyReplyDelete: ['빈 답변 자동 처리', '빈 답변을 지울지, 다시 생성할지 선택합니다.\n· 글과 추론 내용, 사진, 파일이 모두 없을 때만 빈 답변으로 봅니다. QR로 만든 답변에도 적용됩니다. 직접 생성을 중단한 경우에는 작동하지 않습니다.\n· ‘지우기만’을 선택하면 여러 답변 중 비어 있는 답변만 삭제합니다. 자동으로 지운 빈 답변은 휴지통에 남지 않습니다.\n· ‘다시 생성만’은 빈 답변을 남겨 두고 새 답변을 만듭니다. ‘지우고 다시 생성’은 빈 답변을 먼저 삭제합니다.\n· 다시 생성은 설정한 횟수만큼만 시도합니다. 최대 10번까지 설정할 수 있습니다.\n· 답변이 아예 생성되지 않아도 선택한 오류가 발생하면 다시 시도합니다. ‘요청 많음 (429)’ 오류는 5초 뒤에 다시 시도합니다.'],
@@ -124,12 +127,12 @@ const FEATURES = Object.freeze({
  */
 const CATEGORIES = Object.freeze([
     { title: '메시지', icon: 'fa-message', groups: [
-        ['답변 선택', ['footerSwipe', 'swipeList']],
+        ['메시지 아래', ['footerSwipe', 'messageTop', 'swipeList']],
         ['편집·표시', [
             { id: 'messageMenu', name: '메시지 메뉴 버튼', icon: 'fa-ellipsis', summary: '메시지를 편집하지 않고 바로 삭제하거나 다시 그립니다.', parts: [['deleteButton', '삭제', 'fa-trash-can'], ['redrawButton', '다시 그리기', 'fa-arrows-rotate']] },
             'selectionTools',
         ]],
-        ['자동 처리', ['emptyReplyDelete', 'keepStatusPanels']],
+        ['자동 처리', ['replyAlerts', 'emptyReplyDelete', 'keepStatusPanels']],
     ] },
     { title: '채팅', icon: 'fa-comments', groups: [
         ['☰ 옵션 메뉴', [
@@ -201,7 +204,7 @@ const ICONS = Object.freeze({
     sharedPrompts: 'stqa_icon_cards',
     noteSlots: 'fa-book',
     runnerReplace: 'fa-code',
-    footerSwipe: 'fa-left-right', selectionTools: 'fa-i-cursor', swipeList: 'fa-layer-group', emptyReplyDelete: 'fa-rotate', keepStatusPanels: 'fa-wand-magic-sparkles',
+    footerSwipe: 'fa-left-right', messageTop: 'fa-arrow-up', replyAlerts: 'fa-bell', selectionTools: 'fa-i-cursor', swipeList: 'fa-layer-group', emptyReplyDelete: 'fa-rotate', keepStatusPanels: 'fa-wand-magic-sparkles',
     messageTrash: 'fa-trash-arrow-up', chatPicker: 'fa-list', welcomeRecent: 'fa-house', charListTools: 'fa-star', hdAvatars: 'fa-image',
     personaTools: 'fa-id-card', qrBar: 'fa-keyboard', qrHistory: 'fa-clock', qrKeep: 'fa-bookmark', qrSwipe: 'fa-repeat', hideInputPlaceholder: 'fa-i-cursor',
     floatingPanel: 'fa-bolt', rangeStepButtons: 'fa-arrows-up-down', presetFolders: 'fa-folder', presetReplace: 'fa-file-arrow-up', layoutManager: 'fa-sliders', extensionLinks: 'fa-link', regexFolders: 'fa-folder-tree',
@@ -224,6 +227,8 @@ const TERMS = Object.freeze({
     personaTools: '고정 페르소나 메모·연결 캐릭터·폴더',
     floatingPanel: '위로 아래로 맨위 맨아래 이동 숨기기 해제 포함 범위 삭제 지우기',
     footerSwipe: '스와이프 화살표',
+    messageTop: '메시지 처음으로 가기 맨 위 첫 줄',
+    replyAlerts: '답변 받기 실패 오류 백그라운드 알림함',
     deleteButton: '삭제 버튼 꺼내 두기',
     selectionTools: '드래그해서 수정·삭제',
     emptyReplyDelete: '빈 답변 자동 삭제·재생성',
@@ -278,7 +283,7 @@ const APPLIERS = [
     applyCharacterHome, applyChatPhoto, applyWritingSlots, applyPromptSwitch, applyRunnerReplace,
     applyToggleSets, applyPromptCopy, applyRangeDelete, applyNameSettings, applyCharListTools, applyChatExport,
     applyChatName, applyChatReplace, applyChatSearch, applyChatSort, applyChatManage, applyMessageTrash, applySwipeList,
-    applyBackupView, applyEntryTranslate, applyExtensionLinks, applyWorldPicker, applyPersonaTools, applyKoFill,
+    applyReplyAlerts, applyBackupView, applyEntryTranslate, applyExtensionLinks, applyWorldPicker, applyPersonaTools, applyKoFill,
 ];
 
 /** Every feature made to follow its setting (one failing doesn't stop the others). */
@@ -301,6 +306,8 @@ const WHERE = Object.freeze({
     runnerReplace: '태번 헬퍼 → 스크립트 → ···',
     deleteButton: '메시지 연필 옆',
     footerSwipe: '마지막 답변 아래',
+    messageTop: '메시지 아래',
+    replyAlerts: '입력창 위 종 아이콘',
     swipeList: '답변 번호',
     selectionTools: '메시지에서 글 선택',
     emptyReplyDelete: '자동',
@@ -738,8 +745,8 @@ function iconSetPicker(settings) {
     return root;
 }
 
-/** The looks of ‹ 1/3 ›, folded into one line showing the one chosen. */
-function lookPicker(settings, onPick) {
+/** Looks of a button (`looks`, `sample` of one), folded into one line showing the one chosen (`now`). */
+function lookPicker({ looks, sample, now, pick }) {
     const root = document.createElement('div');
     root.className = 'stqa_icon_picker stqa_look_picker';
     root.innerHTML = `
@@ -747,35 +754,41 @@ function lookPicker(settings, onPick) {
         <div class="stqa_icon_body" hidden><div class="stqa_icon_sets" role="radiogroup"></div></div>`;
     const line = root.querySelector('.stqa_icon_line');
     const body = root.querySelector('.stqa_icon_body');
-    const tiles = FOOTER_LOOKS.map(({ value, label }) => {
+    const tiles = looks.map(({ value, label }) => {
         const tile = document.createElement('div');
         tile.className = 'stqa_icon_set interactable';
         tile.tabIndex = 0;
         tile.setAttribute('role', 'radio');
-        const sample = document.createElement('div');
-        sample.append(footerSample(value));
+        const shown = document.createElement('div');
+        shown.append(sample(value));
         const name = document.createElement('span');
         name.textContent = label;
-        tile.append(sample, name);
+        tile.append(shown, name);
         tile.addEventListener('click', () => {
-            settings.footerSwipeLook = value;
+            pick(value);
             draw();
-            onPick();
         });
         return tile;
     });
     root.querySelector('.stqa_icon_sets').append(...tiles);
     const draw = () => {
-        const look = footerLook();
-        line.querySelector('b').textContent = FOOTER_LOOKS.find(({ value }) => value === look).label;
-        line.querySelector('div').replaceChildren(footerSample(look));
-        tiles.forEach((tile, index) => tile.setAttribute('aria-checked', String(FOOTER_LOOKS[index].value === look)));
+        const look = now();
+        line.querySelector('b').textContent = looks.find(({ value }) => value === look).label;
+        line.querySelector('div').replaceChildren(sample(look));
+        tiles.forEach((tile, index) => tile.setAttribute('aria-checked', String(looks[index].value === look)));
     };
+    // (Samples that go with another button's look: drawn anew as they are opened)
+    const redraw = () => tiles.forEach((tile, index) => tile.firstElementChild.replaceChildren(sample(looks[index].value)));
     line.addEventListener('click', () => {
         body.hidden = !body.hidden;
         line.setAttribute('aria-expanded', String(!body.hidden));
+        redraw();
     });
     draw();
+    root.addEventListener('stqa-look', () => {
+        draw();
+        redraw();
+    });
     return root;
 }
 
@@ -793,6 +806,7 @@ function extrasFor(key) {
         const apply = () => {
             saveSettings();
             applyMessageToolSettings();
+            applyReplyAlerts();
         };
         const place = createInlineSelect({ options: FOOTER_POSITIONS, value: settings.footerSwipePos, onChange: (value) => {
             settings.footerSwipePos = value;
@@ -800,11 +814,40 @@ function extrasFor(key) {
         } });
         // (양끝 takes the whole line: nowhere else to put it)
         const showPlace = () => (place.hidden = footerLook() === 'wide');
-        extra.append(lookPicker(settings, () => {
+        extra.append(lookPicker({ looks: FOOTER_LOOKS, sample: footerSample, now: footerLook, pick: (value) => {
+            settings.footerSwipeLook = value;
             showPlace();
             apply();
-        }), place);
+            // (The button beside it may go with this look)
+            document.querySelectorAll('.stqa_look_picker').forEach(one => one.dispatchEvent(new CustomEvent('stqa-look')));
+        } }), place);
         showPlace();
+    } else if (key === 'messageTop') {
+        const apply = () => {
+            saveSettings();
+            applyMessageToolSettings();
+            applyReplyAlerts();
+        };
+        extra.append(lookPicker({ looks: TOP_LOOKS, sample: topSample, now: topLook, pick: (value) => {
+            settings.messageTopLook = value;
+            apply();
+        } }), createInlineSelect({ options: FOOTER_POSITIONS, value: settings.messageTopPos, onChange: (value) => {
+            settings.messageTopPos = value;
+            apply();
+        } }));
+    } else if (key === 'replyAlerts') {
+        const apply = () => {
+            saveSettings();
+            applyReplyAlerts();
+        };
+        select(ALERT_COUNTS.map(count => ({ value: String(count), label: `최대 ${count}개 보관` })), String(settings.replyAlertMax), (value) => {
+            settings.replyAlertMax = Number(value);
+            apply();
+        });
+        select(ALERT_SIDES, settings.replyAlertSide, (value) => {
+            settings.replyAlertSide = value;
+            apply();
+        });
     } else if (key === 'hideInputPlaceholder') {
         const text = document.createElement('input');
         text.type = 'text';
@@ -1408,6 +1451,7 @@ function start(name, init) {
     start('initChatSort', initChatSort);
     start('initChatManage', initChatManage);
     start('initMessageTrash', initMessageTrash);
+    start('initReplyAlerts', initReplyAlerts);
     start('initEmptyReply', initEmptyReply);
     start('initPromptCopy', initPromptCopy);
     start('initSwipeList', initSwipeList);

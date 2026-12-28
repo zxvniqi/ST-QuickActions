@@ -65,6 +65,9 @@ let emptyRun = { count: 0, at: 0 };
 // (An API that times out may take over a minute to come back empty)
 const EMPTY_RUN_MS = 5 * 60000;
 
+/** Whether the reply being written is one asked for again here. */
+export const isRetry = () => (watch?.attempt ?? 0) > 0;
+
 function onStarted(type, _params, dryRun) {
     type ||= 'normal';
     if (dryRun || !WATCHED.includes(type)) {

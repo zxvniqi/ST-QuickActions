@@ -106,6 +106,14 @@ const defaultSettings = Object.freeze({
     statusRealName: true,
     // Buttons on messages
     footerSwipe: true,
+    // ↑ under each message, to its first line; its look one of TOP_LOOKS
+    messageTop: false,
+    messageTopLook: 'same',
+    messageTopPos: 'left',
+    // Failed replies listed behind an icon over the input bar: how many are kept, at which edge
+    replyAlerts: true,
+    replyAlertMax: 20,
+    replyAlertSide: 'auto',
     // Tapping a swipe number lists the message's swipes
     swipeList: true,
     // left | center | right

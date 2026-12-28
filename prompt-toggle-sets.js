@@ -100,6 +100,30 @@ function isCurrent(set, order) {
     return order.some(entry => entry.identifier in set.states) && order.every(entry => stateIn(set, entry) === entry.enabled);
 }
 
+let countLater = 0;
+const COUNT_AFTER_MS = 600;
+
+/**
+ * Items switched, shown in ST's own prompt list at once. ST draws that list only after working
+ * the whole prompt out (to count its tokens), which with a long chat takes seconds: that is done
+ * once, a moment after the last switch.
+ */
+export function showSwitched(pm) {
+    const { prefix = '' } = pm.configuration ?? {};
+    const on = new Map(promptOrder().map(entry => [entry.identifier, entry.enabled]));
+    for (const row of document.querySelectorAll(`#${CSS.escape(prefix)}prompt_manager_list li[data-pm-identifier]`)) {
+        const enabled = on.get(row.dataset.pmIdentifier);
+        const toggle = row.querySelector('.prompt-manager-toggle-action');
+        if (enabled !== undefined && toggle) {
+            toggle.classList.toggle('fa-toggle-on', enabled);
+            toggle.classList.toggle('fa-toggle-off', !enabled);
+            row.classList.toggle(`${prefix}prompt_manager_prompt_disabled`, !enabled);
+        }
+    }
+    clearTimeout(countLater);
+    countLater = setTimeout(() => pm.render(), COUNT_AFTER_MS);
+}
+
 async function applySet(set, quiet = false) {
     const pm = manager();
     const counts = pm.tokenHandler?.getCounts?.();
@@ -118,8 +142,8 @@ async function applySet(set, quiet = false) {
         quiet || toastr.info(`이미 '${set.name}' 상태입니다.`, TITLE);
         return false;
     }
-    // The same as switching them by hand: one redraw, saved alongside
-    pm.render();
+    showSwitched(pm);
+    drawBar();
     // (Saved as ST saves a switch flipped by hand: a moment later, not waited for)
     Promise.resolve(pm.saveServiceSettings()).catch(() => {});
     quiet || toastr.success(`‘${set.name}’ 조합을 적용했습니다.`, TITLE);

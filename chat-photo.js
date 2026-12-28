@@ -13,12 +13,12 @@ const KEY = 'stqa_chat_photos';
 const OLD_KEY = 'stqa_chat_photo';
 // In the card's extension data: [picture, …]
 const CARD_KEY = 'stqa_photos';
-const MAX_SLOTS = 20;
+export const MAX_SLOTS = 20;
 const MAX_SIDE = 768;
 const BAR_CLASS = 'stqa_photo_bar';
 const ctx = () => SillyTavern.getContext();
 const valid = () => !atStartScreen() && !ctx().groupId && ctx().characterId != null && Boolean(ctx().getCurrentChatId());
-const isPicture = value => typeof value === 'string'
+export const isPicture = value => typeof value === 'string'
     && (/^data:image\/(webp|png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(value) || /^\/?user\/files\/[\w.-]+$/.test(value));
 
 let dispose = null;
@@ -50,20 +50,20 @@ function shareOld(metadata) {
     ctx().saveMetadataDebounced?.();
 }
 
-/** The file made small (no side over 768) and put on the server; kept in the chat itself if the server won't take it. */
-async function pictureFrom(file) {
+/** The file made small (no side over `side`) and put on the server; kept in the chat itself if the server won't take it. */
+export async function pictureFrom(file, side = MAX_SIDE, quality = 0.86) {
     if (!/^image\/(jpeg|webp|png|gif)$/.test(file.type) || file.size > 20 * 1024 * 1024) {
         throw new Error('Not a picture');
     }
     const image = await createImageBitmap(file);
     let data;
     try {
-        const factor = Math.min(1, MAX_SIDE / Math.max(image.width, image.height));
+        const factor = Math.min(1, side / Math.max(image.width, image.height));
         const canvas = document.createElement('canvas');
         canvas.width = Math.max(1, Math.round(image.width * factor));
         canvas.height = Math.max(1, Math.round(image.height * factor));
         canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
-        data = canvas.toDataURL('image/webp', 0.86);
+        data = canvas.toDataURL('image/webp', quality);
     } finally {
         image.close();
     }
@@ -87,7 +87,7 @@ async function pictureFrom(file) {
     return data;
 }
 
-const cssUrl = picture => `url("${picture.startsWith('data:') || picture.startsWith('/') ? picture : `/${picture}`}")`;
+export const cssUrl = picture => `url("${picture.startsWith('data:') || picture.startsWith('/') ? picture : `/${picture}`}")`;
 
 export function applyChatPhoto() {
     if (dispose && isOn('chatPhoto')) {
@@ -184,6 +184,7 @@ export function applyChatPhoto() {
             button.className = 'stqa_photo_slot';
             button.title = index < 0 ? '기본 프로필 사진으로 돌아가기' : `사진 ${index + 1}`;
             button.setAttribute('aria-pressed', String(state.on === index));
+            button.classList.toggle('stqa_photo_main', index < 0);
             button.style.backgroundImage = index < 0 ? `url("${picture}")` : cssUrl(picture);
             button.onclick = () => state.on !== index && change(index < 0 ? '' : picture);
             return button;

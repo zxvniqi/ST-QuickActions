@@ -93,7 +93,10 @@ export function addKeeper(input, tools = null) {
 
     /** A kept text into the box: in place of what is being typed (after a comma, of that part only). */
     const put = (text) => {
-        const before = typed && !has(text, written()) ? input.value.match(/^[\s\S]*(?:,\s*|\n)/)?.[0] ?? '' : '';
+        // (Nothing kept is like what was written: that stays, the text goes after it)
+        const alone = typed && written() && !found().length && lastPart(input.value);
+        const before = alone ? `${input.value.trimEnd()}, `
+            : typed && !has(text, written()) ? input.value.match(/^[\s\S]*(?:,\s*|\n)/)?.[0] ?? '' : '';
         input.value = before + text;
         input.dispatchEvent(new Event('input', { bubbles: true }));
         typed = false;
@@ -152,7 +155,8 @@ export function addKeeper(input, tools = null) {
     };
 
     const drawLine = () => {
-        const seeking = typed && written();
+        // (Nothing found: all of them, as with nothing written)
+        const seeking = typed && written() && found().length > 0;
         if (moving) {
             chooseFolder((folder) => {
                 moving.folder = folder;

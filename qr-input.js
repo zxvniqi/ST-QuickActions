@@ -10,6 +10,7 @@ import { isGenerating, syncShownSwipe } from './util.js';
 import { withoutTrash } from './message-trash.js';
 import { showFooterCount } from './message-tools.js';
 import { addKeeper } from './qr-keep.js';
+import { noteFailure } from './reply-alerts.js';
 import { hasNothing, retryLimit, deletesEmpty, tellEmpty } from './empty-reply.js';
 // Whole modules, not names: one ST renames leaves the rest of this extension loading
 import * as script from '../../../../script.js';
@@ -573,7 +574,7 @@ async function afterRun(started, chatId, finished, attempt) {
         if (deletesEmpty() && !await takeBack(gone, told)) {
             return false;
         }
-        tellEmpty('QR을 다시 실행', again ? attempt + 1 : 0, attempt);
+        tellEmpty('QR을 다시 실행', again ? attempt + 1 : 0, attempt); again || noteFailure('QR 답변이 비어 있음');
         return again;
     }
     // (Stopped by the user: 별지 names nothing after that either; others' messages maybe among
@@ -880,7 +881,7 @@ async function regenerateQrMessage(messageId) {
                 break;
             }
             const again = attempt < limit;
-            tellEmpty('QR을 다시 실행', again ? attempt + 1 : 0, attempt);
+            tellEmpty('QR을 다시 실행', again ? attempt + 1 : 0, attempt); again || noteFailure('QR 답변이 비어 있음');
             if (!deletesEmpty()) {
                 // Only generating again: the empty answer stays as a version of its own
                 fillLast(message, candidate, mark);

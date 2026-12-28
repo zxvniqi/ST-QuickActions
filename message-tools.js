@@ -1,6 +1,7 @@
 // Buttons on each message:
 //  - under the newest reply (left, middle or right, as set): previous / next reply (the swipe arrows as
 //    plain buttons; "next" on the last version generates a new one)
+//  - under every message: to its first line, in a look that goes with the one above
 //  - in the message menu: "draw it again" (regex screens that came out as code)
 // ST clones #message_template for every new message, so patching the template covers all
 // future messages; already-rendered messages are patched once. Which buttons show is set by
@@ -27,11 +28,25 @@ export const FOOTER_LOOKS = Object.freeze([
     { value: 'wide', label: '양끝' },
     { value: 'word', label: '한글' },
 ]);
+/** How the button to a message's first line looks. 맞춤: as ‹ 1/3 › does. */
+export const TOP_LOOKS = Object.freeze([
+    { value: 'same', label: '맞춤' },
+    { value: 'box', label: '기본' },
+    { value: 'bare', label: '화살표만' },
+    { value: 'pill', label: '알약' },
+    { value: 'round', label: '동그라미' },
+    { value: 'bar', label: '막대' },
+    { value: 'page', label: '긴 줄' },
+    { value: 'word', label: '한글' },
+]);
+// The looks of ‹ 1/3 › that have none of that name here, and what goes with them
+const TOP_BESIDE = Object.freeze({ dots: 'bare', wide: 'bare' });
 // Dots shown at most: with more versions, those around the one shown
 const DOTS = 7;
 
 const FOOTER_CLASS = 'stqa_mes_footer';
 const REDRAW_CLASS = 'stqa_mes_redraw';
+const TOP_CLASS = 'stqa_mes_top';
 const FOOTER_BUTTONS = Object.freeze([
     { action: 'prev', icon: 'fa-chevron-left', title: '이전 답변', word: '이전' },
     { action: 'count', title: '답변 번호' },
@@ -42,6 +57,41 @@ const FOOTER_BUTTONS = Object.freeze([
 export function footerLook() {
     const { footerSwipeLook } = getSettings();
     return FOOTER_LOOKS.some(look => look.value === footerSwipeLook) ? footerSwipeLook : 'box';
+}
+
+/** The look the button to the first line is chosen to have ('same': goes with ‹ 1/3 ›). */
+export function topLook() {
+    const { messageTopLook } = getSettings();
+    return TOP_LOOKS.some(look => look.value === messageTopLook) ? messageTopLook : 'same';
+}
+
+/** The look it is drawn in. */
+function drawnTopLook(look = topLook()) {
+    const beside = footerLook();
+    return look === 'same' ? TOP_BESIDE[beside] ?? beside : look;
+}
+
+function setTopLook(button, look) {
+    TOP_LOOKS.forEach(({ value }) => button.classList.toggle(`stqa_top_${value}`, value === look));
+}
+
+function buildTop(look) {
+    const button = document.createElement('div');
+    button.className = `${TOP_CLASS} fa-solid fa-chevron-up`;
+    button.dataset.stqaAction = 'top';
+    button.title = '이 메시지 처음으로';
+    button.innerHTML = '<span>처음으로</span>';
+    setTopLook(button, look);
+    return button;
+}
+
+/** A sample of a look, for the settings window. */
+export const topSample = look => buildTop(drawnTopLook(look));
+
+/** The chat (not the page) scrolled so the message's first line is at its upper edge. */
+function toFirstLine(message) {
+    const chat = document.getElementById('chat');
+    chat.scrollBy({ top: message.getBoundingClientRect().top - chat.getBoundingClientRect().top, behavior: 'smooth' });
 }
 
 function setLook(swipes, look) {
@@ -114,7 +164,7 @@ function injectFooter(block) {
     }
     const footer = document.createElement('div');
     footer.className = FOOTER_CLASS;
-    footer.append(buildSwipes(footerLook()));
+    footer.append(buildTop(drawnTopLook()), buildSwipes(footerLook()));
     block.append(footer);
 }
 
@@ -226,6 +276,10 @@ function onChatClick(event) {
             redraw(message).catch(error => console.error(`[${MODULE}] Redraw failed`, error));
             return;
         }
+        if (action === 'top') {
+            toFirstLine(message);
+            return;
+        }
         if (action === 'prev' || action === 'next') {
             // (Nothing happens, as with ST's own arrows on messages it doesn't swipe)
             if (action === 'next' && !canMakeNew(message)) {
@@ -250,6 +304,14 @@ export function applyMessageToolSettings() {
     for (const { value } of FOOTER_POSITIONS) {
         document.body.classList.toggle(`stqa_swipe_at_${value}`, value === settings.footerSwipePos);
     }
+    document.body.classList.toggle('stqa_message_top_on', isOn('messageTop'));
+    const topDrawn = drawnTopLook();
+    document.querySelectorAll(`#message_template .${TOP_CLASS}, #chat .${TOP_CLASS}`).forEach(button => setTopLook(button, topDrawn));
+    for (const { value } of FOOTER_POSITIONS) {
+        document.body.classList.toggle(`stqa_top_at_${value}`, value === settings.messageTopPos);
+    }
+    // (Those two take the whole line: the button stands at an end of it)
+    document.body.classList.toggle('stqa_swipe_full', ['page', 'wide'].includes(look));
     document.body.classList.toggle('stqa_redraw_on', isOn('redrawButton'));
     updateCount();
 }

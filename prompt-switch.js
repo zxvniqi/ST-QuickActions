@@ -10,7 +10,7 @@
 import { MODULE, getSettings, isOn } from './settings.js';
 import { dressIcon } from './shortcut-icons.js';
 import { isGenerating } from './util.js';
-import { quickSwitches } from './prompt-toggle-sets.js';
+import { quickSwitches, showSwitched } from './prompt-toggle-sets.js';
 
 const ctx = () => SillyTavern.getContext();
 const TITLE = '편의성 모음';
@@ -186,7 +186,7 @@ function changed() {
     draw();
 }
 
-/** An item of the prompt in use switched, as in the prompt manager (one redraw, saved alongside). */
+/** An item of the prompt in use switched, as in the prompt manager (saved alongside). */
 async function switchPresetItem(item) {
     const pm = manager();
     item.entry.enabled = !item.entry.enabled;
@@ -194,7 +194,7 @@ async function switchPresetItem(item) {
     if (counts) {
         counts[item.id] = null;
     }
-    pm.render();
+    showSwitched(pm);
     await pm.saveServiceSettings();
 }
 
