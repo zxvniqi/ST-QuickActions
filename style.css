@@ -10538,3 +10538,47 @@ body.stqa_message_top_on.stqa_swipe_full.stqa_top_at_center .stqa_mes_footer > .
 .stqa_alert_pick .stqa_icon_cell[aria-pressed="true"] {
     background: color-mix(in srgb, currentColor 16%, transparent);
 }
+
+/* The bell's size and icon, and the bell itself beside them, as large as it is on the screen */
+.stqa_alert_look_row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+}
+
+.stqa_alert_look_row > div:first-child {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.stqa_alert_look_row .stqa_alert_size {
+    flex: 1 0 100%;
+}
+
+.stqa_alert_look_row .stqa_panel_button {
+    margin: 0;
+}
+
+.stqa_alert_preview {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 92px;
+    height: 92px;
+    border-radius: 12px;
+    color: var(--SmartThemeBodyColor);
+    background: var(--SmartThemeBlurTintColor);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--SmartThemeBodyColor) 14%, transparent);
+}
+
+.stqa_alert_preview > .stqa_alerts_icon {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: calc(var(--stqa-alert, 23px) + 19px);
+    height: calc(var(--stqa-alert, 23px) + 19px);
+}

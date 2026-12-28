@@ -8,7 +8,7 @@ import { initLayoutManager, applyLayoutSettings } from './layout-manager.js';
 import { openLayoutEditor } from './layout-editor.js';
 import { createInlineSelect } from './inline-select.js';
 import { FOOTER_LOOKS, FOOTER_POSITIONS, TOP_LOOKS, footerLook, footerSample, topLook, topSample, initMessageTools, applyMessageToolSettings } from './message-tools.js';
-import { pickAlertIcon } from './alert-icon.js';
+import { drawAlertIcon, pickAlertIcon } from './alert-icon.js';
 import { initCharacterPictures } from './character-pictures.js';
 import { ALERT_COUNTS, ALERT_SIZES, applyReplyAlerts, initReplyAlerts } from './reply-alerts.js';
 import { FLOATING_LAYOUTS, orderedFloatingButtons, initFloatingPanel, applyFloatingSettings, pickMenuItems } from './floating-panel.js';
@@ -846,6 +846,19 @@ function extrasFor(key) {
             settings.replyAlertMax = Number(value);
             apply();
         });
+        // The size and the icon, with it beside them as it is on the screen (in the page's colours)
+        const look = document.createElement('div');
+        look.className = 'stqa_alert_look_row';
+        look.innerHTML = '<div></div><div class="stqa_alert_preview" title="미리보기"><div class="stqa_alerts_icon stqa_alerts_new"><b>!</b></div></div>';
+        const sample = look.querySelector('.stqa_alerts_icon');
+        const showSample = () => {
+            sample.parentElement.style.setProperty('--stqa-alert', `${settings.replyAlertSize}px`);
+            drawAlertIcon(sample, settings.replyAlertIcon);
+        };
+        const changed = () => {
+            apply();
+            showSample();
+        };
         const size = document.createElement('label');
         size.className = 'stqa_alert_size';
         size.innerHTML = '<span>아이콘 크기</span><input type="range">';
@@ -853,16 +866,18 @@ function extrasFor(key) {
         Object.assign(slider, { min: ALERT_SIZES.min, max: ALERT_SIZES.max, step: 1, value: settings.replyAlertSize });
         slider.addEventListener('input', () => {
             settings.replyAlertSize = Number(slider.value);
-            apply();
+            changed();
         });
-        extra.append(size, panelButton('fa-icons', '아이콘 바꾸기', () => pickAlertIcon(apply)));
+        look.firstElementChild.append(size, panelButton('fa-icons', '아이콘 바꾸기', () => pickAlertIcon(changed)));
+        extra.append(look);
+        showSample();
         if (settings.replyAlertSpot) {
             const back = panelButton('fa-rotate-left', '원래 자리로', () => {
                 settings.replyAlertSpot = null;
                 apply();
                 back.remove();
             });
-            extra.append(back);
+            look.firstElementChild.append(back);
         }
     } else if (key === 'hideInputPlaceholder') {
         const text = document.createElement('input');
