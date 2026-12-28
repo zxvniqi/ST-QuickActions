@@ -22,7 +22,7 @@ const LINK_PLACES = Object.freeze([
 ]);
 
 /** Icons to pick from (Font Awesome solid, which ST has built in). */
-const LINK_ICONS = Object.freeze([
+export const LINK_ICONS = Object.freeze([
     'fa-code', 'fa-terminal', 'fa-scroll', 'fa-file-lines', 'fa-book', 'fa-book-bookmark', 'fa-bookmark', 'fa-folder',
     'fa-wand-magic-sparkles', 'fa-brain', 'fa-robot', 'fa-language', 'fa-comments', 'fa-message', 'fa-feather', 'fa-pen',
     'fa-image', 'fa-images', 'fa-camera', 'fa-film', 'fa-palette', 'fa-masks-theater', 'fa-music', 'fa-volume-high',

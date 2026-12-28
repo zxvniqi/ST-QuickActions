@@ -157,6 +157,13 @@ export function addKeeper(input, tools = null) {
             button('stqa_qk_new', () => askFolder(then), { text: '새 폴더', icon: 'fa-solid fa-plus' }));
     };
 
+    /** Texts are picked from now on (`into`: for that folder). */
+    const pick = (into) => {
+        moving = null;
+        picking = { set: new Set(), into };
+        draw();
+    };
+
     /** The picked texts put in a folder; more can be picked right after. */
     const movePicked = (folder) => {
         if (!picking.set.size) {
@@ -254,10 +261,7 @@ export function addKeeper(input, tools = null) {
                     saveSettings();
                     draw();
                 }
-            }, { icon: 'fa-solid fa-trash-can', title: '고른 글 삭제' }), button('stqa_qk_icon', () => {
-            picking = null;
-            draw();
-        }, { icon: 'fa-solid fa-xmark', title: '고르기 끝' }));
+            }, { icon: 'fa-solid fa-trash-can', title: '고른 글 삭제' }));
         row.children[1].classList.toggle('stqa_qk_off', !set.size);
         const list = document.createElement('div');
         list.className = 'stqa_qk_list';
@@ -307,7 +311,9 @@ export function addKeeper(input, tools = null) {
                 edit.querySelectorAll('.stqa_qk_of').forEach(of => (of.textContent = value));
                 saveSettings();
             });
-            head.append(name, button('stqa_qk_icon', async () => {
+            const bring = button('stqa_qk_icon', () => pick(open), { icon: 'fa-solid fa-folder-plus', title: '보관한 글 넣기' });
+            bring.hidden = !items.some(item => item.folder !== open);
+            head.append(name, bring, button('stqa_qk_icon', async () => {
                 if (!await sure('폴더 삭제', `‘${open}’ 폴더를 삭제할까요? 보관한 글은 ‘폴더 없음’으로 옮겨집니다.`)) {
                     return;
                 }
@@ -346,17 +352,6 @@ export function addKeeper(input, tools = null) {
         }, { icon: 'fa-solid fa-plus', title: '보관함에 추가' }));
         edit.append(row);
         fit(text);
-        // Many at once: into the folder shown, or out of the list shown into any
-        const deeds = document.createElement('div');
-        deeds.className = 'stqa_qk_deeds';
-        const pick = (into) => {
-            moving = null;
-            picking = { set: new Set(), into };
-            draw();
-        };
-        open && items.some(item => item.folder !== open) && deeds.append(button('', () => pick(open), { text: '보관한 글 넣기', icon: 'fa-solid fa-folder-plus' }));
-        items.some(item => !open || item.folder === open) && deeds.append(button('', () => pick(''), { text: '여러 개 고르기', icon: 'fa-solid fa-list-check' }));
-        deeds.children.length && edit.append(deeds);
         const list = document.createElement('div');
         list.className = 'stqa_qk_list';
         list.append(...items.filter(item => !open || item.folder === open).map((item) => {
@@ -420,6 +415,8 @@ export function addKeeper(input, tools = null) {
             button('stqa_qk_icon stqa_qk_done stqa_active', () => {}, { icon: 'fa-solid fa-check', title: '편집 완료' }));
             return row;
         }));
+        // (A folder with nothing in it yet: what can be put there is offered in its place)
+        list.children.length || !open || !items.length || list.append(button('stqa_qk_bring', () => pick(open), { text: '보관한 글 넣기', icon: 'fa-solid fa-folder-plus' }));
         edit.append(list);
     };
 
@@ -456,7 +453,16 @@ export function addKeeper(input, tools = null) {
         draw();
     }, { icon: 'fa-solid fa-pen', title: '보관한 글 정리' });
     tools ? tools.append(keepButton) : bar.append(keepButton);
-    bar.append(editButton);
+    // Beside ✓ while editing: several at once, and out of that again
+    const pickButton = button('stqa_qk_icon', () => {
+        if (picking) {
+            picking = null;
+            draw();
+        } else {
+            pick('');
+        }
+    }, { icon: 'fa-solid fa-list-check', title: '여러 개 고르기' });
+    bar.append(pickButton, editButton);
 
     const draw = () => {
         const at = edit.querySelector('.stqa_qk_list')?.scrollTop ?? 0;
@@ -467,6 +473,8 @@ export function addKeeper(input, tools = null) {
         keepButton.classList.toggle('stqa_qk_off', !text);
         keepButton.classList.toggle('stqa_active', kept);
         keepButton.firstElementChild.className = `${kept ? 'fa-solid' : 'fa-regular'} fa-bookmark`;
+        pickButton.hidden = mode !== 'edit' || (!picking && !items.some(item => !open || item.folder === open));
+        pickButton.classList.toggle('stqa_active', Boolean(picking));
         editButton.classList.toggle('stqa_active', mode === 'edit');
         editButton.firstElementChild.className = `fa-solid ${mode === 'edit' ? 'fa-check' : 'fa-pen'}`;
         drawLine();

@@ -6,6 +6,7 @@
 import { MODULE, getSettings, isOn } from './settings.js';
 import { hasNothing, isRetry } from './empty-reply.js';
 import { picture } from './icons.js';
+import { drawAlertIcon } from './alert-icon.js';
 
 const KEY = 'stqa_reply_alerts';
 const WAITING_KEY = 'stqa_reply_waiting';
@@ -19,11 +20,13 @@ const NOTICE_READ_MS = 60;
 const WATCHED = Object.freeze(['normal', 'regenerate', 'swipe', 'continue']);
 const GENERATE = /\/api\/(backends\/[^/]+\/generate|novelai\/generate|horde\/generate)/;
 export const ALERT_COUNTS = Object.freeze([5, 10, 20, 30, 50]);
-export const ALERT_SIDES = Object.freeze([
-    { value: 'auto', label: '위치: 자동' },
-    { value: 'left', label: '위치: 왼쪽' },
-    { value: 'right', label: '위치: 오른쪽' },
-]);
+export const ALERT_SIZES = Object.freeze({ min: 16, max: 72, usual: 23 });
+// Held this long, the icon can be moved; a finger moving more before that is no hold
+const HOLD_MS = 400;
+const TOLERANCE = 8;
+// (About the icon, for a finger)
+const AROUND = 19;
+const EDGE = 2;
 
 const most = () => (ALERT_COUNTS.includes(Number(getSettings().replyAlertMax)) ? Number(getSettings().replyAlertMax) : 20);
 
@@ -350,17 +353,106 @@ function drawList(state) {
     return box;
 }
 
-/** Which edge the icon stands at (the one the buttons under the last reply leave free, unless chosen), and whether they are to make room there. */
-function side() {
-    const { replyAlertSide, footerSwipePos, footerSwipeLook, messageTopPos } = getSettings();
-    const swipes = isOn('footerSwipe');
-    // (Those two looks take the whole line)
-    const whole = swipes && ['page', 'wide'].includes(footerSwipeLook);
-    const taken = edge => whole || (swipes && footerSwipePos === edge) || (isOn('messageTop') && messageTopPos === edge);
-    const at = replyAlertSide === 'left' || replyAlertSide === 'right' ? replyAlertSide : taken('right') && !taken('left') ? 'left' : 'right';
-    // (Both in the middle, side by side: they reach far to each side)
-    const middle = swipes && isOn('messageTop') && footerSwipePos === 'center' && messageTopPos === 'center';
-    return { at, room: taken(at) || middle };
+const iconSize = () => {
+    const size = Number(getSettings().replyAlertSize);
+    return size >= ALERT_SIZES.min && size <= ALERT_SIZES.max ? size : ALERT_SIZES.usual;
+};
+
+/** How far its middle may be from the bar's upper left corner, for all of it to stay on the screen. */
+function within(x, up, size) {
+    const bar = root().getBoundingClientRect();
+    const roof = Math.max(0, document.getElementById('top-bar')?.getBoundingClientRect().bottom ?? 0);
+    const half = size / 2 + EDGE;
+    return {
+        x: Math.max(half - bar.left, Math.min(x, window.innerWidth - half - bar.left)),
+        up: Math.max(bar.top - window.innerHeight + half, Math.min(up, bar.top - roof - half)),
+    };
+}
+
+/** The icon where it was moved to (else over the bar's right end), and its list beside it, where there is more room. */
+function settlePlace(at = null) {
+    const place = root();
+    const width = place?.clientWidth;
+    if (!width) {
+        return;
+    }
+    const size = iconSize() + AROUND;
+    const spot = getSettings().replyAlertSpot;
+    const wanted = at ?? (spot ? { x: spot.x * width, up: spot.up } : { x: width - 4 - size / 2, up: 3 + size / 2 });
+    const { x, up } = within(wanted.x, wanted.up, size);
+    place.style.setProperty('--stqa-alert', `${iconSize()}px`);
+    const button = place.querySelector('.stqa_alerts_icon');
+    button.style.left = `${x - size / 2}px`;
+    button.style.bottom = `${up - size / 2}px`;
+    const list = place.querySelector('.stqa_alerts_list');
+    if (list) {
+        const bar = place.getBoundingClientRect();
+        const over = bar.top - up - size / 2 - 10;
+        const under = window.innerHeight - (bar.top - up + size / 2) - 10;
+        const above = over >= Math.min(300, under);
+        list.style.maxHeight = `${Math.min(380, above ? over : under)}px`;
+        list.style.bottom = above ? `${up + size / 2 + 4}px` : 'auto';
+        list.style.top = above ? 'auto' : `${size / 2 - up + 4}px`;
+        const room = Math.max(6, width - list.offsetWidth - 6);
+        list.style.left = `${Math.max(6, Math.min(x - list.offsetWidth / 2, room))}px`;
+    }
+}
+
+/** Held, then dragged: the icon goes where the finger does, and stays there. */
+function letMove(button) {
+    let held = null;
+    let quietUntil = 0;
+    const end = (event) => {
+        if (!held) {
+            return;
+        }
+        clearTimeout(held.timer);
+        if (held.moving) {
+            quietUntil = Date.now() + 400;
+            button.classList.remove('stqa_alerts_moving');
+            if (held.at && event.type === 'pointerup') {
+                const width = root().clientWidth;
+                const { x, up } = within(held.at.x, held.at.up, iconSize() + AROUND);
+                getSettings().replyAlertSpot = { x: Math.round(x / width * 1000) / 1000, up: Math.round(up) };
+                SillyTavern.getContext().saveSettingsDebounced();
+            }
+            settlePlace();
+        }
+        held = null;
+    };
+    button.addEventListener('pointerdown', (event) => {
+        if (event.button) {
+            return;
+        }
+        held = { x: event.clientX, y: event.clientY, moving: false, at: null };
+        held.timer = setTimeout(() => {
+            held.moving = true;
+            draw(false);
+            button.classList.add('stqa_alerts_moving');
+            button.setPointerCapture?.(event.pointerId);
+            navigator.vibrate?.(15);
+        }, HOLD_MS);
+    });
+    button.addEventListener('pointermove', (event) => {
+        if (!held) {
+            return;
+        }
+        if (!held.moving) {
+            if (Math.hypot(event.clientX - held.x, event.clientY - held.y) > TOLERANCE) {
+                clearTimeout(held.timer);
+                held = null;
+            }
+            return;
+        }
+        const bar = root().getBoundingClientRect();
+        held.at = { x: event.clientX - bar.left, up: bar.top - event.clientY };
+        settlePlace(held.at);
+    });
+    button.addEventListener('pointerup', end);
+    button.addEventListener('pointercancel', end);
+    button.addEventListener('contextmenu', event => event.preventDefault());
+    // (The tap that ends a move opens nothing)
+    return () => Date.now() < quietUntil;
 }
 
 function draw(open = isOpen()) {
@@ -373,10 +465,6 @@ function draw(open = isOpen()) {
         state.unread = false;
         store(state);
     }
-    const { at, room } = side();
-    place.classList.toggle('stqa_alerts_left', at === 'left');
-    document.body.classList.toggle('stqa_alerts_room_left', room && at === 'left');
-    document.body.classList.toggle('stqa_alerts_room_right', room && at === 'right');
     const top = place.querySelector('.stqa_alerts_rows')?.scrollTop ?? 0;
     const button = place.querySelector('.stqa_alerts_icon');
     button.classList.toggle('stqa_alerts_new', state.unread);
@@ -384,6 +472,7 @@ function draw(open = isOpen()) {
     place.querySelector('.stqa_alerts_list')?.remove();
     if (open) {
         place.append(drawList(state));
+        settlePlace();
         place.querySelector('.stqa_alerts_rows').scrollTop = top;
     }
 }
@@ -396,18 +485,18 @@ export function applyReplyAlerts() {
     const form = document.getElementById('send_form');
     if (!isOn('replyAlerts') || !form) {
         root()?.remove();
-        document.body.classList.remove('stqa_alerts_room_left', 'stqa_alerts_room_right');
         return;
     }
     if (!root()) {
         // (No height of its own: it stands over the chat's lower edge, nothing moves for it)
         const place = document.createElement('div');
         place.id = ROOT_ID;
-        place.innerHTML = `<button type="button" class="stqa_alerts_icon" title="최근 알림">${picture('bell')}<b>!</b></button>`;
+        place.innerHTML = `<button type="button" class="stqa_alerts_icon" title="최근 알림"><b>!</b></button>`;
+        const moved = letMove(place.querySelector('.stqa_alerts_icon'));
         place.addEventListener('click', (event) => {
             const deed = event.target.closest('[data-do]')?.dataset.do;
             if (event.target.closest('.stqa_alerts_icon')) {
-                draw(!isOpen());
+                moved() || draw(!isOpen());
             } else if (deed === 'clear') {
                 store({ list: [], unread: false });
                 draw(false);
@@ -416,11 +505,19 @@ export function applyReplyAlerts() {
             }
         });
         form.before(place);
+        // (The bar as wide or the window as high as another moment: still on the screen)
+        new ResizeObserver(() => settlePlace()).observe(form);
+    }
+    const button = root().querySelector('.stqa_alerts_icon');
+    if (button.dataset.icon !== getSettings().replyAlertIcon) {
+        button.dataset.icon = getSettings().replyAlertIcon;
+        drawAlertIcon(button, getSettings().replyAlertIcon);
     }
     // (Fewer kept from now on)
     const state = load();
     state.list.length > most() && store({ ...state, list: trimmed(state.list) });
     draw();
+    settlePlace();
 }
 
 export function initReplyAlerts() {
@@ -434,6 +531,7 @@ export function initReplyAlerts() {
     window.addEventListener('beforeunload', onLeaving, true);
     window.addEventListener('pagehide', onLeaving, true);
     document.addEventListener('pointerdown', onOutside, true);
+    window.addEventListener('resize', () => settlePlace());
     applyReplyAlerts();
     try {
         const waiting = JSON.parse(sessionStorage.getItem(WAITING_KEY));

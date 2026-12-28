@@ -10180,26 +10180,48 @@ body.stqa_message_top_on.stqa_swipe_at_right.stqa_top_at_right .stqa_mes_footer 
 
 #stqa_alerts .stqa_alerts_icon {
     position: absolute;
-    right: 4px;
-    bottom: 3px;
-    width: 42px;
-    height: 42px;
+    width: calc(var(--stqa-alert, 23px) + 19px);
+    height: calc(var(--stqa-alert, 23px) + 19px);
     opacity: 0.55;
+    touch-action: none;
+    user-select: none;
+    -webkit-touch-callout: none;
 }
 
-#stqa_alerts.stqa_alerts_left .stqa_alerts_icon {
-    right: auto;
-    left: 4px;
+/* (In colours of its own: not faint) */
+#stqa_alerts .stqa_alerts_icon:has(> :is(.stqa_drawn_coloured, .stqa_alert_photo)) {
+    opacity: 1;
+}
+
+#stqa_alerts .stqa_alerts_icon.stqa_alerts_moving {
+    opacity: 1;
+    transform: scale(1.18);
+}
+
+.stqa_alert_look {
+    display: grid;
+    place-items: center;
+    width: var(--stqa-alert, 23px);
+    height: var(--stqa-alert, 23px);
+    font-size: calc(var(--stqa-alert, 23px) * .87);
+    line-height: 1;
+    pointer-events: none;
+}
+
+.stqa_alert_look > :is(.stqa_drawn_picture, .stqa_svg) {
+    width: 100% !important;
+    height: 100% !important;
+    margin: 0 !important;
+}
+
+.stqa_alert_photo {
+    border-radius: 18%;
+    background: center / contain no-repeat;
 }
 
 #stqa_alerts .stqa_alerts_icon.stqa_alerts_new,
 #stqa_alerts .stqa_alerts_icon[aria-expanded="true"] {
     opacity: 1;
-}
-
-.stqa_alerts_icon .stqa_svg {
-    width: 23px;
-    height: 23px;
 }
 
 .stqa_alerts_icon > b {
@@ -10222,8 +10244,6 @@ body.stqa_message_top_on.stqa_swipe_at_right.stqa_top_at_right .stqa_mes_footer 
 
 .stqa_alerts_list {
     position: absolute;
-    right: 6px;
-    bottom: 48px;
     display: flex;
     flex-direction: column;
     box-sizing: border-box;
@@ -10234,11 +10254,6 @@ body.stqa_message_top_on.stqa_swipe_at_right.stqa_top_at_right .stqa_mes_footer 
     background: var(--SmartThemeBlurTintColor);
     backdrop-filter: blur(14px);
     box-shadow: 0 6px 22px rgba(0, 0, 0, .18);
-}
-
-.stqa_alerts_left .stqa_alerts_list {
-    right: auto;
-    left: 6px;
 }
 
 .stqa_alerts_head {
@@ -10405,31 +10420,18 @@ body.stqa_message_top_on.stqa_swipe_at_right.stqa_top_at_right .stqa_mes_footer 
     margin: 8px 0 2px;
 }
 
-/* Buttons under the last reply at both edges: room left for the bell */
-body.stqa_alerts_room_right #chat .mes.last_mes .stqa_mes_footer {
-    padding-right: 44px;
-}
-
-body.stqa_alerts_room_left #chat .mes.last_mes .stqa_mes_footer {
-    padding-left: 44px;
-}
 
 /* Several kept texts picked at once */
-.stqa_qk_deeds {
-    display: flex;
-    justify-content: flex-end;
-    gap: 6px;
-    margin: 0 8px 4px 0;
-}
-
-.stqa_qk_deeds > span {
-    padding: 6px 8px;
-    font-size: .9em;
+.stqa_qk_bring {
+    display: block;
+    width: fit-content;
+    margin: 4px auto 8px;
+    padding: 8px 12px;
     opacity: .75;
     cursor: pointer;
 }
 
-.stqa_qk_deeds i {
+.stqa_qk_bring i {
     margin-right: 6px;
 }
 
@@ -10498,15 +10500,41 @@ body.stqa_alerts_room_left #chat .mes.last_mes .stqa_mes_footer {
     transform: rotate(-45deg);
 }
 
-/* (With room left there, nothing reaches out over that edge into it) */
-body.stqa_alerts_room_right #chat .mes.last_mes .stqa_mes_footer > * {
-    margin-right: 0;
-}
-
-body.stqa_alerts_room_left #chat .mes.last_mes .stqa_mes_footer > * {
-    margin-left: 0;
-}
 
 body.stqa_message_top_on.stqa_swipe_full.stqa_top_at_center .stqa_mes_footer > .stqa_footer_swipe {
     margin-left: 0;
+}
+
+.stqa_alert_size {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.stqa_alert_size > span {
+    flex: none;
+}
+
+.stqa_alert_size > input {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+}
+
+.stqa_alert_pick > b {
+    display: block;
+    margin: 14px 0 6px;
+    text-align: start;
+    font-size: .92em;
+    opacity: .75;
+}
+
+.stqa_alert_pick .stqa_icon_cell {
+    --stqa-alert: 26px;
+    display: grid;
+    place-items: center;
+}
+
+.stqa_alert_pick .stqa_icon_cell[aria-pressed="true"] {
+    background: color-mix(in srgb, currentColor 16%, transparent);
 }

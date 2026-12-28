@@ -8,8 +8,9 @@ import { initLayoutManager, applyLayoutSettings } from './layout-manager.js';
 import { openLayoutEditor } from './layout-editor.js';
 import { createInlineSelect } from './inline-select.js';
 import { FOOTER_LOOKS, FOOTER_POSITIONS, TOP_LOOKS, footerLook, footerSample, topLook, topSample, initMessageTools, applyMessageToolSettings } from './message-tools.js';
+import { pickAlertIcon } from './alert-icon.js';
 import { initCharacterPictures } from './character-pictures.js';
-import { ALERT_COUNTS, ALERT_SIDES, applyReplyAlerts, initReplyAlerts } from './reply-alerts.js';
+import { ALERT_COUNTS, ALERT_SIZES, applyReplyAlerts, initReplyAlerts } from './reply-alerts.js';
 import { FLOATING_LAYOUTS, orderedFloatingButtons, initFloatingPanel, applyFloatingSettings, pickMenuItems } from './floating-panel.js';
 import { ICON_SETS, dressIcon, setOf } from './shortcut-icons.js';
 import { QR_MODES, initQrBar, applyQrPreset } from './qr-bar.js';
@@ -70,7 +71,7 @@ const FEATURES = Object.freeze({
     deleteButton: ['삭제', '메시지의 연필 옆에 삭제 버튼을 표시합니다.\n· 편집 화면을 열지 않고 메시지를 지울 수 있습니다. 실리태번의 삭제 확인 설정을 따릅니다.\n· 삭제 확인이 켜져 있고 마지막 답변이 여러 개라면, 지금 보고 있는 답변만 지울지 선택할 수 있습니다.'],
     footerSwipe: ['답변 넘기기 버튼', '마지막 답변 아래에 이전·다음 버튼이 생깁니다.\n· 기본 화살표 대신 ‹ 1/3 ›처럼 답변 번호와 버튼이 표시됩니다. 모양과 위치를 바꿀 수 있습니다.\n· 일반 채팅에서 마지막 답변까지 본 뒤 ›를 누르면 새 답변이 생성됩니다.\n· 아직 대화를 시작하지 않은 첫 인사말이나 숨긴 메시지는 마지막에서 처음으로 돌아갑니다.'],
     messageTop: ['메시지 처음으로 버튼', '메시지 아래에 첫 줄로 올라가는 버튼이 생깁니다.\n· 긴 답변을 읽다가 처음으로 돌아갈 때 씁니다.\n· 모양을 ‘맞춤’으로 두면 답변 넘기기 버튼과 같은 모양이 됩니다. 따로 고를 수도 있습니다.'],
-    replyAlerts: ['최근 알림', '화면에 떴던 알림을 입력창 위 종 아이콘에 모아 둡니다.\n· 답변을 받지 못하면 종에 빨간 표시가 뜹니다. 다른 앱을 보는 동안 실패해도 돌아와서 확인할 수 있습니다. 실패한 답변은 캐릭터와 채팅, 이유가 함께 나오고, 누르면 오류 내용이 펼쳐집니다.\n· 답변을 받는 중에 브라우저가 페이지를 닫거나 새로고침한 경우도 알려 줍니다. 직접 멈춘 답변은 넣지 않습니다.\n· 알림은 이 기기에 저장됩니다. 보관할 개수를 넘으면 오래된 것부터 사라집니다.'],
+    replyAlerts: ['최근 알림', '화면에 떴던 알림을 입력창 위 종 아이콘에 모아 둡니다.\n· 답변을 받지 못하면 종에 빨간 표시가 뜹니다. 다른 앱을 보는 동안 실패해도 돌아와서 확인할 수 있습니다. 실패한 답변은 캐릭터와 채팅, 이유가 함께 나오고, 누르면 오류 내용이 펼쳐집니다.\n· 아이콘을 길게 누른 채 끌면 원하는 곳으로 옮길 수 있습니다. 크기와 모양도 바꿀 수 있고, 내 사진을 넣을 수도 있습니다.\n· 답변을 받는 중에 브라우저가 페이지를 닫거나 새로고침한 경우도 알려 줍니다. 직접 멈춘 답변은 넣지 않습니다.\n· 알림은 이 기기에 저장됩니다. 보관할 개수를 넘으면 오래된 것부터 사라집니다.'],
     swipeList: ['답변 목록 보기', '답변 번호를 누르면 다른 답변도 한눈에 볼 수 있습니다.\n· 같은 메시지의 여러 답변을 스와이프라고 합니다. 카드마다 번호, 글자 수와 첫 부분이 보입니다. 보고 있는 답변에는 ‘현재 답변’이 표시됩니다.\n· 카드를 누르면 그 답변으로 바뀝니다. 오른쪽 위 버튼으로 전문을 읽을 수 있습니다.\n· 번역문을 보고 있다면 카드에도 번역문이 표시됩니다. 크게 보기에서 원문과 번역문을 전환합니다.\n· ‘여러 개 고르기’로 답변을 한꺼번에 삭제할 수 있습니다. 하나는 남겨야 합니다. 메시지 휴지통을 켜 두면 삭제한 답변도 보관됩니다.'],
     selectionTools: ['선택한 부분 수정·삭제', '메시지에서 원하는 부분만 골라 고치거나 지웁니다.\n· ‘수정’을 누르면 선택한 부분만 편집합니다. 번역문을 보고 있다면 번역문이 열립니다. 원문을 고치려면 ‘원문 전환’을 누르고 선택 범위를 확인하세요.\n· ‘삭제’를 누르면 선택한 부분만 지웁니다. 번역된 메시지라면 원문과 번역문 중 어디에서 지울지 고릅니다. 삭제 직후 알림을 누르면 되돌릴 수 있습니다.\n· 버튼은 화면 아래나 선택한 글 위·아래에 표시할 수 있습니다.'],
     emptyReplyDelete: ['빈 답변 자동 처리', '빈 답변을 지울지, 다시 생성할지 선택합니다.\n· 글과 추론 내용, 사진, 파일이 모두 없을 때만 빈 답변으로 봅니다. QR로 만든 답변에도 적용됩니다. 직접 생성을 중단한 경우에는 작동하지 않습니다.\n· ‘지우기만’을 선택하면 여러 답변 중 비어 있는 답변만 삭제합니다. 자동으로 지운 빈 답변은 휴지통에 남지 않습니다.\n· ‘다시 생성만’은 빈 답변을 남겨 두고 새 답변을 만듭니다. ‘지우고 다시 생성’은 빈 답변을 먼저 삭제합니다.\n· 다시 생성은 설정한 횟수만큼만 시도합니다. 최대 10번까지 설정할 수 있습니다.\n· 답변이 아예 생성되지 않아도 선택한 오류가 발생하면 다시 시도합니다. ‘요청 많음 (429)’ 오류는 5초 뒤에 다시 시도합니다.'],
@@ -95,7 +96,7 @@ const FEATURES = Object.freeze({
     hdAvatars: ['프로필 사진 고화질로 보기', '채팅과 캐릭터 목록에 원본 사진을 표시합니다.\n· 화면에 보이는 사진부터 원본을 불러옵니다. 사진이 많아 목록이 느려질 때는 이 기능을 끄면 도움이 됩니다.'],
     qrBar: ['QR 버튼 정리', '빠른 답장(QR) 버튼을 세트마다 한 줄로 모읍니다.\n· 줄을 옆으로 밀면 나머지 버튼을 볼 수 있습니다.\n· 마법봉 옆 ▲▼ 버튼, 입력창 위의 얇은 막대, 세트 이름 중 무엇을 눌러 펼칠지 선택합니다.'],
     qrHistory: ['QR 입력창 도구', '입력한 글을 지우거나 복사하고 최근 기록을 불러옵니다.\n· 왼쪽 버튼으로 입력한 글을 지우거나 복사합니다. 오른쪽 버튼으로 최근 입력 기록을 엽니다.\n· 기본으로 모든 채팅의 최근 입력 3개와 현재 채팅의 최근 입력 2개를 보여 줍니다. 표시 개수는 바꿀 수 있습니다.\n· 글을 쓰다가 기록을 누르면 쓰던 글이 기록 맨 위에 남습니다. 입력창을 닫으면 사라집니다.'],
-    qrKeep: ['QR 입력 보관함', '자주 쓰는 글을 저장해 두고 QR 입력창에 넣습니다.\n· 책갈피를 누르면 입력한 글이 저장됩니다. 다시 누르면 보관함에서 빠집니다.\n· 입력칸 아래 목록을 옆으로 밀어 글을 고릅니다. 입력 중에는 일치하는 글만 보입니다. 쉼표가 있으면 마지막 쉼표 뒤의 글로 찾습니다.\n· 연필 버튼으로 글을 추가하거나 수정·삭제합니다. 줄바꿈도 그대로 저장됩니다.\n· 폴더 없이도 저장할 수 있습니다. 폴더를 열고 ‘보관한 글 넣기’를 누르면 이미 보관한 글을 골라 한꺼번에 넣습니다. ‘여러 개 고르기’로 옮기거나 삭제할 수도 있습니다.'],
+    qrKeep: ['QR 입력 보관함', '자주 쓰는 글을 저장해 두고 QR 입력창에 넣습니다.\n· 책갈피를 누르면 입력한 글이 저장됩니다. 다시 누르면 보관함에서 빠집니다.\n· 입력칸 아래 목록을 옆으로 밀어 글을 고릅니다. 입력 중에는 일치하는 글만 보입니다. 쉼표가 있으면 마지막 쉼표 뒤의 글로 찾습니다.\n· 연필 버튼으로 글을 추가하거나 수정·삭제합니다. 줄바꿈도 그대로 저장됩니다.\n· 폴더 없이도 저장할 수 있습니다. 편집 중에 체크 옆의 목록 버튼을 누르면 여러 글을 골라 폴더로 옮기거나 삭제할 수 있습니다. 폴더를 연 상태에서는 폴더 모양 버튼으로 이미 보관한 글을 골라 넣습니다.'],
     qrSwipe: ['QR 답변 다시 생성', '마지막 답변을 넘기면 같은 입력으로 QR을 다시 실행합니다.\n· 새 결과는 같은 메시지의 답변 후보로 추가됩니다.\n· 기능을 켠 뒤 QR로 만든 메시지부터 적용됩니다.'],
     hideInputPlaceholder: ['입력창 안내 문구', '빈 입력창에 보이는 문구를 숨기거나 바꿉니다.\n· ‘숨기기’를 선택하면 문구가 사라집니다. ‘바꾸기’를 선택하고 원하는 문구를 입력합니다. 입력란을 비우면 기본 문구가 보입니다.'],
     floatingPanel: ['바로가기 버튼', '메시지 이동·삭제 등 자주 쓰는 기능을 한곳에 모읍니다.\n· 표시할 버튼을 선택합니다. 버튼을 길게 눌러 끌면 순서가 바뀝니다.\n· 입력창 위에 항상 표시하거나 ⋯로 열고 닫을 수 있습니다. 화면에 띄운 버튼은 길게 눌러 옮기고 가로나 세로로 펼칠 수 있습니다.\n· ‘아이콘’에서 전체 모양을 바꾸거나 버튼 하나만 바꿉니다. 전체를 바꾸면 ⋯와 프롬프트 스위치도 바뀝니다. 직접 추가한 메뉴 항목은 원래 아이콘을 유지합니다.\n· ‘메뉴 항목 추가’에서 마법봉, 옵션 메뉴, 입력창의 버튼이나 확장 설정을 추가합니다.\n· 한 메시지씩 이동할 때는 화면 맨 위 메시지가 기준입니다. 버튼을 길게 누르면 천천히 스크롤됩니다.\n· ‘메시지 숨기기·삭제’에서 위쪽은 숨기기·해제, 아래쪽은 삭제입니다. 시작 번호를 비우면 처음부터, 끝 번호를 비우면 마지막까지 적용됩니다. ‘목록 보기’를 누르면 목록에서도 고를 수 있습니다.\n· ‘마지막 메시지 삭제’를 누르면 마지막 답변이 여러 개일 때 현재 답변만 지울지 선택할 수 있습니다.'],
@@ -845,10 +846,24 @@ function extrasFor(key) {
             settings.replyAlertMax = Number(value);
             apply();
         });
-        select(ALERT_SIDES, settings.replyAlertSide, (value) => {
-            settings.replyAlertSide = value;
+        const size = document.createElement('label');
+        size.className = 'stqa_alert_size';
+        size.innerHTML = '<span>아이콘 크기</span><input type="range">';
+        const slider = size.querySelector('input');
+        Object.assign(slider, { min: ALERT_SIZES.min, max: ALERT_SIZES.max, step: 1, value: settings.replyAlertSize });
+        slider.addEventListener('input', () => {
+            settings.replyAlertSize = Number(slider.value);
             apply();
         });
+        extra.append(size, panelButton('fa-icons', '아이콘 바꾸기', () => pickAlertIcon(apply)));
+        if (settings.replyAlertSpot) {
+            const back = panelButton('fa-rotate-left', '원래 자리로', () => {
+                settings.replyAlertSpot = null;
+                apply();
+                back.remove();
+            });
+            extra.append(back);
+        }
     } else if (key === 'hideInputPlaceholder') {
         const text = document.createElement('input');
         text.type = 'text';

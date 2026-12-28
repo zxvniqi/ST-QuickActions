@@ -110,10 +110,13 @@ const defaultSettings = Object.freeze({
     messageTop: false,
     messageTopLook: 'same',
     messageTopPos: 'left',
-    // Failed replies listed behind an icon over the input bar: how many are kept, at which edge
+    // Notices listed behind an icon over the input bar: how many are kept; the icon (see
+    // alert-icon.js), its size, and where it was moved to ({ x: 0 to 1 across the bar, up: px over it })
     replyAlerts: true,
     replyAlertMax: 20,
-    replyAlertSide: 'auto',
+    replyAlertIcon: '',
+    replyAlertSize: 23,
+    replyAlertSpot: null,
     // Tapping a swipe number lists the message's swipes
     swipeList: true,
     // left | center | right
