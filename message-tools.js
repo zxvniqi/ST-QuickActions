@@ -35,12 +35,11 @@ export const TOP_LOOKS = Object.freeze([
     { value: 'bare', label: '화살표만' },
     { value: 'pill', label: '알약' },
     { value: 'round', label: '동그라미' },
-    { value: 'bar', label: '막대' },
     { value: 'page', label: '긴 줄' },
     { value: 'word', label: '한글' },
 ]);
 // The looks of ‹ 1/3 › that have none of that name here, and what goes with them
-const TOP_BESIDE = Object.freeze({ dots: 'bare', wide: 'bare' });
+const TOP_BESIDE = Object.freeze({ dots: 'bare', bar: 'bare', wide: 'bare' });
 // Dots shown at most: with more versions, those around the one shown
 const DOTS = 7;
 

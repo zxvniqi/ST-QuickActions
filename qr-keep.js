@@ -71,6 +71,9 @@ export function addKeeper(input, tools = null) {
     let typed = false;
     // The text a folder is picked for while editing
     let moving = null;
+    // Several texts picked at once, while editing: { set, into } (`into`: the folder they are brought
+    // into; '': none, a folder is chosen for them once picked)
+    let picking = null;
     // What is written for a new text, kept while the list is drawn anew
     let fresh = '';
     let shown = '';
@@ -154,10 +157,31 @@ export function addKeeper(input, tools = null) {
             button('stqa_qk_new', () => askFolder(then), { text: '새 폴더', icon: 'fa-solid fa-plus' }));
     };
 
+    /** The picked texts put in a folder; more can be picked right after. */
+    const movePicked = (folder) => {
+        if (!picking.set.size) {
+            return;
+        }
+        for (const item of picking.set) {
+            item.folder = folder;
+        }
+        toastr.success(`${picking.set.size}개를 ‘${folder || '폴더 없음'}’${folder ? '에 넣었습니다.' : '으로 옮겼습니다.'}`, '편의성 모음');
+        picking = picking.into ? null : { set: new Set(), into: '' };
+        saveSettings();
+        draw();
+    };
+
     const drawLine = () => {
         // (Nothing found: all of them, as with nothing written)
         const seeking = typed && written() && found().length > 0;
-        if (moving) {
+        if (picking) {
+            const asked = document.createElement('b');
+            asked.textContent = picking.into ? `‘${picking.into}’에 넣을 글` : picking.set.size ? `${picking.set.size}개 옮기기` : '옮길 글을 고르세요';
+            line.replaceChildren(asked, ...(picking.into || !picking.set.size ? [] : [
+                ...['', ...folders].map(folder => button('stqa_qk_folder', () => movePicked(folder), { text: folder || '폴더 없음' })),
+                button('stqa_qk_new', () => askFolder(movePicked), { text: '새 폴더', icon: 'fa-solid fa-plus' }),
+            ]));
+        } else if (moving) {
             chooseFolder((folder) => {
                 moving.folder = folder;
                 moving = null;
@@ -192,7 +216,7 @@ export function addKeeper(input, tools = null) {
             }, { text: folder })), ...items.filter(item => !item.folder).map(chip));
         }
         // Another list on the line: from its start
-        const now = JSON.stringify([mode, Boolean(moving), mode === 'edit' || open, seeking && input.value]);
+        const now = JSON.stringify([mode, Boolean(moving), Boolean(picking), mode === 'edit' || open, seeking && input.value]);
         if (now !== shown) {
             shown = now;
             line.scrollLeft = 0;
@@ -207,11 +231,62 @@ export function addKeeper(input, tools = null) {
         setTimeout(() => row?.classList.remove('stqa_qk_lit'), 1800);
     };
 
+    /** The texts to tick, a tap anywhere on one; over them all of them, how many, and what is done with them. */
+    const drawPicking = () => {
+        const { set, into } = picking;
+        const offered = items.filter(item => (into ? item.folder !== into : !open || item.folder === open));
+        const row = document.createElement('div');
+        row.className = 'stqa_qk_row stqa_qk_picks';
+        const dot = () => Object.assign(document.createElement('i'), { className: 'stqa_qk_dot' });
+        const all = button('stqa_qk_all', () => {
+            const every = offered.every(item => set.has(item));
+            offered.forEach(item => (every ? set.delete(item) : set.add(item)));
+            draw();
+        }, { text: '전체' });
+        all.prepend(dot());
+        all.classList.toggle('stqa_qk_picked', offered.length > 0 && offered.every(item => set.has(item)));
+        row.append(all, into
+            ? button('stqa_qk_put', () => movePicked(into), { text: set.size ? `${set.size}개 넣기` : '넣기' })
+            : button('stqa_qk_icon', async () => {
+                if (set.size && await sure('보관한 글 삭제', `고른 글 ${set.size}개를 삭제할까요?`)) {
+                    items.splice(0, items.length, ...items.filter(item => !set.has(item)));
+                    picking = null;
+                    saveSettings();
+                    draw();
+                }
+            }, { icon: 'fa-solid fa-trash-can', title: '고른 글 삭제' }), button('stqa_qk_icon', () => {
+            picking = null;
+            draw();
+        }, { icon: 'fa-solid fa-xmark', title: '고르기 끝' }));
+        row.children[1].classList.toggle('stqa_qk_off', !set.size);
+        const list = document.createElement('div');
+        list.className = 'stqa_qk_list';
+        list.append(...offered.map((item) => {
+            const one = button('stqa_qk_row stqa_qk_pick', () => {
+                set.has(item) ? set.delete(item) : set.add(item);
+                draw();
+            });
+            one.classList.toggle('stqa_qk_picked', set.has(item));
+            const text = document.createElement('span');
+            text.className = 'stqa_qk_kept';
+            text.append(Object.assign(document.createElement('span'), { textContent: item.text }));
+            const of = document.createElement('small');
+            of.textContent = open && !into ? '' : item.folder;
+            one.append(dot(), text, of);
+            return one;
+        }));
+        edit.append(row, list);
+    };
+
     const drawEdit = () => {
         closeBox = null;
         edit.hidden = mode !== 'edit';
         edit.replaceChildren();
         if (edit.hidden) {
+            return;
+        }
+        if (picking) {
+            drawPicking();
             return;
         }
         if (open) {
@@ -271,6 +346,17 @@ export function addKeeper(input, tools = null) {
         }, { icon: 'fa-solid fa-plus', title: '보관함에 추가' }));
         edit.append(row);
         fit(text);
+        // Many at once: into the folder shown, or out of the list shown into any
+        const deeds = document.createElement('div');
+        deeds.className = 'stqa_qk_deeds';
+        const pick = (into) => {
+            moving = null;
+            picking = { set: new Set(), into };
+            draw();
+        };
+        open && items.some(item => item.folder !== open) && deeds.append(button('', () => pick(open), { text: '보관한 글 넣기', icon: 'fa-solid fa-folder-plus' }));
+        items.some(item => !open || item.folder === open) && deeds.append(button('', () => pick(''), { text: '여러 개 고르기', icon: 'fa-solid fa-list-check' }));
+        deeds.children.length && edit.append(deeds);
         const list = document.createElement('div');
         list.className = 'stqa_qk_list';
         list.append(...items.filter(item => !open || item.folder === open).map((item) => {
@@ -365,6 +451,7 @@ export function addKeeper(input, tools = null) {
         }
         mode = mode === 'edit' ? '' : 'edit';
         moving = null;
+        picking = null;
         typed = false;
         draw();
     }, { icon: 'fa-solid fa-pen', title: '보관한 글 정리' });

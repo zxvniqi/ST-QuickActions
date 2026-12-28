@@ -1,7 +1,7 @@
-// Replies that failed, gathered behind a small icon over the input bar: with a phone's browser in
-// the background the error notice is gone by the time one comes back. A red ! on the icon says
-// there are new ones; a tap lists them (which character and chat, when, why). Kept on this device,
-// the last few. A reply whose page was closed or loaded anew while it was being written is told of
+// The notices shown lately, gathered behind an icon over the input bar: with a phone's browser in
+// the background one is gone by the time one comes back. Replies that failed are told apart: with
+// the character and chat, when and why, and a red ! on the icon until looked at. Kept on this
+// device, the last few. A reply whose page was closed or loaded anew while it was being written is told of
 // too: a note is left in the tab as a reply is asked for, and found there when the page starts again.
 import { MODULE, getSettings, isOn } from './settings.js';
 import { hasNothing, isRetry } from './empty-reply.js';
@@ -15,6 +15,7 @@ const SAME_MS = 10 * 60 * 1000;
 // After the generation ends: ST puts the reply in the chat first
 const SETTLE_MS = 800;
 const MAX_DETAIL = 1500;
+const NOTICE_READ_MS = 60;
 const WATCHED = Object.freeze(['normal', 'regenerate', 'swipe', 'continue']);
 const GENERATE = /\/api\/(backends\/[^/]+\/generate|novelai\/generate|horde\/generate)/;
 export const ALERT_COUNTS = Object.freeze([5, 10, 20, 30, 50]);
@@ -43,6 +44,36 @@ function store(state) {
     }
 }
 
+/**
+ * No more than are to be kept: the oldest go. A run of small notices doesn't push the failed
+ * replies out, nor they the notices: each may take half.
+ */
+function trimmed(list) {
+    const kept = [...list];
+    while (kept.length > most()) {
+        const failures = kept.filter(entry => !entry.kind).length;
+        const gone = failures > most() / 2 ? kept.findLastIndex(entry => !entry.kind) : kept.findLastIndex(entry => entry.kind);
+        kept.splice(gone < 0 ? kept.length - 1 : gone, 1);
+    }
+    return kept;
+}
+
+/** A notice that was shown put on the list (the same one again: counted). What it is known by, to take it off again. */
+function noteNotice(kind, title, text) {
+    const state = load();
+    const at = Date.now();
+    const last = state.list[0];
+    const entry = { at, kind, name: title, why: text, times: 1, id: `${at}${Math.random().toString(36).slice(2, 6)}` };
+    if (last?.kind === kind && last.name === title && last.why === text && at - last.at < SAME_MS) {
+        entry.times = (Number(last.times) || 1) + 1;
+        state.list.shift();
+    }
+    state.list = trimmed([entry, ...state.list]);
+    store(state);
+    isOpen() && draw();
+    return entry.id;
+}
+
 /** Whose reply it is, and in which chat. */
 function whereNow() {
     const context = SillyTavern.getContext();
@@ -51,20 +82,22 @@ function whereNow() {
 }
 
 /** A failed reply put on the list. */
-export function noteFailure(why, detail = '', where = whereNow()) {
+export function noteFailure(why, detail = '', where = whereNow(), notices = []) {
     if (!isOn('replyAlerts')) {
         return;
     }
     const state = load();
+    // (ST's own notices of this same failure: said once)
+    state.list = state.list.filter(entry => !notices.includes(entry.id));
     const entry = { at: Date.now(), ...where, why: String(why), detail: String(detail ?? '').trim().slice(0, MAX_DETAIL), times: 1 };
-    const last = state.list[0];
+    const last = state.list.find(one => !one.kind);
     if (last && last.name === entry.name && last.chat === entry.chat && last.why === entry.why && entry.at - last.at < SAME_MS) {
         entry.times = (Number(last.times) || 1) + 1;
-        state.list.shift();
+        state.list.splice(state.list.indexOf(last), 1);
     }
     // (Whether there were new ones besides this, should it be taken back)
     entry.wasUnread = entry.times > 1 ? Boolean(last.wasUnread) : state.unread;
-    state.list = [entry, ...state.list].slice(0, most());
+    state.list = trimmed([entry, ...state.list]);
     // (The list open: seen as it comes)
     state.unread = !isOpen();
     store(state);
@@ -74,10 +107,10 @@ export function noteFailure(why, detail = '', where = whereNow()) {
 /** Tried again by itself and come after all: what was noted of the tries before is taken off. */
 function takeBack(where) {
     const state = load();
-    const last = state.list[0];
+    const last = state.list.find(one => !one.kind);
     if (last && last.name === where.name && last.chat === where.chat && Date.now() - last.at < SAME_MS) {
-        state.list.shift();
-        state.unread &&= state.list.length > 0 && last.wasUnread;
+        state.list.splice(state.list.indexOf(last), 1);
+        state.unread &&= Boolean(last.wasUnread);
         store(state);
         draw();
     }
@@ -143,7 +176,7 @@ function onStarted(type, _params, dryRun) {
     }
     const context = SillyTavern.getContext();
     const last = context.chat.at(-1);
-    current = { type, chatId: context.getCurrentChatId(), where: whereNow(), last, mes: last?.mes, swipe: last?.swipe_id ?? 0, swipes: last?.swipes?.length ?? 0, asked: false, retry: false, why: '', detail: '', stopped: false, broken: false };
+    current = { type, chatId: context.getCurrentChatId(), where: whereNow(), last, mes: last?.mes, swipe: last?.swipe_id ?? 0, swipes: last?.swipes?.length ?? 0, asked: false, retry: false, why: '', detail: '', stopped: false, broken: false, notices: [] };
 }
 
 function onEnded() {
@@ -175,9 +208,9 @@ function settle() {
     const came = Boolean(here && last && !last.is_user && !hasNothing(last, reply.broken)
         && (last !== reply.last || (last.swipes?.length ?? 0) > reply.swipes || swipe > reply.swipe || (swipe === reply.swipe && last.mes !== reply.mes)));
     if (reply.broken) {
-        noteFailure(came ? '답변이 중간에 끊김' : reply.why || '연결이 끊김', reply.detail, reply.where);
+        noteFailure(came ? '답변이 중간에 끊김' : reply.why || '연결이 끊김', reply.detail, reply.where, reply.notices);
     } else if (!came && reply.why) {
-        noteFailure(reply.why, reply.detail, reply.where);
+        noteFailure(reply.why, reply.detail, reply.where, reply.notices);
     } else if (!came && here && reply.asked && reply.type !== 'continue' && !last?.extra?.tool_invocations) {
         noteFailure('빈 답변', '', reply.where);
     } else if (came && reply.retry) {
@@ -237,18 +270,37 @@ function watchRequests() {
     };
 }
 
-/** What ST says of an error while a reply is written (one that came in the middle of a stream shows nowhere else). */
+const KINDS = Object.freeze(['info', 'success', 'warning', 'error']);
+
+/**
+ * Every notice as it is shown (ST's, this extension's and others'), put on the list. An error
+ * while a reply is written may be why it fails (one in the middle of a stream is told nowhere else).
+ */
 function watchNotices() {
-    const original = toastr.error;
-    toastr.error = function (message, title) {
-        const reply = current ?? pending?.reply;
-        if (reply) {
-            const said = [title, message].filter(one => typeof one === 'string').join(' · ').replace(/<[^>]*>/g, ' ').trim();
-            // (Only used when no reply came: another extension's error is no failure of it)
-            said && failed(reply, whyOf(0, said), said, false);
-        }
-        return original.apply(this, arguments);
-    };
+    for (const kind of KINDS) {
+        const original = toastr[kind];
+        toastr[kind] = function (message, title) {
+            const reply = current ?? pending?.reply;
+            if (reply && kind === 'error') {
+                const said = [title, message].filter(one => typeof one === 'string').join(' · ').replace(/<[^>]*>/g, ' ').trim();
+                // (Only used when no reply came: another extension's error is no failure of it)
+                said && failed(reply, whyOf(0, said), said, false);
+            }
+            const notice = original.apply(this, arguments);
+            const element = notice?.[0] ?? notice;
+            if (element instanceof HTMLElement && isOn('replyAlerts')) {
+                // (Read a moment later, as it stands on the screen: put in Korean by then)
+                setTimeout(() => {
+                    const part = name => element.querySelector(`.toast-${name}`)?.innerText.trim().slice(0, 300) ?? '';
+                    if (part('title') || part('message')) {
+                        const id = noteNotice(kind, part('title'), part('message'));
+                        kind === 'error' && reply?.notices.push(id);
+                    }
+                }, NOTICE_READ_MS);
+            }
+            return notice;
+        };
+    }
 }
 
 /* ---------- the icon and its list ---------- */
@@ -267,17 +319,19 @@ function timeText(at) {
 function drawList(state) {
     const box = document.createElement('div');
     box.className = 'stqa_alerts_list';
-    box.innerHTML = `<div class="stqa_alerts_head"><b>답변 실패</b><small></small><button type="button" data-do="clear" title="모두 지우기">${picture('trash')}</button><button type="button" data-do="close" title="닫기">${picture('close')}</button></div><div class="stqa_alerts_rows"></div>`;
+    box.innerHTML = `<div class="stqa_alerts_head"><b>최근 알림</b><small></small><button type="button" data-do="clear" title="모두 지우기">${picture('trash')}</button><button type="button" data-do="close" title="닫기">${picture('close')}</button></div><div class="stqa_alerts_rows"></div>`;
     box.querySelector('small').textContent = state.list.length || '';
     box.querySelector('[data-do="clear"]').hidden = !state.list.length;
     const rows = box.querySelector('.stqa_alerts_rows');
     for (const entry of state.list) {
         const row = document.createElement('div');
-        row.className = 'stqa_alerts_row';
-        row.innerHTML = '<div><strong></strong><time></time></div><span></span><small></small><pre hidden></pre>';
-        row.querySelector('strong').textContent = entry.name || '이름 없음';
+        row.className = `stqa_alerts_row stqa_alerts_${entry.kind ?? 'failure'}`;
+        row.innerHTML = '<div><i></i><strong></strong><time></time></div><span></span><small></small><pre hidden></pre>';
+        // (A notice without a title of its own: what it says goes there)
+        row.querySelector('strong').textContent = entry.name || (entry.kind ? entry.why : '이름 없음');
         row.querySelector('time').textContent = timeText(entry.at);
-        row.querySelector('span').textContent = `${entry.why}${entry.times > 1 ? ` · ${entry.times}번` : ''}`;
+        const often = entry.times > 1 ? `${entry.times}번` : '';
+        row.querySelector('span').textContent = [entry.kind ? '' : '답변 실패', entry.kind && !entry.name ? '' : entry.why, often].filter(Boolean).join(' · ');
         row.querySelector('small').textContent = entry.chat ?? '';
         const detail = row.querySelector('pre');
         detail.textContent = entry.detail ?? '';
@@ -304,7 +358,9 @@ function side() {
     const whole = swipes && ['page', 'wide'].includes(footerSwipeLook);
     const taken = edge => whole || (swipes && footerSwipePos === edge) || (isOn('messageTop') && messageTopPos === edge);
     const at = replyAlertSide === 'left' || replyAlertSide === 'right' ? replyAlertSide : taken('right') && !taken('left') ? 'left' : 'right';
-    return { at, room: taken(at) };
+    // (Both in the middle, side by side: they reach far to each side)
+    const middle = swipes && isOn('messageTop') && footerSwipePos === 'center' && messageTopPos === 'center';
+    return { at, room: taken(at) || middle };
 }
 
 function draw(open = isOpen()) {
@@ -347,7 +403,7 @@ export function applyReplyAlerts() {
         // (No height of its own: it stands over the chat's lower edge, nothing moves for it)
         const place = document.createElement('div');
         place.id = ROOT_ID;
-        place.innerHTML = `<button type="button" class="stqa_alerts_icon" title="답변 실패 알림">${picture('bell')}<b>!</b></button>`;
+        place.innerHTML = `<button type="button" class="stqa_alerts_icon" title="최근 알림">${picture('bell')}<b>!</b></button>`;
         place.addEventListener('click', (event) => {
             const deed = event.target.closest('[data-do]')?.dataset.do;
             if (event.target.closest('.stqa_alerts_icon')) {
@@ -363,7 +419,7 @@ export function applyReplyAlerts() {
     }
     // (Fewer kept from now on)
     const state = load();
-    state.list.length > most() && store({ ...state, list: state.list.slice(0, most()) });
+    state.list.length > most() && store({ ...state, list: trimmed(state.list) });
     draw();
 }
 

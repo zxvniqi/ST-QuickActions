@@ -7,7 +7,8 @@ import { atStartScreen, screenText } from './util.js';
 import { isFav, toggleFav, openTagPopup } from './char-list-tools.js';
 import { openChatPicker } from './chat-picker.js';
 import { picture } from './icons.js';
-import { editCharacterCard, deleteCharacters, duplicateCharacters, pictureVersion } from './character-editor.js';
+import { editCharacterCard, deleteCharacters, duplicateCharacters } from './character-editor.js';
+import { pictureVersion } from './character-pictures.js';
 
 const ctx = () => SillyTavern.getContext();
 const TITLE = '편의성 모음';
