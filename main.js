@@ -846,14 +846,18 @@ function extrasFor(key) {
             settings.replyAlertMax = Number(value);
             apply();
         });
-        extra.append(panelButton('fa-icons', '아이콘 편집', () => editAlertIcon(apply)));
+        // (Side by side on a line of their own, under the select)
+        const buttons = document.createElement('div');
+        buttons.className = 'stqa_alert_buttons';
+        buttons.append(panelButton('fa-icons', '아이콘 편집', () => editAlertIcon(apply)));
+        extra.append(buttons);
         if (settings.replyAlertSpot) {
             const back = panelButton('fa-rotate-left', '원래 자리로', () => {
                 settings.replyAlertSpot = null;
                 apply();
                 back.remove();
             });
-            extra.append(back);
+            buttons.append(back);
         }
     } else if (key === 'hideInputPlaceholder') {
         const text = document.createElement('input');

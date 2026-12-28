@@ -10597,3 +10597,14 @@ body.stqa_message_top_on.stqa_swipe_full.stqa_top_at_center .stqa_mes_footer > .
     width: calc(var(--stqa-alert, 23px) + 19px);
     height: calc(var(--stqa-alert, 23px) + 19px);
 }
+
+.stqa_alert_buttons {
+    display: flex;
+    flex: 1 0 100%;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.stqa_alert_buttons > .stqa_panel_button {
+    margin: 0;
+}
