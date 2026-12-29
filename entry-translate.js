@@ -1358,6 +1358,65 @@ function onMaximize(event) {
     new Popup(content, POPUP_TYPE.TEXT, '', { okButton: '닫기', wide: true, large: true, allowVerticalScrolling: false }).show();
 }
 
+/* ---------- searching world info entries by their translations too ---------- */
+
+const SEARCH = 'world_info_search';
+
+/**
+ * ST's search of the entries, run over their translations as well: an entry whose translated name
+ * or content has the words is found like one whose own has them (whichever is being shown).
+ */
+function searchTranslations(filter) {
+    const own = filter?.filterFunctions?.[SEARCH];
+    if (typeof own !== 'function') {
+        return;
+    }
+    filter.filterFunctions[SEARCH] = (data) => {
+        const found = own(data);
+        if (!filter.getFilterData(SEARCH) || !placeOn('world') || !cache) {
+            return found;
+        }
+        try {
+            const scores = new Map(found.map(entry => [entry.uid, filter.getScore(SEARCH, entry.uid)]));
+            const translated = [];
+            for (const { uid, comment, content } of data) {
+                const name = comment && cache.get(comment);
+                const text = content && cache.get(content);
+                (name || text) && translated.push({ uid, comment: name || '', content: text || '' });
+            }
+            if (!translated.length) {
+                return found;
+            }
+            // (ST keeps what a search found by its words alone: not what the originals gave)
+            filter.clearFuzzySearchCaches();
+            const also = new Set(own(translated).map(entry => entry.uid));
+            filter.clearFuzzySearchCaches();
+            // Found both ways: the better score counts
+            filter.cacheScores(SEARCH, new Map([...scores].map(([uid, score]) => [uid, also.has(uid) ? Math.min(score, filter.getScore(SEARCH, uid)) : score])));
+            return data.filter(entry => scores.has(entry.uid) || also.has(entry.uid));
+        } catch (error) {
+            console.warn(`[${MODULE}] Translations not searched`, error);
+            return found;
+        }
+    };
+    // Stored translations may not be loaded yet (none on show): read as the box is entered, and
+    // what was typed meanwhile is searched again with them
+    let ready = false;
+    $('#world_info_search').on('focus input', () => {
+        if (ready || !placeOn('world')) {
+            return;
+        }
+        ready = true;
+        const again = () => filter.getFilterData(SEARCH) && filter.onDataChanged();
+        const had = Boolean(cache);
+        loadCache().then(async () => {
+            had || again();
+            await met;
+            again();
+        }).catch(error => console.warn(`[${MODULE}] Translations not loaded for the search`, error));
+    });
+}
+
 /** Stored translations are needed only while some are shown. */
 const showingAny = () => viewOn() || [...itemView.values()].includes('translation');
 
@@ -1414,5 +1473,6 @@ export function initEntryTranslate() {
     eventSource.on(eventTypes.CHAT_CHANGED, later);
     eventTypes.PERSONA_CHANGED && eventSource.on(eventTypes.PERSONA_CHANGED, later);
     document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && rereadServer());
+    import('../../../world-info.js').then(world => searchTranslations(world.worldInfoFilter), () => {});
     applyEntryTranslate();
 }
