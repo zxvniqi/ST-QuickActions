@@ -159,7 +159,7 @@ export function footerSample(look) {
 /** The number on a message drawn (its `.mes` element, the version shown and how many there are). */
 export function showFooterCount(element, at, total) {
     const swipes = element?.querySelector(`.${FOOTER_CLASS} > .stqa_footer_swipe`);
-    swipes && drawCount(swipes, at, total, canMakeNew(element), canMakeNew(element) && !goesRound(element));
+    swipes && drawCount(swipes, at, total, leadsOn(element), canMakeNew(element) && !goesRound(element));
 }
 
 function injectFooter(block) {
@@ -268,6 +268,12 @@ function goesRound(element) {
     return Boolean(chat[id]?.is_system) || (id === 0 && !chatMetadata?.tainted);
 }
 
+/** Whether › leads anywhere: going round the only version there is (a card with one greeting) does not. */
+function leadsOn(element) {
+    const message = SillyTavern.getContext().chat[Number(element.getAttribute('mesid'))];
+    return canMakeNew(element) && !((message?.swipes?.length ?? 1) <= 1 && goesRound(element));
+}
+
 function onChatClick(event) {
     const button = event.target.closest(`.${FOOTER_CLASS} [data-stqa-action], .${REDRAW_CLASS}`);
     const message = button?.closest('.mes');
@@ -286,7 +292,7 @@ function onChatClick(event) {
         }
         if (action === 'prev' || action === 'next') {
             // (Nothing happens, as with ST's own arrows on messages it doesn't swipe)
-            if (action === 'next' && !canMakeNew(message)) {
+            if (action === 'next' && !leadsOn(message)) {
                 return;
             }
             // (On its first version: nothing before it, and a swipe back would make it swipeable)
