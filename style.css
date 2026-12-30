@@ -1431,6 +1431,13 @@ body:not(.stqa_redraw_on) .stqa_mes_redraw {
     display: none !important;
 }
 
+/* ST shows its Options menu items again with jQuery, which writes "inline" on one hidden by a
+   stylesheet (메뉴 정리): its icon then sits in the corner instead of the middle */
+.options-content > a[style*="display: inline"]:not(.displayNone),
+.options-content > a[style*="display: block"]:not(.displayNone) {
+    display: flex !important;
+}
+
 /* ST lays out Options menu items with display: flex, which would show switched-off ones */
 .options-content > a[id^="stqa_option"][hidden] {
     display: none !important;

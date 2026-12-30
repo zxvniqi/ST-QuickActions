@@ -171,7 +171,16 @@ function buttonClassOf(element) {
 function keyOf(element, perMessage) {
     if (perMessage) {
         const key = buttonClassOf(element);
-        return key && sameSpotKey(key);
+        if (!key) {
+            return null;
+        }
+        // Several buttons of one extension under one class: the second is "class~2" and so on,
+        // so hiding one leaves the others
+        let place = 1;
+        for (let before = element.previousElementSibling; before; before = before.previousElementSibling) {
+            place += before.classList.contains(key) ? 1 : 0;
+        }
+        return place > 1 ? `${key}~${place}` : sameSpotKey(key);
     }
     if (element.id) {
         return sameSpotKey(element.id);
@@ -213,6 +222,14 @@ export function describeItem(element) {
 /** CSS selector for the item with a key, as a direct child of a container. */
 function itemSelector(key) {
     return /^(text|slot):/.test(key) ? `[${KEY_ATTR}="${CSS.escape(key)}"]` : `#${CSS.escape(key)}`;
+}
+
+/** CSS selector for the message button with a key: only that one of the buttons sharing its class. */
+function buttonSelector(key) {
+    const [, name, place] = key.match(/^(.+?)(?:~(\d+))?$/);
+    const nth = count => Array(count).fill(`.${CSS.escape(name)}`).join(' ~ ');
+    const at = Number(place) || 1;
+    return `${at > 1 ? `:is(${nth(at)})` : nth(1)}:not(${nth(at + 1)})`;
 }
 
 /** A readable name for an item: a known name, its heading/title/text, or the id. */
@@ -313,7 +330,7 @@ function shownRules(hidden) {
         if (others.length && (reading || boxes.length)) {
             reading && root.classList.remove('qn-actions-fold');
             boxes.forEach(box => box.classList.add('visible'));
-            others.filter(isDisplayed).forEach(element => show('', '', `.${CSS.escape(buttonClassOf(element))}:not([style*="display: none"])`));
+            others.filter(isDisplayed).forEach(element => show('', '', `${buttonSelector(keyOf(element, true))}:not([style*="display: none"])`));
             boxes.forEach(box => box.classList.remove('visible'));
             reading && root.classList.add('qn-actions-fold');
         }
@@ -331,7 +348,7 @@ function foldingRules(fold, out, hidden) {
     // (Many buttons in the row: on to a second line, not out of the message)
     rules.push(`${row}${fold === 'fold' ? `.${UNFOLDED_CLASS}` : ''} { flex-wrap: wrap !important; height: auto !important; max-height: none !important; overflow: visible !important; }`);
     if (fold === 'fold') {
-        const stay = [NESTED_BOX, HINT_KEY, ...out.flatMap(spotMembers)].map(key => `.${CSS.escape(key)}`).join(', ');
+        const stay = [NESTED_BOX, HINT_KEY, ...out.flatMap(spotMembers)].map(buttonSelector).join(', ');
         const folded = `#chat#chat#chat .mes ${MESSAGE_ROW}:not(.${UNFOLDED_CLASS})`;
         rules.push(`${folded} > :not(${stay}), ${folded} > .${NESTED_BOX} > :not(${stay}) { display: none !important; }`);
         // (Open: "…" has done its part; a tap beside the buttons closes the row)
@@ -969,7 +986,7 @@ function applyMessageStyles({ force = false } = {}) {
     }
     const rules = [];
     const scopes = [`#chat .mes ${MESSAGE_ROW} >`, `#chat .mes ${MESSAGE_ROW} > .${NESTED_BOX} >`];
-    const selectorFor = key => scopes.flatMap(scope => spotMembers(key).map(member => `${scope} .${CSS.escape(member)}`)).join(', ');
+    const selectorFor = key => scopes.flatMap(scope => spotMembers(key).map(member => `${scope} ${buttonSelector(member)}`)).join(', ');
     if (order.length > 0) {
         // Measuring the theme's "…" box costs a restyle of the whole page: only with an arrangement
         detectInlineBox();
