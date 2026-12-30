@@ -204,7 +204,7 @@ export function findMenuItem(selector, key) {
     // A side of the input bar also has the loose items beside it, right in the bar
     const container = document.querySelector(selector);
     const area = findArea(selector);
-    const pool = [...container?.children ?? [], ...(area?.crossMove && container?.parentElement ? [...container.parentElement.children] : [])];
+    const pool = [...itemsOf(container), ...(area?.crossMove && container?.parentElement ? [...container.parentElement.children] : [])];
     const children = pool.filter(element => element !== container && keyOf(element, false) === key);
     const element = children.find(child => withoutOwnRules(() => isDisplayed(child))) ?? children[0];
     if (!element) {
@@ -217,6 +217,41 @@ export function findMenuItem(selector, key) {
 export function describeItem(element) {
     const key = keyOf(element, false);
     return { key, label: labelOf(element, key), icon: iconOf(element) };
+}
+
+/* ---------- entries put inside another's box ----------
+ * ST's own wand menu entries sit in boxes, and character scripts often put theirs into the first
+ * box they find (데이터 뱅크's). Such a guest is an item of its own: listed, placed and hidden
+ * apart from the box it is in. The ids here are the boxes' own entries. */
+const OWN_ENTRIES = Object.freeze({
+    data_bank_wand_container: /^manageAttachments$/,
+    attach_file_wand_container: /^attachFile$/,
+    caption_wand_container: /^send_picture$/,
+    gallery_wand_container: /gallery/i,
+    token_counter_wand_container: /^token_counter/,
+    translate_wand_container: /translat/i,
+    sd_wand_container: /^sd_/,
+    tts_wand_container: /^tts/i,
+});
+
+function guestsOf(box) {
+    const own = Object.hasOwn(OWN_ENTRIES, box.id) && OWN_ENTRIES[box.id];
+    return own ? [...box.children].filter(entry => entry.matches('.list-group-item') && !own.test(entry.id)) : [];
+}
+
+/** A container's items in page order: its children, each guest right after the box it is in. */
+function itemsOf(container) {
+    return [...container?.children ?? []].flatMap((child) => {
+        const guests = guestsOf(child);
+        // (A box with nothing of its own is no item)
+        return guests.length === 0 ? [child] : guests.length === child.children.length ? guests : [child, ...guests];
+    });
+}
+
+/** CSS selectors, inside a container, for the guest with a key (as strong as the box's own rules). */
+function guestSelectors(container, key) {
+    return [...container.children].filter(box => guestsOf(box).some(guest => keyOf(guest, false) === key))
+        .map(box => `#${CSS.escape(box.id)}#${CSS.escape(box.id)} > ${itemSelector(key)}`);
 }
 
 /** CSS selector for the item with a key, as a direct child of a container. */
@@ -413,7 +448,7 @@ function writeStyles() {
  * decides the place.
  */
 function childKeys(container) {
-    const children = [...container?.children ?? []];
+    const children = itemsOf(container);
     const keys = children.map(element => keyOf(element, false));
     const shown = withoutOwnRules(() => children.map(isDisplayed));
     const place = new Map();
@@ -770,14 +805,20 @@ function applyOneContainer(selector) {
                 .filter(child => getComputedStyle(child).display === 'contents'));
             rules.push(`${selector} > * { order: ${full.length} !important; }`);
             full.forEach((key, index) => {
-                const members = spotMembers(key).map(member => `${selector} > ${itemSelector(member)}`);
+                const members = [...spotMembers(key).map(itemSelector), ...guestSelectors(container, key)].map(item => `${selector} > ${item}`);
                 const inner = members.filter(item => [...wrappers].some(wrapper => wrapper.matches(item))).map(item => `${item} > *`);
                 rules.push(`${[...members, ...inner].join(', ')} { order: ${index} !important; }`);
             });
         }
         for (const key of hidden) {
             if (!lockedKeys.has(key)) {
-                rules.push(`${spotMembers(key).map(member => `${selector} > ${itemSelector(member)}`).join(', ')} { display: none !important; }`);
+                const items = [...spotMembers(key).map(itemSelector), ...guestSelectors(container, key)];
+                // A box with guests: only its own entries go
+                const box = [...container.children].find(child => child.id === key);
+                const guests = box ? guestsOf(box).map(guest => itemSelector(keyOf(guest, false))) : [];
+                rules.push(guests.length > 0
+                    ? `${selector} > ${itemSelector(key)} > :not(${guests.join(', ')}) { display: none !important; }`
+                    : `${items.map(item => `${selector} > ${item}`).join(', ')} { display: none !important; }`);
             }
         }
         for (const key of idleSeparators(container, order.length > 0 ? arrange(order, keys) : keys, hidden)) {
@@ -803,7 +844,7 @@ function idleSeparators(container, sequence, hidden) {
     if (!hidden.length) {
         return [];
     }
-    const children = [...container.children];
+    const children = itemsOf(container);
     const shownKeys = new Set(withoutOwnRules(() => children.filter(isDisplayed).map(child => keyOf(child, false))));
     const isLine = key => children.some(child => child.tagName === 'HR' && keyOf(child, false) === key);
     const idle = [];
@@ -1089,7 +1130,7 @@ export function listItems(selector, { natural = false } = {}) {
         }));
     } else {
         const area = findArea(selector);
-        let children = [...(document.querySelector(selector)?.children ?? [])];
+        let children = itemsOf(document.querySelector(selector));
         // Columns panels move between: the page's own arrangement is each panel in the column
         // its extension put it in
         if (natural && area?.domMove) {
@@ -1315,6 +1356,8 @@ export function initLayoutManager() {
             });
         });
         observer.observe(container, { childList: true });
+        // (Guests come and go with the character's scripts)
+        [...container.children].forEach(box => Object.hasOwn(OWN_ENTRIES, box.id) && observer.observe(box, { childList: true }));
         // Items can change sides: the bar the sides sit in is watched too (its own children are
         // placed by their position in it, which an item put right in the bar shifts)
         const area = findArea(selector);
