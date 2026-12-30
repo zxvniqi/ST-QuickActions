@@ -6302,6 +6302,12 @@ body:not(.stqa_chat_sort_on) .stqa_chat_sort.stqa_world_sort {
     min-width: 88px;
 }
 
+/* A preview or a file name without a single space (a card's status line) made every row as wide as
+   itself, and the whole window slid sideways. It breaks at the edge instead */
+#select_chat_div :is(.select_chat_block_mes, .select_chat_block_filename) {
+    overflow-wrap: anywhere;
+}
+
 /* ---- Character home: stands in the chat's place on ST's start screen */
 #stqa_home {
     --stqa-line: color-mix(in srgb, var(--SmartThemeBodyColor) 16%, transparent);
